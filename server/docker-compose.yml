@@ -1,0 +1,34 @@
+services:
+  greenloot.api:
+    image: ${DOCKER_REGISTRY-}greenlootapi
+    build:
+      context: .
+      dockerfile: GreenLoot.Api/Dockerfile
+    environment:
+      # în rețeaua Docker, baza de date se găsește după numele serviciului: db
+      - ConnectionStrings__DefaultConnection=Server=db;Port=3306;Database=greenloot;User=greenloot;Password=greenloot_dev
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    command: --log-bin-trust-function-creators=1
+    environment:
+      MYSQL_DATABASE: greenloot
+      MYSQL_USER: greenloot
+      MYSQL_PASSWORD: greenloot_dev
+      MYSQL_ROOT_PASSWORD: root_dev
+    ports:
+      # 3307 pe laptop, ca să nu intre în conflict cu un MySQL instalat local
+      - "3307:3306"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mysqldata:

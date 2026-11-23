@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="docker-compose.dcproj" Id="7c1d3e2a-4b5f-4a6e-9c1d-2f3a4b5c6d7e">
+    <Build />
+  </Project>
+  <Project Path="GreenLoot.Api/GreenLoot.Api.csproj" />
+  <Project Path="GreenLoot.Application/GreenLoot.Application.csproj" />
+  <Project Path="GreenLoot.Domain/GreenLoot.Domain.csproj" />
+  <Project Path="GreenLoot.Infrastructure/GreenLoot.Infrastructure.csproj" />
+</Solution>

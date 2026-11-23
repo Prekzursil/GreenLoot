@@ -1,0 +1,241 @@
+using GreenLoot.Domain.Entities;
+using GreenLoot.Domain.Enums;
+using GreenLoot.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace GreenLoot.Infrastructure.Persistence;
+
+// IdentityUserContext = Identity fără tabele de roluri (rolul e coloană pe utilizator).
+public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>
+{
+    public GreenLootDbContext(DbContextOptions<GreenLootDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<Regiune> Regiuni => Set<Regiune>();
+    public DbSet<Oras> Orase => Set<Oras>();
+    public DbSet<Institutie> Institutii => Set<Institutie>();
+    public DbSet<ProfilVoluntar> ProfiluriVoluntar => Set<ProfilVoluntar>();
+    public DbSet<ProfilCoordonator> ProfiluriCoordonator => Set<ProfilCoordonator>();
+    public DbSet<Material> Materiale => Set<Material>();
+    public DbSet<Actiune> Actiuni => Set<Actiune>();
+    public DbSet<ActiuneMaterial> ActiuniMateriale => Set<ActiuneMaterial>();
+    public DbSet<Inscriere> Inscrieri => Set<Inscriere>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        // obligatoriu primul: configurează tabelele Identity
+        base.OnModelCreating(b);
+
+        // Numele coloanelor sunt generate în snake_case (UseSnakeCaseNamingConvention),
+        // de aceea în CHECK-uri apar ca în raport: nr_locuri, validata_la etc.
+
+        // ---------- Utilizator (Identity) ----------
+        b.Entity<ApplicationUser>(e =>
+        {
+            e.ToTable("utilizator", t =>
+            {
+                t.HasCheckConstraint("ck_utilizator_rol", "rol IN ('VOLUNTAR','COORDONATOR','ADMIN','SISTEM')");
+                t.HasCheckConstraint("ck_utilizator_status", "status IN ('ACTIV','SUSPENDAT','STERS')");
+            });
+            e.Property(u => u.Nume).HasMaxLength(60).IsRequired();
+            e.Property(u => u.Prenume).HasMaxLength(60).IsRequired();
+            e.Property(u => u.Rol).HasConversion<string>().HasMaxLength(20);
+            e.Property(u => u.Status).HasConversion<string>().HasMaxLength(20);
+
+            // (id, rol) unic: ținta cheilor compuse din profiluri; rolul unui cont nu se mai poate schimba
+            e.HasAlternateKey(u => new { u.Id, u.Rol });
+
+            e.HasOne<Oras>().WithMany()
+                .HasForeignKey(u => u.OrasId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<IdentityUserClaim<Guid>>().ToTable("utilizator_claim");
+        b.Entity<IdentityUserLogin<Guid>>().ToTable("utilizator_login");
+        b.Entity<IdentityUserToken<Guid>>().ToTable("utilizator_token");
+
+        // ---------- Geografie ----------
+        b.Entity<Regiune>(e =>
+        {
+            e.ToTable("regiune", t =>
+                t.HasCheckConstraint("ck_regiune_populatie", "populatie IS NULL OR populatie > 0"));
+            e.Property(r => r.Nume).HasMaxLength(60).IsRequired();
+        });
+
+        b.Entity<Oras>(e =>
+        {
+            e.ToTable("oras");
+            e.Property(o => o.Nume).HasMaxLength(80).IsRequired();
+            e.Property(o => o.Lat).HasPrecision(9, 6);
+            e.Property(o => o.Lng).HasPrecision(9, 6);
+            e.HasOne(o => o.Regiune).WithMany(r => r.Orase)
+                .HasForeignKey(o => o.RegiuneId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Instituții și profiluri ----------
+        b.Entity<Institutie>(e =>
+        {
+            e.ToTable("institutie");
+            e.Property(i => i.Denumire).HasMaxLength(150).IsRequired();
+            e.Property(i => i.Cui).HasMaxLength(15).IsRequired();
+            e.HasIndex(i => i.Cui).IsUnique();
+            e.Property(i => i.EmailContact).HasMaxLength(120);
+        });
+
+        b.Entity<ProfilVoluntar>(e =>
+        {
+            e.ToTable("profil_voluntar", t =>
+                t.HasCheckConstraint("ck_profil_voluntar_rol", "rol = 'VOLUNTAR'"));
+            e.HasKey(p => p.UtilizatorId);
+            e.Property(p => p.Rol).HasConversion<string>().HasMaxLength(20);
+
+            // cheie străină compusă (utilizator_id, rol) -> utilizator(id, rol)
+            e.HasOne<ApplicationUser>().WithOne()
+                .HasForeignKey<ProfilVoluntar>(p => new { p.UtilizatorId, p.Rol })
+                .HasPrincipalKey<ApplicationUser>(u => new { u.Id, u.Rol })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ProfilCoordonator>(e =>
+        {
+            e.ToTable("profil_coordonator", t =>
+            {
+                t.HasCheckConstraint("ck_profil_coordonator_rol", "rol = 'COORDONATOR'");
+                t.HasCheckConstraint("ck_profil_coordonator_status",
+                    "status_cerere IN ('IN_ASTEPTARE','APROBAT','RESPINS')");
+                t.HasCheckConstraint("ck_profil_coordonator_aprobat",
+                    "status_cerere <> 'APROBAT' OR aprobat_de_id IS NOT NULL");
+            });
+            e.HasKey(p => p.UtilizatorId);
+            e.Property(p => p.Rol).HasConversion<string>().HasMaxLength(20);
+            e.Property(p => p.StatusCerere).HasConversion<string>().HasMaxLength(20);
+
+            e.HasOne<ApplicationUser>().WithOne()
+                .HasForeignKey<ProfilCoordonator>(p => new { p.UtilizatorId, p.Rol })
+                .HasPrincipalKey<ApplicationUser>(u => new { u.Id, u.Rol })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(p => p.Institutie).WithMany()
+                .HasForeignKey(p => p.InstitutieId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(p => p.AprobatDeId)
+                .HasPrincipalKey(u => u.Id)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Acțiuni ----------
+        b.Entity<Material>(e =>
+        {
+            e.ToTable("material");
+            e.Property(m => m.Denumire).HasMaxLength(40).IsRequired();
+            e.Property(m => m.CuloareFrunza).HasMaxLength(7);
+        });
+
+        b.Entity<Actiune>(e =>
+        {
+            e.ToTable("actiune", t =>
+            {
+                t.HasCheckConstraint("ck_actiune_interval", "sfarsit > inceput");
+                t.HasCheckConstraint("ck_actiune_locuri", "nr_locuri > 0");
+                t.HasCheckConstraint("ck_actiune_raza", "raza_checkin_m > 0");
+                t.HasCheckConstraint("ck_actiune_status",
+                    "status IN ('PROPUSA','APROBATA','RESPINSA','ANULATA','DESFASURATA','VALIDATA','NEVALIDATA')");
+                t.HasCheckConstraint("ck_actiune_validata", "status <> 'VALIDATA' OR validata_la IS NOT NULL");
+            });
+            e.Property(a => a.Titlu).HasMaxLength(120).IsRequired();
+            e.Property(a => a.Descriere).IsRequired();
+            e.Property(a => a.Slug).HasMaxLength(80).IsRequired();
+            e.HasIndex(a => a.Slug).IsUnique();
+            e.Property(a => a.SecretQr).HasMaxLength(64).IsRequired();
+            e.Property(a => a.Lat).HasPrecision(9, 6);
+            e.Property(a => a.Lng).HasPrecision(9, 6);
+            e.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
+
+            // index pentru căutare (6.6)
+            e.HasIndex(a => new { a.OrasId, a.Status, a.Inceput });
+
+            e.HasOne(a => a.Coordonator).WithMany(c => c.Actiuni)
+                .HasForeignKey(a => a.CoordonatorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(a => a.Oras).WithMany()
+                .HasForeignKey(a => a.OrasId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ActiuneMaterial>(e =>
+        {
+            e.ToTable("actiune_material");
+            e.HasKey(am => new { am.ActiuneId, am.MaterialId });
+            e.HasOne(am => am.Actiune).WithMany(a => a.Materiale)
+                .HasForeignKey(am => am.ActiuneId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(am => am.Material).WithMany()
+                .HasForeignKey(am => am.MaterialId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Înscrieri ----------
+        b.Entity<Inscriere>(e =>
+        {
+            e.ToTable("inscriere", t =>
+            {
+                t.HasCheckConstraint("ck_inscriere_status",
+                    "status IN ('INSCRIS','RETRAS','PREZENT_NEVALIDAT','VALIDAT','ABSENT','ANULAT')");
+                t.HasCheckConstraint("ck_inscriere_retras", "status <> 'RETRAS' OR retras_la IS NOT NULL");
+                t.HasCheckConstraint("ck_inscriere_validat", "status <> 'VALIDAT' OR ore_validate IS NOT NULL");
+                t.HasCheckConstraint("ck_inscriere_ore", "ore_validate IS NULL OR ore_validate > 0");
+            });
+            e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(i => i.CheckinLat).HasPrecision(9, 6);
+            e.Property(i => i.CheckinLng).HasPrecision(9, 6);
+            e.Property(i => i.OreValidate).HasPrecision(3, 1);
+
+            // un voluntar se înscrie o singură dată la o acțiune
+            e.HasIndex(i => new { i.ActiuneId, i.VoluntarId }).IsUnique();
+            // lista „Acțiunile mele” (6.6)
+            e.HasIndex(i => i.VoluntarId);
+
+            e.HasOne(i => i.Actiune).WithMany(a => a.Inscrieri)
+                .HasForeignKey(i => i.ActiuneId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(i => i.Voluntar).WithMany(v => v.Inscrieri)
+                .HasForeignKey(i => i.VoluntarId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Date fixe ----------
+        b.Entity<Regiune>().HasData(
+            new Regiune { Id = 1, Nume = "Muntenia" },
+            new Regiune { Id = 2, Nume = "Oltenia" },
+            new Regiune { Id = 3, Nume = "Sudul Transilvaniei" },
+            new Regiune { Id = 4, Nume = "Dobrogea" }
+        );
+
+        b.Entity<Oras>().HasData(
+            new Oras { Id = 1, RegiuneId = 1, Nume = "București", Lat = 44.426800m, Lng = 26.102500m },
+            new Oras { Id = 2, RegiuneId = 1, Nume = "Ploiești", Lat = 44.941900m, Lng = 26.022500m },
+            new Oras { Id = 3, RegiuneId = 1, Nume = "Pitești", Lat = 44.856500m, Lng = 24.869200m },
+            new Oras { Id = 4, RegiuneId = 2, Nume = "Craiova", Lat = 44.330200m, Lng = 23.794900m },
+            new Oras { Id = 5, RegiuneId = 2, Nume = "Râmnicu Vâlcea", Lat = 45.099700m, Lng = 24.369300m },
+            new Oras { Id = 6, RegiuneId = 3, Nume = "Sibiu", Lat = 45.798300m, Lng = 24.125600m },
+            new Oras { Id = 7, RegiuneId = 3, Nume = "Brașov", Lat = 45.642700m, Lng = 25.588700m },
+            new Oras { Id = 8, RegiuneId = 4, Nume = "Constanța", Lat = 44.159800m, Lng = 28.634800m },
+            new Oras { Id = 9, RegiuneId = 4, Nume = "Tulcea", Lat = 45.171600m, Lng = 28.791400m }
+        );
+
+        // culorile din 3.5.5
+        b.Entity<Material>().HasData(
+            new Material { Id = 1, Denumire = "Plastic", CuloareFrunza = "#F2C94C" },
+            new Material { Id = 2, Denumire = "Hârtie și carton", CuloareFrunza = "#2F80ED" },
+            new Material { Id = 3, Denumire = "Sticlă", CuloareFrunza = "#27AE60" },
+            new Material { Id = 4, Denumire = "Metal", CuloareFrunza = "#9E9E9E" },
+            new Material { Id = 5, Denumire = "Deșeuri mixte", CuloareFrunza = "#8D6E63" }
+        );
+    }
+}
