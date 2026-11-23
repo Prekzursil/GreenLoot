@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>7ba269b7-a587-4aa4-8ba5-e3fd50a52068</UserSecretsId>
+    <UserSecretsId>edc3e01d-589a-4d06-b064-e4ff76a3920f</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
   </PropertyGroup>
 
