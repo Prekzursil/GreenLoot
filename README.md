@@ -22,43 +22,104 @@ server/
   docker-compose.*          API + MySQL pentru development
 ```
 
-## Pornire locală
+## Pornire locală (prima dată)
 
-**Necesar:** Visual Studio (cu .NET 10), Docker Desktop, Node.js LTS, Git.
+### 1. Ce trebuie instalat
+| Program | Detalii |
+|---|---|
+| **Git** | https://git-scm.com |
+| **Visual Studio 2022/2026** | la instalare, bifează workload-ul **ASP.NET and web development** (include .NET 10 SDK și Container Tools) |
+| **Docker Desktop** | https://www.docker.com/products/docker-desktop; pe Windows cere **WSL 2** (dacă se plânge: `wsl --update` în PowerShell ca Administrator) |
+| **Node.js LTS** | https://nodejs.org (versiunea LTS) |
+| **DataGrip** (opțional) | pentru a vedea baza de date |
 
-### Serverul (API + baza de date)
-1. Pornește **Docker Desktop**.
-2. Deschide `server/GreenLoot.slnx` în Visual Studio.
-3. Proiectul de start este **docker-compose**. Apasă **Run**.
-   - pornesc containerele `db` (MySQL) și `greenloot.api`;
+Verificare, într-un terminal:
+```
+git --version
+dotnet --list-sdks      (trebuie să apară o versiune 10.x)
+docker --version
+node -v
+```
+
+### 2. Acces la repo și clonare
+1. Acceptă invitația de colaborator primită pe e-mail / GitHub.
+2. Clonează repo-ul:
+```
+   cd C:\Users\<user>\source\repos
+   git clone https://github.com/ilaria1903/GreenLoot.git
+   cd GreenLoot
+```
+3. O singură dată pe laptop (terminațiile de linie Windows / Linux):
+```
+   git config --global core.autocrlf true
+```
+
+### 3. Certificatul HTTPS de development
+O singură dată pe laptop, apoi acceptă fereastra care apare:
+```
+dotnet dev-certs https --trust
+```
+Fără el, browserul afișează „Not secure” pentru API.
+
+### 4. Pornirea serverului (API + baza de date)
+1. Pornește **Docker Desktop** și așteaptă „Engine running”.
+2. Deschide în Visual Studio **`server/GreenLoot.slnx`** (File → Open → Project/Solution). Nu deschide folderul, ci fișierul `.slnx`.
+3. Verifică: proiectul de start (scris îngroșat) este **docker-compose**, iar butonul de Run scrie **Docker Compose**.
+4. Apasă **Run**:
+   - pornesc containerele `db` (MySQL 8.4) și `greenloot.api`;
    - la prima pornire MySQL are nevoie de 20–30 de secunde;
-   - API-ul aplică singur migrațiile;
-   - se deschide **Scalar** (`/scalar/v1`), pagina unde se văd și se testează endpoint-urile API-ului.
+   - API-ul aplică singur migrațiile (creează tabelele și datele fixe);
+   - se deschide **Scalar**, pagina cu toate endpoint-urile API-ului.
+5. Test: `https://localhost:7080/api/regiuni` trebuie să întoarcă cele 4 regiuni cu orașele lor.
 
-### Clientul (Angular)
+| Adresă | Ce e |
+|---|---|
+| `https://localhost:7080/scalar/v1` | documentația API-ului (endpoint-uri, testare) |
+| `https://localhost:7080/api/...` | API-ul |
+| `localhost:3307` | MySQL (din DataGrip) |
+
+### 5. Pornirea clientului (Angular)
+Într-un terminal separat:
 ```
 cd client
-npm install
+npm install          (doar prima dată și când se schimbă package.json)
 npx ng serve --open
 ```
-Aplicația se deschide pe `http://localhost:4200`.
+Aplicația se deschide pe `http://localhost:4200`. Apelurile la `/api` vor ajunge la API (`https://localhost:7080`) prin `proxy.conf.json`, după ce acesta este configurat.
 
-### Baza de date din DataGrip
+### 6. Baza de date din DataGrip (opțional)
+New → Data Source → **MySQL**:
+
 | Câmp | Valoare |
 |---|---|
 | Host | `localhost` |
 | Port | **3307** (nu 3306, ca să nu intre în conflict cu un MySQL instalat local) |
-| Database | `greenloot` |
 | User / Password | `greenloot` / `greenloot_dev` |
+| Database | `greenloot` |
 
-Dacă tabelele nu apar: proprietățile conexiunii → tab-ul **Schemas** → bifează `greenloot`.
+- dacă cere driverul, apasă **Download**;
+- dacă apare „Public Key Retrieval is not allowed”: tab-ul **Advanced** → `allowPublicKeyRetrieval = true`;
+- dacă nu apar tabelele: proprietățile conexiunii → tab-ul **Schemas** → bifează `greenloot`.
 
-### Migrații (Package Manager Console)
-Proiectul de start este docker-compose, deci proiectele se dau explicit:
+În Visual Studio, „SQL Server Object Explorer” **nu** arată baza noastră (e doar pentru SQL Server).
+
+### Migrații (doar Alexia)
+În Package Manager Console (Tools → NuGet Package Manager), pe un singur rând:
 ```
 Add-Migration NumeMigratie -Project GreenLoot.Infrastructure -StartupProject GreenLoot.Api -OutputDir Persistence/Migrations
 ```
-Migrațiile se aplică automat la următorul Run.
+Migrațiile se aplică automat la următorul Run. După `git pull` cu o migrație nouă, e suficient un Run.
+
+### Probleme frecvente
+| Problemă | Rezolvare |
+|---|---|
+| `failed to connect to the docker API` / `dockerDesktopLinuxEngine` | Docker Desktop nu e pornit |
+| Run nu pornește containerele | proiectul de start nu e docker-compose: click dreapta pe **docker-compose** → Set as Startup Project |
+| Port ocupat (3307 sau 7080) | alt program folosește portul; oprește-l sau anunță echipa |
+| „Not secure” în browser | `dotnet dev-certs https --trust`, apoi repornește browserul |
+| Baza de date „stricată” / vrei să o iei de la zero | din folderul `server`: `docker compose down -v`, apoi Run (se recreează tot) |
+| `Remove-Item` / `ls` nu merge | ești în **cmd**, nu în PowerShell; în cmd: `del`, `dir` |
+| Visual Studio nu lasă să ștergi fișiere | închide Visual Studio înainte |
 
 ## Decizii și abateri față de raport
 
@@ -102,7 +163,7 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - Un branch = o funcționalitate. Nu amestecăm mai multe lucruri într-un PR.
 - Înainte de PR, verifică că proiectul compilează și pornește.
 - **Commit des.** Ce nu e în Git se poate pierde.
-- **Migrațiile EF** le anunțăm în echipă înainte. Două migrații create în paralel intră în conflict.
+- **Migrațiile EF** le face doar Alexia; dacă ai nevoie de o coloană sau tabelă nouă, anunți.
 - Nu urcăm parole reale, chei API, `node_modules/`, `bin/`, `obj/`, `.vs/`.
 
 ---
@@ -118,7 +179,7 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [x] Proiect ASP.NET Core Web API pe .NET 10, cu cele 4 straturi din raport
 - [x] Proiect Angular cu Angular Material
 - [x] API rulat în Docker, pe https
-- [x] Docker Compose: API + MySQL pornesc împreună din Visual Studio
+- [x] Docker Compose: API + MySQL pornesc împreună din Visual Studio (porturi fixe: 7080 https, 3307 MySQL)
 - [ ] Colegii adăugați ca colaboratori și proiectul pornit pe toate laptopurile
 - [ ] Board de sarcini (GitHub Projects)
 
