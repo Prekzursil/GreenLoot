@@ -56,7 +56,7 @@ Comenzi utile:
 - [x] PostgreSQL în Docker (`docker-compose.yml`)
 - [x] EF Core trecut de pe SQL Server pe PostgreSQL (Npgsql)
 - [x] Prima migrație (`InitialIdentity`) aplicată
-- [ ] Colegii adăugați ca colaboratori și proiectul pornit pe toate laptopurile
+- [x] Colegii adăugați ca colaboratori și proiectul pornit pe toate laptopurile
 - [ ] Protecție pe branch-ul `main` (doar prin Pull Request)
 - [ ] Board de sarcini (GitHub Projects)
 
