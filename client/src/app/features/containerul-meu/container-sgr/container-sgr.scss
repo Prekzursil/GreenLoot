@@ -1,0 +1,53 @@
+:host {
+  display: block;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.eticheta {
+  fill: #fff;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.scala {
+  fill: #e8f3ec;
+  font-size: 15px;
+}
+
+.tub {
+  fill: #6b7570;
+  font-size: 15px;
+}
+
+.gol {
+  fill: #2e5e46;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.gol-mic {
+  fill: #4d6b5b;
+  font-size: 15px;
+}
+
+.contor {
+  fill: #8be0a4;
+  font-size: 38px;
+  font-weight: 700;
+  font-family: 'Roboto Mono', Consolas, monospace;
+}
+
+.contor-text {
+  fill: #8be0a4;
+  font-size: 15px;
+}
+
+.contor-text.alb {
+  fill: #e8f3ec;
+}

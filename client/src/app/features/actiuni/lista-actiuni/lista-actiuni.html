@@ -1,0 +1,126 @@
+<h1>Acțiuni de ecologizare</h1>
+
+<!-- Filtre: fiecare se poate schimba sau șterge separat -->
+<section class="filtre">
+  <mat-form-field appearance="outline">
+    <mat-label>Regiune</mat-label>
+    <mat-select [value]="filtre().regiuneId ?? null" (valueChange)="schimbaRegiunea($event)">
+      <mat-option [value]="null">Toate regiunile</mat-option>
+      @for (r of regiuni(); track r.id) {
+        <mat-option [value]="r.id">{{ r.nume }}</mat-option>
+      }
+    </mat-select>
+    @if (filtre().regiuneId) {
+      <button matIconSuffix mat-icon-button aria-label="Șterge regiunea"
+              (click)="schimbaRegiunea(null); $event.stopPropagation()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Oraș</mat-label>
+    <mat-select [value]="filtre().orasId ?? null" (valueChange)="schimbaOrasul($event)">
+      <mat-option [value]="null">Toate orașele</mat-option>
+      @for (o of orase(); track o.id) {
+        <mat-option [value]="o.id">{{ o.nume }}</mat-option>
+      }
+    </mat-select>
+    @if (filtre().orasId) {
+      <button matIconSuffix mat-icon-button aria-label="Șterge orașul"
+              (click)="schimbaOrasul(null); $event.stopPropagation()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Perioadă</mat-label>
+    <mat-date-range-input [formGroup]="perioada" [rangePicker]="interval">
+      <input matStartDate formControlName="de" placeholder="de la">
+      <input matEndDate formControlName="pana" placeholder="până la" (blur)="aplicaPerioada()">
+    </mat-date-range-input>
+    <mat-hint>Alege data de început și data de sfârșit</mat-hint>
+    @if (filtre().dataDe || filtre().dataPana) {
+      <button matIconSuffix mat-icon-button aria-label="Șterge perioada"
+              (click)="stergePerioada(); $event.stopPropagation()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+    <mat-datepicker-toggle matIconSuffix [for]="interval" />
+    <mat-date-range-picker #interval (closed)="aplicaPerioada()" />
+  </mat-form-field>
+
+  @if (areFiltre()) {
+    <button mat-button (click)="reseteaza()">
+      <mat-icon>filter_alt_off</mat-icon>
+      Resetează tot
+    </button>
+  }
+</section>
+
+@if (seIncarca()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (eroare()) {
+  <p class="mesaj">Acțiunile nu au putut fi încărcate. Încearcă din nou.</p>
+} @else if (rezultat(); as r) {
+  @if (r.total === 0) {
+    <p class="mesaj">Nu există acțiuni pentru filtrele alese.</p>
+  } @else {
+    <p class="total">{{ r.total }} {{ r.total === 1 ? 'acțiune' : 'acțiuni' }}</p>
+
+    <!-- Carduri -->
+    <section class="carduri">
+      @for (a of r.elemente; track a.id) {
+        <mat-card appearance="outlined" class="card">
+          <mat-card-header>
+            <mat-card-title>
+              <a [routerLink]="['/a', a.slug]">{{ a.titlu }}</a>
+            </mat-card-title>
+            <mat-card-subtitle>{{ a.organizatie }}</mat-card-subtitle>
+          </mat-card-header>
+
+          <mat-card-content>
+            <p class="rand">
+              <mat-icon inline>place</mat-icon>
+              {{ a.oras }}, {{ a.regiune }}
+            </p>
+            <p class="rand">
+              <mat-icon inline>event</mat-icon>
+              {{ a.inceput | date: 'EEEE, d MMMM y, HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }}
+            </p>
+            <p class="rand" [class.plin]="a.locuriLibere === 0">
+              <mat-icon inline>group</mat-icon>
+              @if (a.locuriLibere === 0) {
+                Nu mai sunt locuri
+              } @else {
+                {{ a.locuriLibere }} locuri libere din {{ a.nrLocuri }}
+              }
+            </p>
+            <div class="materiale">
+              @for (m of a.materiale; track m) {
+                <span class="material" [style.border-color]="culoareMaterial(m)">
+                  <span class="punct" [style.background]="culoareMaterial(m)"></span>
+                  {{ m }}
+                </span>
+              }
+            </div>
+          </mat-card-content>
+
+          <mat-card-actions align="end">
+            <a mat-button [routerLink]="['/a', a.slug]">Detalii</a>
+          </mat-card-actions>
+        </mat-card>
+      }
+    </section>
+
+    <mat-paginator
+      [length]="r.total"
+      [pageSize]="r.dimensiunePagina"
+      [pageIndex]="r.pagina - 1"
+      [hidePageSize]="true"
+      (page)="schimbaPagina($event)" />
+  }
+}

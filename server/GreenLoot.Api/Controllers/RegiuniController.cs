@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Api.Controllers;
 
-// Endpoint de test: arată că API-ul citește din MySQL.
+// Regiunile și orașele (pentru filtrele din W02).
 // Mai târziu, controllerele vor apela servicii din GreenLoot.Application, nu direct DbContext-ul.
 [ApiController]
 [Route("api/regiuni")]
@@ -21,12 +21,16 @@ public class RegiuniController : ControllerBase
     public async Task<IActionResult> Get()
     {
         var regiuni = await _db.Regiuni
+            .Where(r => r.Activa)
             .OrderBy(r => r.Id)
             .Select(r => new
             {
                 r.Id,
                 r.Nume,
-                Orase = r.Orase.OrderBy(o => o.Nume).Select(o => o.Nume).ToList()
+                Orase = r.Orase
+                    .OrderBy(o => o.Nume)
+                    .Select(o => new { o.Id, o.Nume })
+                    .ToList()
             })
             .ToListAsync();
 

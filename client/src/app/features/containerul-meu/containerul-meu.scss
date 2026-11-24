@@ -1,0 +1,147 @@
+.pagina {
+  display: grid;
+  grid-template-columns: minmax(280px, 440px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .pagina {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panou-container {
+    max-width: 420px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+.panou-container {
+  padding: 16px;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0 0 6px;
+}
+
+h2 {
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #555;
+  margin: 0 0 14px;
+}
+
+.explicatie {
+  color: #555;
+  margin: 0 0 14px;
+  line-height: 1.45;
+}
+
+.bara {
+  height: 10px;
+  border-radius: 5px;
+}
+
+.mic {
+  color: #555;
+  font-size: 0.9rem;
+  margin: 8px 0 0;
+}
+
+.statistici {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 12px;
+}
+
+.stat {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat .eticheta {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #666;
+}
+
+.stat .valoare {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.etape {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 12px;
+  text-align: center;
+}
+
+.etape li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: #444;
+}
+
+.mini {
+  width: 44px;
+  height: 44px;
+}
+
+.gol {
+  color: #555;
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+
+.lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #eee;
+}
+
+.lista strong {
+  color: #2e7d32;
+  white-space: nowrap;
+}
+
+.insigne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.insigna {
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #e8f5e9;
+  border: 1px solid #c8e6c9;
+}
