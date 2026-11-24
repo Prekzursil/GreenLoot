@@ -1,3 +1,4 @@
+using GreenLoot.Application.Common;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using GreenLoot.Infrastructure.Identity;
@@ -8,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLoot.Infrastructure.Persistence;
 
 // IdentityUserContext = Identity fără tabele de roluri (rolul e coloană pe utilizator).
-public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>
+// Implementează IGreenLootDbContext, interfața prin care serviciile din Application accesează datele.
+public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IGreenLootDbContext
 {
     public GreenLootDbContext(DbContextOptions<GreenLootDbContext> options) : base(options)
     {

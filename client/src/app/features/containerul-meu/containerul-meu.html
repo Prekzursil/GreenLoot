@@ -1,0 +1,122 @@
+<div class="pagina">
+  <!-- containerul -->
+  <mat-card appearance="outlined" class="panou-container">
+    <app-container-sgr
+      [nume]="progres().nume"
+      [sticle]="progres().sticleInContainer"
+      [capacitate]="progres().capacitate" />
+  </mat-card>
+
+  <!-- informațiile -->
+  <div class="info">
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h1>Containerul meu SGR</h1>
+        <p class="explicatie">
+          Fiecare participare validată de coordonator adaugă sticle în containerul tău.
+          Când se umple, containerul se golește și o ia de la capăt.
+        </p>
+        <mat-progress-bar mode="determinate" [value]="procent()" class="bara" />
+        <p class="mic">
+          mai ai {{ sticleRamase() }} de sticle până la
+          {{ progres().golitDe === 0 ? 'prima golire' : 'următoarea golire' }}
+          · Nivelul {{ progres().nivel }} · {{ progres().xp | number }} XP
+        </p>
+      </mat-card-content>
+    </mat-card>
+
+    <div class="statistici">
+      <mat-card appearance="outlined" class="stat">
+        <span class="eticheta">Golit de</span>
+        <span class="valoare">{{ progres().golitDe }}×</span>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat">
+        <span class="eticheta">Sticle total</span>
+        <span class="valoare">{{ progres().sticleTotal | number }}</span>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat">
+        <span class="eticheta">Serie lunară</span>
+        <span class="valoare">{{ progres().serieLuni }} {{ progres().serieLuni === 1 ? 'lună' : 'luni' }}</span>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat">
+        <span class="eticheta">Fiabilitate</span>
+        <span class="valoare">{{ progres().fiabilitate | percent }}</span>
+      </mat-card>
+    </div>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Ce se întâmplă când containerul e plin</h2>
+        <ol class="etape">
+          @for (e of etape; track e.cod) {
+            <li>
+              <svg viewBox="0 0 48 48" class="mini" aria-hidden="true">
+                @switch (e.cod) {
+                  @case ('umplere') {
+                    <rect x="8" y="4" width="32" height="40" rx="4" fill="#d7eef6" stroke="#1f6b3f" stroke-width="3" />
+                    <rect x="11" y="14" width="26" height="27" rx="2" fill="#6fbfe0" />
+                  }
+                  @case ('crapa') {
+                    <rect x="8" y="4" width="32" height="40" rx="4" fill="#6fbfe0" stroke="#1f6b3f" stroke-width="3" />
+                    <polyline points="22,8 18,20 28,26 20,40" fill="none" stroke="#174f2f" stroke-width="2.5" />
+                  }
+                  @case ('perdea') {
+                    <rect x="8" y="4" width="32" height="40" rx="4" fill="#b8553a" stroke="#1f6b3f" stroke-width="3" />
+                    <path d="M14 8 V40 M20 8 V40 M26 8 V40 M32 8 V40" stroke="#93402a" stroke-width="2" />
+                  }
+                  @case ('tub') {
+                    <rect x="6" y="8" width="30" height="36" rx="4" fill="#d7eef6" stroke="#1f6b3f" stroke-width="3" />
+                    <rect x="9" y="28" width="24" height="13" rx="2" fill="#6fbfe0" />
+                    <path d="M30 4 H42 V30" fill="none" stroke="#8a948f" stroke-width="4" />
+                  }
+                  @case ('gol') {
+                    <rect x="8" y="4" width="32" height="40" rx="4" fill="#d7eef6" stroke="#1f6b3f" stroke-width="3" />
+                    <text x="24" y="30" text-anchor="middle" font-size="14" font-weight="700" fill="#1f6b3f">0</text>
+                  }
+                }
+              </svg>
+              <span>{{ e.text }}</span>
+            </li>
+          }
+        </ol>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Ultimele sticle primite</h2>
+        @if (progres().ultimeleSticle.length === 0) {
+          <p class="gol">
+            Încă nu ai participări validate. Înscrie-te la o acțiune, iar după ce coordonatorul
+            îți validează prezența, primele sticle cad în container.
+          </p>
+          <a mat-stroked-button routerLink="/">Caută o acțiune</a>
+        } @else {
+          <ul class="lista">
+            @for (s of progres().ultimeleSticle; track $index) {
+              <li>
+                <span>{{ s.actiune }} · {{ s.data }}</span>
+                <strong>+{{ s.sticle }} sticle</strong>
+              </li>
+            }
+          </ul>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Insigne</h2>
+        @if (progres().insigne.length === 0) {
+          <p class="gol">Prima insignă, „Primul pas”, apare după prima participare validată.</p>
+        } @else {
+          <div class="insigne">
+            @for (i of progres().insigne; track i) {
+              <span class="insigna">{{ i }}</span>
+            }
+          </div>
+        }
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>
