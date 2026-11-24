@@ -1,0 +1,50 @@
+<mat-sidenav-container class="shell">
+  <!-- meniul lateral, folosit doar pe telefon -->
+  <mat-sidenav #meniu mode="over" class="meniu-lateral">
+    <mat-nav-list>
+      @for (link of linkuri; track link.ruta) {
+        <a mat-list-item
+           [routerLink]="link.ruta"
+           routerLinkActive="activ"
+           [routerLinkActiveOptions]="{ exact: link.ruta === '/' }"
+           (click)="meniu.close()">
+          <mat-icon matListItemIcon>{{ link.icon }}</mat-icon>
+          <span matListItemTitle>{{ link.eticheta }}</span>
+        </a>
+      }
+      <a mat-list-item routerLink="/autentificare" (click)="meniu.close()">
+        <mat-icon matListItemIcon>login</mat-icon>
+        <span matListItemTitle>Autentificare</span>
+      </a>
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar class="bara">
+      @if (peTelefon()) {
+        <button mat-icon-button aria-label="Deschide meniul" (click)="meniu.toggle()">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+
+      <a routerLink="/" class="logo">GreenLoot</a>
+      <span class="spatiu"></span>
+
+      @if (!peTelefon()) {
+        @for (link of linkuri; track link.ruta) {
+          <a mat-button
+             [routerLink]="link.ruta"
+             routerLinkActive="activ"
+             [routerLinkActiveOptions]="{ exact: link.ruta === '/' }">
+            {{ link.eticheta }}
+          </a>
+        }
+        <a mat-stroked-button routerLink="/autentificare" class="buton-cont">Autentificare</a>
+      }
+    </mat-toolbar>
+
+    <main class="continut">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

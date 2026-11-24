@@ -1,0 +1,118 @@
+<button mat-button class="inapoi" (click)="istoric.inapoi()">
+  <mat-icon>arrow_back</mat-icon>
+  Înapoi la acțiuni
+</button>
+
+@if (seIncarca()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (negasita()) {
+  <section class="mesaj">
+    <h1>Acțiunea nu a fost găsită</h1>
+    <p>Linkul poate fi greșit sau acțiunea nu mai este disponibilă.</p>
+    <a mat-flat-button routerLink="/">Vezi toate acțiunile</a>
+  </section>
+} @else if (eroare()) {
+  <section class="mesaj">
+    <h1>A apărut o eroare</h1>
+    <p>Detaliile acțiunii nu au putut fi încărcate. Încearcă din nou.</p>
+  </section>
+} @else if (actiune(); as a) {
+  <article class="pagina">
+    <!-- coloana principală: descrierea -->
+    <section class="principal">
+      <h1>{{ a.titlu }}</h1>
+      <p class="organizatie">
+        <mat-icon inline>apartment</mat-icon>
+        {{ a.organizatie }}
+        <!-- rangul și nota coordonatorului: EPIC 2 (CF-C11) -->
+      </p>
+
+      <div class="materiale">
+        @for (m of a.materiale; track m) {
+          <span class="material" [style.border-color]="culoareMaterial(m)">
+            <span class="punct" [style.background]="culoareMaterial(m)"></span>
+            {{ m }}
+          </span>
+        }
+      </div>
+
+      <h2>Despre acțiune</h2>
+      <p class="text">{{ a.descriere }}</p>
+
+      @if (a.instructiuni) {
+        <h2>Instrucțiuni</h2>
+        <p class="text">{{ a.instructiuni }}</p>
+      }
+
+      @if (a.echipament) {
+        <h2>Echipament</h2>
+        <p class="text">{{ a.echipament }}</p>
+      }
+
+      @if (a.tinuta) {
+        <h2>Ținută</h2>
+        <p class="text">{{ a.tinuta }}</p>
+      }
+
+      <h2>Punctul de întâlnire</h2>
+      <p class="text">
+        {{ a.oras }}, {{ a.regiune }}
+        ·
+        <a [href]="linkHarta()" target="_blank" rel="noopener">vezi pe hartă</a>
+        <!-- harta în pagină (Leaflet): Sprint 4 -->
+      </p>
+    </section>
+
+    <!-- coloana laterală: data, locuri, înscriere -->
+    <aside class="lateral">
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <p class="rand">
+            <mat-icon>event</mat-icon>
+            <span>
+              <strong>{{ a.inceput | date: 'EEEE, d MMMM y' }}</strong><br>
+              {{ a.inceput | date: 'HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }}
+              ({{ durataOre() }} {{ durataOre() === 1 ? 'oră' : 'ore' }})
+            </span>
+          </p>
+
+          <p class="rand">
+            <mat-icon>place</mat-icon>
+            <span>{{ a.oras }}, {{ a.regiune }}</span>
+          </p>
+
+          <p class="rand" [class.plin]="a.locuriLibere === 0">
+            <mat-icon>group</mat-icon>
+            <span>
+              @if (a.locuriLibere === 0) {
+                Nu mai sunt locuri libere
+              } @else {
+                <strong>{{ a.locuriLibere }}</strong> locuri libere din {{ a.nrLocuri }}
+              }
+            </span>
+          </p>
+
+          <mat-divider />
+
+          <!-- Înscriere / retragere (Daria): butonul „Mă înscriu” / „Mă retrag” vine aici.
+               Reguli: doar VOLUNTAR logat; fără cont → redirecționare la /autentificare și revenire aici. -->
+          <div class="inscriere">
+            @if (aInceput()) {
+              <p class="info">Acțiunea a început. Înscrierile sunt închise.</p>
+            } @else {
+              <button mat-flat-button disabled class="lat">Mă înscriu</button>
+              <p class="info">Înscrierea va fi disponibilă în curând.</p>
+            }
+          </div>
+
+          <button mat-stroked-button class="lat" (click)="copiazaLinkul()">
+            <mat-icon>link</mat-icon>
+            Copiază linkul
+          </button>
+        </mat-card-content>
+      </mat-card>
+    </aside>
+  </article>
+}

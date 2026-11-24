@@ -1,0 +1,51 @@
+.shell {
+  height: 100vh;
+}
+
+.bara {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 4px;
+  background: #2e7d32;
+  color: #fff;
+}
+
+.bara a,
+.bara button {
+  color: inherit;
+}
+
+.logo {
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+  margin-right: 16px;
+}
+
+.spatiu {
+  flex: 1 1 auto;
+}
+
+.bara .activ {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.buton-cont {
+  margin-left: 8px;
+  border-color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.meniu-lateral {
+  width: 260px;
+}
+
+.meniu-lateral .activ {
+  background: rgba(46, 125, 50, 0.12);
+}
+
+.continut {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
