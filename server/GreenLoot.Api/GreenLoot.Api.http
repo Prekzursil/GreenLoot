@@ -1,6 +1,114 @@
-@GreenLoot.Api_HostAddress = http://localhost:5106
+# API-ul pornit din Visual Studio cu Docker Compose
+@Api = https://localhost:7080
 
-GET {{GreenLoot.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+# ---------- A1: autentificare (conturi demo, parola Demo1234!) ----------
+
+# @name loginVoluntar
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "voluntar@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+# @name loginAdmin
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "admin@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+# parolă greșită -> 401
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "voluntar@greenloot.test",
+  "parola": "Gresita123!"
+}
+
+###
+
+# contul tehnic SISTEM nu se poate autentifica -> 401
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "sistem@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+# ---------- A1: înregistrare ----------
+
+# cont nou -> 201 + token (schimbă e-mailul la fiecare rulare)
+POST {{Api}}/api/auth/inregistrare
+Content-Type: application/json
+
+{
+  "nume": "Test",
+  "prenume": "Voluntar",
+  "email": "test1@greenloot.test",
+  "parola": "Test1234!",
+  "orasId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# e-mail existent -> 409
+POST {{Api}}/api/auth/inregistrare
+Content-Type: application/json
+
+{
+  "nume": "Popescu",
+  "prenume": "Ana",
+  "email": "voluntar@greenloot.test",
+  "parola": "Test1234!",
+  "orasId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# fără GDPR, oraș inexistent, parolă slabă -> 400 cu erorile pe câmpuri
+POST {{Api}}/api/auth/inregistrare
+Content-Type: application/json
+
+{
+  "nume": "Test",
+  "prenume": "Erori",
+  "email": "test-erori@greenloot.test",
+  "parola": "abc",
+  "orasId": 999,
+  "consimtamantGdpr": false
+}
+
+###
+
+# ---------- A1: protecția pe roluri ----------
+# Endpoint-urile protejate apar odată cu înscrierea (Daria). Până atunci, pentru test se pune
+# TEMPORAR [Authorize(Roles = "ADMIN")] pe metoda din RegiuniController (și se scoate după test,
+# pentru că lista de orașe trebuie să rămână publică): fără token -> 401, voluntar -> 403, admin -> 200.
+
+GET {{Api}}/api/regiuni
+
+###
+
+GET {{Api}}/api/regiuni
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+GET {{Api}}/api/regiuni
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
 
 ###

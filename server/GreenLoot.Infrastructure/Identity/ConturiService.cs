@@ -1,0 +1,72 @@
+﻿using GreenLoot.Application.Auth;
+using Microsoft.AspNetCore.Identity;
+
+namespace GreenLoot.Infrastructure.Identity;
+
+// Implementarea IConturiService cu ASP.NET Core Identity (UserManager)
+// UserManager folosește același GreenLootDbContext ca restul cererii, deci intră în tranzacția deschisă în AuthService
+public class ConturiService : IConturiService
+{
+    private readonly UserManager<ApplicationUser> _useri;
+
+    public ConturiService(UserManager<ApplicationUser> useri)
+    {
+        _useri = useri;
+    }
+
+    public async Task<ContUtilizator?> VerificaCredentialeleAsync(string email, string parola)
+    {
+        var user = await _useri.FindByEmailAsync(email);
+
+        // un cont fără parolă (SISTEM) nu trece de CheckPasswordAsync
+        if (user is null || !await _useri.CheckPasswordAsync(user, parola))
+        {
+            return null;
+        }
+
+        return CaCont(user);
+    }
+
+    public async Task<RezultatCreareCont> CreeazaContAsync(ContNou date, string parola)
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = date.Email,
+            Email = date.Email,
+            Nume = date.Nume,
+            Prenume = date.Prenume,
+            Rol = date.Rol,
+            OrasId = date.OrasId,
+            ConsimtamantLa = date.ConsimtamantLa
+        };
+
+        var rezultat = await _useri.CreateAsync(user, parola);
+
+        if (rezultat.Succeeded)
+        {
+            return new RezultatCreareCont(CaCont(user), EmailFolosit: false, [], []);
+        }
+
+        var erori = rezultat.Errors.ToList();
+
+        // UserName = Email, deci un email folosit poate apărea ca oricare dintre cele două erori
+        var emailFolosit = erori.Any(e =>
+            e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName));
+
+        // erorile de parolă au codurile Password*; restul (InvalidEmail, InvalidUserName) țin de email
+        var eroriParola = erori
+            .Where(e => e.Code.StartsWith("Password", StringComparison.Ordinal))
+            .Select(e => e.Description)
+            .ToList();
+        var eroriEmail = erori
+            .Where(e => !e.Code.StartsWith("Password", StringComparison.Ordinal))
+            .Select(e => e.Description)
+            .ToList();
+
+        return new RezultatCreareCont(null, emailFolosit, eroriParola, eroriEmail);
+    }
+
+    private static ContUtilizator CaCont(ApplicationUser user) =>
+        new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status);
+}
