@@ -1,3 +1,4 @@
+using GreenLoot.Application.Auth;
 using GreenLoot.Application.Common;
 using GreenLoot.Infrastructure.Identity;
 using GreenLoot.Infrastructure.Persistence;
@@ -18,13 +19,19 @@ public static class DependencyInjection
         // Application folosește baza de date prin interfață; e același DbContext (aceeași instanță pe cerere)
         services.AddScoped<IGreenLootDbContext>(sp => sp.GetRequiredService<GreenLootDbContext>());
 
-        // conturi și parole; autentificarea cu token pentru Angular se adaugă la pasul următor
+        // conturi și parole (fără tabele de roluri: rolul e coloana rol a utilizatorului)
         services.AddIdentityCore<ApplicationUser>(options =>
-            {
-                options.User.RequireUniqueEmail = true;
-                options.Password.RequiredLength = 8;
-            })
-            .AddEntityFrameworkStores<GreenLootDbContext>();
+        {
+            options.User.RequireUniqueEmail = true;
+            options.Password.RequiredLength = 8;
+        })
+            .AddEntityFrameworkStores<GreenLootDbContext>()
+            .AddErrorDescriber<EroriIdentityRo>();
+
+        // autentificare (A1): conturile prin Identity, token-ul JWT
+        // (setările Jwt se citesc în Program.cs, împreună cu validarea token-ului)
+        services.AddScoped<IConturiService, ConturiService>();
+        services.AddSingleton<IJwtTokenService, JwtTokenService>();
 
         return services;
     }

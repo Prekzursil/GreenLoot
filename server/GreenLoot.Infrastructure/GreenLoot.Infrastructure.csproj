@@ -18,6 +18,8 @@
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.*" />
 		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.*" />
 		<PackageReference Include="EFCore.NamingConventions" Version="9.0.*" />
+		<!-- generarea token-ului JWT (JwtTokenService) -->
+		<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.*" />
 	</ItemGroup>
 
 	<ItemGroup>
