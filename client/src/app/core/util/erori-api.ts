@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-// Erorile API-ului au formatul ProblemDetails: mesajul pentru utilizator în „detail”,
-// erorile pe câmpuri (unde există) în „errors”, cu cheile ca pe server (ex. Email, Parola)
+// Erorile API-ului au formatul ProblemDetails: mesajul pentru utilizator în 'detail',
+// erorile pe câmpuri (unde există) în 'errors', cu cheile ca pe server (ex. Email, Parola)
 export interface ProblemaApi {
   title?: string;
   status?: number;
