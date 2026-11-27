@@ -1,0 +1,10 @@
+.formular {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eroare {
+  margin: 0 0 12px;
+  color: var(--mat-sys-error);
+}
