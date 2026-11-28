@@ -305,13 +305,13 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 
 ### A2. Găsirea acțiunilor (I2)
 - [ ] `GET /api/actiuni` cu filtre (regiune / oraș, perioadă, material, locuri libere) și paginare
-- [ ] `GET /api/actiuni/{slug}`: pagina acțiunii, accesibilă și fără cont
+- [x] `GET /api/actiuni/{slug}`: pagina acțiunii, accesibilă și fără cont
 - [x] Ecranele W02 (listă, cu filtre în URL și paginare) și W03 (detalii, „Copiază linkul”) în Angular, responsive, pe date de test
 
 ### A3. Înscriere și retragere (I2, P3)
-- [ ] `POST` / `DELETE /api/actiuni/{id}/inscrieri`
-- [ ] Reguli pe server: acțiune APROBATĂ și neîncepută, locuri libere (fără depășire la înscrieri simultane), fără suprapunere cu alte înscrieri
-- [ ] Ecranul W06 „Acțiunile mele”
+- [x] `POST` / `DELETE /api/actiuni/{id}/inscrieri`
+- [x] Reguli pe server: acțiune APROBATĂ și neîncepută, locuri libere (fără depășire la înscrieri simultane), fără suprapunere cu alte înscrieri
+- [x] Ecranul W06 „Acțiunile mele”
 - [x] Containerul SGR în etapa 1 pe „Containerul meu” (W04)
 
 ### Verificare (T1, C1)
