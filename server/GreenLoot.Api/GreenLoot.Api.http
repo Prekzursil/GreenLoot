@@ -112,3 +112,47 @@ GET {{Api}}/api/regiuni
 Authorization: Bearer {{loginAdmin.response.body.$.token}}
 
 ###
+
+###
+
+# ---------- A3: înscriere (Daria) ----------
+
+# lista de acțiuni: din răspuns copiezi un "id"
+GET {{Api}}/api/actiuni
+
+###
+
+@actiuneId = ec30f4c3-69c2-459f-90de-6eac1a3e7f20
+
+# fără token -> 401
+POST {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
+
+###
+
+# cu token de admin -> 403
+POST {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# înscriere reușită -> 200
+POST {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# a doua oară -> 409 "Ești deja înscris"
+POST {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# acțiunile mele
+GET {{Api}}/api/eu/inscrieri
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# retragere -> 200
+DELETE {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
