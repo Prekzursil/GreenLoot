@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace GreenLoot.Infrastructure.Identity;
 
-// Tabela „utilizator” din raport. Identity se ocupă de email, parolă (hash), blocare etc.
+// Tabela 'utilizator' din raport. Identity se ocupă de email, parolă (hash), blocare etc.
 // Rolul este o coloană simplă, un singur rol per cont, ca în raport (nu folosim tabelele de roluri din Identity).
 public class ApplicationUser : IdentityUser<Guid>
 {

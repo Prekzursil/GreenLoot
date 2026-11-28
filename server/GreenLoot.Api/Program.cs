@@ -14,7 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Lipsește ConnectionStrings:DefaultConnection");
 
-// setările token-ului JWT (secțiunea „Jwt”); fără cheie de semnare API-ul nu pornește
+// setările token-ului JWT (secțiunea 'Jwt'); fără cheie de semnare API-ul nu pornește
 var sectiuneJwt = builder.Configuration.GetSection(JwtOptions.Sectiune);
 var jwt = sectiuneJwt.Get<JwtOptions>() ?? new JwtOptions();
 if (string.IsNullOrWhiteSpace(jwt.Cheie))
@@ -32,7 +32,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        // păstrează numele din token („sub”, „email”, „role”), fără redenumirile Microsoft
+        // păstrează numele din token ('sub', 'email', 'role'), fără redenumirile Microsoft
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {

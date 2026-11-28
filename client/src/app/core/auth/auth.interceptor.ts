@@ -20,9 +20,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(cerere).pipe(
     catchError((e: unknown) => {
       if (e instanceof HttpErrorResponse && e.status === 401 && !req.url.startsWith('/api/auth/')) {
-        // token expirat sau lipsă: utilizatorul se autentifică și revine la pagina curentă
+        // token expirat sau lipsă: utilizatorul se autentifică și revine la pagina curentă;
+        // pe paginile de autentificare nu se redirecționează din nou, ca returnUrl să nu fie înlocuit
+        const pagina = router.url;
         auth.iesire();
-        router.navigate(['/autentificare'], { queryParams: { returnUrl: router.url } });
+        if (!pagina.startsWith('/autentificare') && !pagina.startsWith('/inregistrare')) {
+          router.navigate(['/autentificare'], { queryParams: { returnUrl: pagina } });
+        }
       }
       return throwError(() => e);
     })

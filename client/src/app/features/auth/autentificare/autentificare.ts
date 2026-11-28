@@ -10,7 +10,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { mesajEroare } from '../../../core/util/erori-api';
 import { CardAuth } from '../card-auth/card-auth';
 
-// W01 – login (Cezar)
+// W01 – login
 @Component({
   selector: 'app-autentificare',
   imports: [

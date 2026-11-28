@@ -200,7 +200,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
 
             // un voluntar se înscrie o singură dată la o acțiune
             e.HasIndex(i => new { i.ActiuneId, i.VoluntarId }).IsUnique();
-            // lista „Acțiunile mele” (6.6)
+            // lista 'Acțiunile mele' (6.6)
             e.HasIndex(i => i.VoluntarId);
 
             e.HasOne(i => i.Actiune).WithMany(a => a.Inscrieri)

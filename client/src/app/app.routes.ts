@@ -2,8 +2,6 @@ import { Routes } from '@angular/router';
 import { rolGuard } from './core/auth/role.guard';
 
 // Toate rutele aplicației. Fiecare ecran are componenta lui în features/.
-// Colegii completează doar fișierele componentelor lor; aici nu mai e nevoie de modificări,
-// în afară de gărzile pe roluri (Cezar).
 export const routes: Routes = [
   {
     path: '',

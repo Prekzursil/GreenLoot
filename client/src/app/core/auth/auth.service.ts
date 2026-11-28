@@ -109,13 +109,14 @@ export class AuthService {
     }
   }
 
-  // doar adrese din aplicație (ex. /a/slug), ca returnUrl să nu poată trimite pe alt site;
+  // doar adrese din aplicație (ex. /a/slug), ca returnUrl să nu poată trimite pe alt site:
+  // încep cu un singur '/', fără backslash sau spații (browserul le tratează ca '/' sau le ignoră);
   // paginile de login și înregistrare nu au sens ca destinație după login
   private esteAdresaInterna(url: string): boolean {
     return (
       url.startsWith('/') &&
       !url.startsWith('//') &&
-      !url.startsWith('/\\') &&
+      !/[\\\s]/.test(url) &&
       !url.startsWith('/autentificare') &&
       !url.startsWith('/inregistrare')
     );

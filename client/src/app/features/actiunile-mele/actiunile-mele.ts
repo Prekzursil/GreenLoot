@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 
-// W06 – acțiunile voluntarului (Daria)
+// W06 – acțiunile voluntarului
 @Component({
   selector: 'app-actiunile-mele',
   template: `

@@ -21,8 +21,10 @@ import { RegiuniService } from '../../../core/api/regiuni.service';
 import { eroriPeCampuri, mesajEroare } from '../../../core/util/erori-api';
 import { CardAuth } from '../card-auth/card-auth';
 
-// regulile parolei, aceleași ca pe server (ASP.NET Core Identity: minim 8 caractere,
-// literă mică, literă mare, cifră și un caracter care nu e literă sau cifră)
+// regulile parolei, aceleași ca pe server (ASP.NET Core Identity): minim 8 caractere,
+// literă mică (a-z), literă mare (A-Z), cifră (0-9) și un caracter special.
+// Identity consideră special orice caracter care nu e literă ASCII sau cifră,
+// deci și literele cu diacritice (ă, â, î, ș, ț)
 const REGULI_PAROLA = [
   { text: 'cel puțin 8 caractere', test: (p: string) => p.length >= 8 },
   { text: 'o literă mică', test: (p: string) => /[a-z]/.test(p) },
@@ -36,7 +38,7 @@ function parolaValida(control: AbstractControl): ValidationErrors | null {
   return REGULI_PAROLA.every(r => r.test(parola)) ? null : { reguliParola: true };
 }
 
-// W01 – înregistrare (Cezar): cont nou de voluntar
+// W01 – înregistrare: cont nou de voluntar
 @Component({
   selector: 'app-inregistrare',
   imports: [
