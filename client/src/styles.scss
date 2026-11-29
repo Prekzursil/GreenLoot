@@ -37,3 +37,9 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+
+// Culoarea principală pentru butoane, file și câmpuri în ecranele care o folosesc (verdele din bara de sus)
+// Se schimbă doar aici, ex. #1b5e20 pentru un verde mai închis
+html {
+  --gl-culoare-principala: #2e7d32;
+}

@@ -1,8 +1,7 @@
 import { Routes } from '@angular/router';
+import { rolGuard } from './core/auth/role.guard';
 
 // Toate rutele aplicației. Fiecare ecran are componenta lui în features/.
-// Colegii completează doar fișierele componentelor lor; aici nu mai e nevoie de modificări,
-// în afară de gărzile pe roluri (Cezar).
 export const routes: Routes = [
   {
     path: '',
@@ -30,15 +29,17 @@ export const routes: Routes = [
       import('./features/auth/inregistrare/inregistrare').then(m => m.Inregistrare)
   },
   {
-    // TODO (Cezar): canActivate cu garda pentru rolul VOLUNTAR
+    // doar pentru voluntari; fără cont se deschide autentificarea, cu revenire aici
     path: 'actiunile-mele',
+    canActivate: [rolGuard('VOLUNTAR')],
     title: 'Acțiunile mele – GreenLoot',
     loadComponent: () =>
       import('./features/actiunile-mele/actiunile-mele').then(m => m.ActiunileMele)
   },
   {
-    // TODO (Cezar): canActivate cu garda pentru rolul VOLUNTAR
+    // doar pentru voluntari; fără cont se deschide autentificarea, cu revenire aici
     path: 'containerul-meu',
+    canActivate: [rolGuard('VOLUNTAR')],
     title: 'Containerul meu – GreenLoot',
     loadComponent: () =>
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)

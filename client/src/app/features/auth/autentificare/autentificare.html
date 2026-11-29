@@ -1,0 +1,36 @@
+<app-card-auth>
+  <form [formGroup]="formular" (ngSubmit)="trimite()" class="formular">
+    <mat-form-field appearance="outline">
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="email">
+      @if (formular.controls.email.hasError('required')) {
+        <mat-error>E-mailul este obligatoriu.</mat-error>
+      } @else if (formular.controls.email.hasError('email')) {
+        <mat-error>E-mailul nu este valid.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Parolă</mat-label>
+      <input matInput [type]="parolaVizibila() ? 'text' : 'password'" formControlName="parola" autocomplete="current-password">
+      <button mat-icon-button matIconSuffix type="button"
+              (click)="parolaVizibila.set(!parolaVizibila())"
+              [attr.aria-label]="parolaVizibila() ? 'Ascunde parola' : 'Arată parola'">
+        <mat-icon>{{ parolaVizibila() ? 'visibility_off' : 'visibility' }}</mat-icon>
+      </button>
+      @if (formular.controls.parola.hasError('required')) {
+        <mat-error>Parola este obligatorie.</mat-error>
+      }
+    </mat-form-field>
+
+    <!-- mesajul serverului: date greșite, cont suspendat sau server indisponibil -->
+    @if (eroare()) {
+      <p class="eroare" role="alert">{{ eroare() }}</p>
+    }
+
+    <button mat-flat-button type="submit" [disabled]="seTrimite()">Intră în cont</button>
+    @if (seTrimite()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </form>
+</app-card-auth>

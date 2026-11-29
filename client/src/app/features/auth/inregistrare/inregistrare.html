@@ -1,0 +1,107 @@
+<app-card-auth>
+  <form [formGroup]="formular" (ngSubmit)="trimite()" class="formular">
+    <div class="rand">
+      <mat-form-field appearance="outline">
+        <mat-label>Nume</mat-label>
+        <input matInput formControlName="nume" autocomplete="family-name">
+        @if (formular.controls.nume.hasError('required')) {
+          <mat-error>Numele este obligatoriu.</mat-error>
+        } @else if (formular.controls.nume.hasError('maxlength')) {
+          <mat-error>Cel mult 60 de caractere.</mat-error>
+        } @else if (formular.controls.nume.hasError('server')) {
+          <mat-error>{{ formular.controls.nume.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Prenume</mat-label>
+        <input matInput formControlName="prenume" autocomplete="given-name">
+        @if (formular.controls.prenume.hasError('required')) {
+          <mat-error>Prenumele este obligatoriu.</mat-error>
+        } @else if (formular.controls.prenume.hasError('maxlength')) {
+          <mat-error>Cel mult 60 de caractere.</mat-error>
+        } @else if (formular.controls.prenume.hasError('server')) {
+          <mat-error>{{ formular.controls.prenume.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline">
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="email">
+      @if (formular.controls.email.hasError('required')) {
+        <mat-error>E-mailul este obligatoriu.</mat-error>
+      } @else if (formular.controls.email.hasError('email')) {
+        <mat-error>E-mailul nu este valid.</mat-error>
+      } @else if (formular.controls.email.hasError('maxlength')) {
+        <mat-error>Cel mult 256 de caractere.</mat-error>
+      } @else if (formular.controls.email.hasError('server')) {
+        <mat-error>{{ formular.controls.email.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Parolă</mat-label>
+      <input matInput [type]="parolaVizibila() ? 'text' : 'password'" formControlName="parola" autocomplete="new-password">
+      <button mat-icon-button matIconSuffix type="button"
+              (click)="parolaVizibila.set(!parolaVizibila())"
+              [attr.aria-label]="parolaVizibila() ? 'Ascunde parola' : 'Arată parola'">
+        <mat-icon>{{ parolaVizibila() ? 'visibility_off' : 'visibility' }}</mat-icon>
+      </button>
+      @if (formular.controls.parola.hasError('required')) {
+        <mat-error>Parola este obligatorie.</mat-error>
+      } @else if (formular.controls.parola.hasError('reguliParola')) {
+        <mat-error>Parola nu respectă toate regulile de mai jos.</mat-error>
+      } @else if (formular.controls.parola.hasError('server')) {
+        <mat-error>{{ formular.controls.parola.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <!-- regulile parolei, bifate pe măsură ce utilizatorul scrie -->
+    <ul class="reguli" aria-label="Regulile parolei">
+      @for (regula of reguli(); track regula.text) {
+        <li [class.ok]="regula.ok">
+          <mat-icon>{{ regula.ok ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+          {{ regula.text }}
+        </li>
+      }
+    </ul>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Oraș de reședință</mat-label>
+      <mat-select formControlName="orasId">
+        @for (regiune of regiuni(); track regiune.id) {
+          <mat-optgroup [label]="regiune.nume">
+            @for (oras of regiune.orase; track oras.id) {
+              <mat-option [value]="oras.id">{{ oras.nume }}</mat-option>
+            }
+          </mat-optgroup>
+        }
+      </mat-select>
+      @if (formular.controls.orasId.hasError('required')) {
+        <mat-error>Alege orașul de reședință.</mat-error>
+      } @else if (formular.controls.orasId.hasError('server')) {
+        <mat-error>{{ formular.controls.orasId.getError('server') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-checkbox formControlName="consimtamantGdpr">
+      Sunt de acord cu prelucrarea datelor personale (GDPR).
+    </mat-checkbox>
+    @if (formular.controls.consimtamantGdpr.touched && formular.controls.consimtamantGdpr.invalid) {
+      <p class="eroare-camp">
+        {{ formular.controls.consimtamantGdpr.getError('server') ?? 'Consimțământul GDPR este obligatoriu.' }}
+      </p>
+    }
+
+    <!-- mesajul general: server indisponibil sau altă eroare care nu ține de un câmp -->
+    @if (eroare()) {
+      <p class="eroare" role="alert">{{ eroare() }}</p>
+    }
+
+    <button mat-flat-button type="submit" class="trimite" [disabled]="seTrimite()">Creează cont</button>
+    @if (seTrimite()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </form>
+</app-card-auth>

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { MatPaginatorIntl } from '@angular/material/paginator';
 
-// textele paginării în română („1 – 6 din 12”)
+// textele paginării în română ('1 – 6 din 12')
 @Injectable()
 export class PaginatorRo extends MatPaginatorIntl {
   override itemsPerPageLabel = 'Pe pagină:';

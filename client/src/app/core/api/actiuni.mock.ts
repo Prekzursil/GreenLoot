@@ -1,6 +1,6 @@
 import { ActiuneDetalii } from '../models/actiune';
 
-// Date de test, folosite până când endpoint-urile reale (Daria) sunt gata.
+// Date de test, folosite până când endpoint-urile reale sunt gata.
 // ID-urile de oraș și regiune corespund datelor fixe din baza de date.
 export const ACTIUNI_TEST: ActiuneDetalii[] = [
   {

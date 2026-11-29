@@ -2,7 +2,7 @@
   <!-- meniul lateral, folosit doar pe telefon -->
   <mat-sidenav #meniu mode="over" class="meniu-lateral">
     <mat-nav-list>
-      @for (link of linkuri; track link.ruta) {
+      @for (link of linkuri(); track link.ruta) {
         <a mat-list-item
            [routerLink]="link.ruta"
            routerLinkActive="activ"
@@ -12,10 +12,18 @@
           <span matListItemTitle>{{ link.eticheta }}</span>
         </a>
       }
-      <a mat-list-item routerLink="/autentificare" (click)="meniu.close()">
-        <mat-icon matListItemIcon>login</mat-icon>
-        <span matListItemTitle>Autentificare</span>
-      </a>
+      @if (utilizator(); as u) {
+        <div mat-subheader>{{ u.prenume }} {{ u.nume }}</div>
+        <button mat-list-item (click)="iesire(); meniu.close()">
+          <mat-icon matListItemIcon>logout</mat-icon>
+          <span matListItemTitle>Ieșire</span>
+        </button>
+      } @else {
+        <a mat-list-item routerLink="/autentificare" (click)="meniu.close()">
+          <mat-icon matListItemIcon>login</mat-icon>
+          <span matListItemTitle>Autentificare</span>
+        </a>
+      }
     </mat-nav-list>
   </mat-sidenav>
 
@@ -31,7 +39,7 @@
       <span class="spatiu"></span>
 
       @if (!peTelefon()) {
-        @for (link of linkuri; track link.ruta) {
+        @for (link of linkuri(); track link.ruta) {
           <a mat-button
              [routerLink]="link.ruta"
              routerLinkActive="activ"
@@ -39,7 +47,12 @@
             {{ link.eticheta }}
           </a>
         }
-        <a mat-stroked-button routerLink="/autentificare" class="buton-cont">Autentificare</a>
+        @if (utilizator(); as u) {
+          <span class="nume-utilizator">{{ u.prenume }} {{ u.nume }}</span>
+          <button mat-stroked-button class="buton-cont" (click)="iesire()">Ieșire</button>
+        } @else {
+          <a mat-stroked-button routerLink="/autentificare" class="buton-cont">Autentificare</a>
+        }
       }
     </mat-toolbar>
 

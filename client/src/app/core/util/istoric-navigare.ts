@@ -3,7 +3,7 @@ import { Location } from '@angular/common';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 
-// „Înapoi” care păstrează filtrele din listă: dacă utilizatorul a venit dintr-o pagină a aplicației,
+// 'Înapoi' care păstrează filtrele din listă: dacă utilizatorul a venit dintr-o pagină a aplicației,
 // se întoarce acolo (cu URL-ul și filtrele ei); dacă a deschis direct un link, merge la pagina dată.
 @Injectable({ providedIn: 'root' })
 export class IstoricNavigare {
