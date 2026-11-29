@@ -1,5 +1,6 @@
 ﻿using GreenLoot.Application.Actiuni;
 using Microsoft.AspNetCore.Mvc;
+using GreenLoot.Api.Extensions;
 
 namespace GreenLoot.Api.Controllers;
 
@@ -25,7 +26,8 @@ public class ActiuniController(IActiuniService actiuni) : ControllerBase
     [HttpGet("{slug}")]
     public async Task<IActionResult> Detalii(string slug, CancellationToken ct)
     {
-        var rezultat = await actiuni.DetaliiAsync(slug, null, ct);
+        Guid? voluntarId = User.IsInRole("VOLUNTAR") ? User.UtilizatorId() : null;
+        var rezultat = await actiuni.DetaliiAsync(slug, voluntarId, ct);
 
         return rezultat is null
             ? Problem(detail: "Acțiunea nu a fost găsită.", statusCode: StatusCodes.Status404NotFound)

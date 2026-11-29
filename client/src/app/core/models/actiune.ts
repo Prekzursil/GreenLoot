@@ -25,6 +25,7 @@ export interface ActiuneDetalii extends ActiuneSumar {
   tinuta: string | null;
   lat: number;
   lng: number;
+  statusInscriereMea?: string | null;
 }
 
 // filtrele trimise ca query string la GET /api/actiuni
