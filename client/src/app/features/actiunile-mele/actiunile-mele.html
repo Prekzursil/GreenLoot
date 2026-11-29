@@ -1,0 +1,53 @@
+<section class="pagina">
+  <h1>Acțiunile mele</h1>
+
+  @if (seIncarca()) {
+    <p>Se încarcă…</p>
+  } @else if (eroare(); as mesaj) {
+    <p class="eroare">{{ mesaj }}</p>
+    <button mat-stroked-button (click)="incarca()">Încearcă din nou</button>
+  } @else if (date(); as d) {
+    <mat-tab-group>
+      <mat-tab [label]="'Viitoare (' + d.viitoare.length + ')'">
+        <div class="lista">
+          <ng-container
+            *ngTemplateOutlet="lista; context: { $implicit: d.viitoare, gol: 'Nu ești înscris la nicio acțiune viitoare.' }"
+          />
+        </div>
+      </mat-tab>
+      <mat-tab [label]="'Încheiate (' + d.incheiate.length + ')'">
+        <div class="lista">
+          <ng-container
+            *ngTemplateOutlet="lista; context: { $implicit: d.incheiate, gol: 'Nu ai acțiuni încheiate încă.' }"
+          />
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  }
+</section>
+
+<ng-template #lista let-elemente let-gol="gol">
+  @for (i of elemente; track i.id) {
+    <mat-card class="inscriere">
+      <mat-card-content class="rand">
+        <div>
+          <h3>{{ i.titlu }}</h3>
+          <p class="detalii">
+            {{ i.inceput | date: 'EEE, d MMM y, HH:mm' }} · {{ i.oras }} · {{ i.organizatie }}
+          </p>
+          <p class="status" [class.anulata]="i.statusActiune === 'ANULATA'">{{ eticheta(i) }}</p>
+        </div>
+        <div class="butoane">
+          <a mat-stroked-button [routerLink]="['/a', i.slug]">Detalii</a>
+          @if (poateRetrage(i)) {
+            <button mat-stroked-button [disabled]="seRetrage() === i.id" (click)="retrage(i)">
+              Retrage-te
+            </button>
+          }
+        </div>
+      </mat-card-content>
+    </mat-card>
+  } @empty {
+    <p class="gol">{{ gol }}</p>
+  }
+</ng-template>

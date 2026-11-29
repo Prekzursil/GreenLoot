@@ -96,12 +96,28 @@
 
           <mat-divider />
 
-          <div class="inscriere">
+                    <div class="inscriere">
             @if (aInceput()) {
               <p class="info">Acțiunea a început. Înscrierile sunt închise.</p>
-            } @else {
+            } @else if (!auth.esteLogat()) {
+              <button mat-flat-button class="lat" (click)="inscrie()">Mă înscriu</button>
+              <p class="info">Te ducem la autentificare, apoi revii aici.</p>
+            } @else if (auth.rol() !== 'VOLUNTAR') {
               <button mat-flat-button disabled class="lat">Mă înscriu</button>
-              <p class="info">Înscrierea va fi disponibilă în curând.</p>
+              <p class="info">Înscrierea este doar pentru voluntari.</p>
+            } @else if (suntInscris()) {
+              <button mat-stroked-button class="lat" [disabled]="seTrimite()" (click)="retrage()">
+                Mă retrag
+              </button>
+            } @else {
+              <button
+                mat-flat-button
+                class="lat"
+                [disabled]="seTrimite() || a.locuriLibere === 0"
+                (click)="inscrie()"
+              >
+                {{ a.locuriLibere === 0 ? 'Nu mai sunt locuri' : 'Mă înscriu' }}
+              </button>
             }
           </div>
 

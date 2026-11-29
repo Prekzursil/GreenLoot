@@ -1,0 +1,43 @@
+.pagina {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.rand {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.butoane {
+  display: flex;
+  gap: 8px;
+}
+
+h3 {
+  margin: 0 0 4px;
+}
+
+.detalii,
+.status {
+  margin: 2px 0;
+}
+
+.detalii {
+  color: #555;
+}
+
+.anulata,
+.eroare {
+  color: #b3261e;
+}

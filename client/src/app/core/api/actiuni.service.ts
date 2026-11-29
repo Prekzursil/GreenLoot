@@ -5,7 +5,7 @@ import { ActiuneDetalii, ActiuneSumar, FiltreActiuni, Pagina } from '../models/a
 import { ACTIUNI_TEST } from './actiuni.mock';
 
 // true cât timp endpoint-urile /api/actiuni nu sunt gata; apoi se pune pe false
-const FOLOSESTE_DATE_TEST = true;
+const FOLOSESTE_DATE_TEST = false;
 
 @Injectable({ providedIn: 'root' })
 export class ActiuniService {

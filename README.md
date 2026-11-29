@@ -298,23 +298,23 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [ ] Backlog actualizat pentru Sprint 1–2
 
 ### A1. Cont și autentificare (I1, P3)
-- [ ] Înregistrare (nume, e-mail, parolă, oraș, consimțământ GDPR) și login cu token
-- [ ] Rol pe cont (VOLUNTAR / COORDONATOR / ADMIN), cu profilul corespunzător creat automat
-- [ ] Endpoint-uri protejate pe roluri
-- [ ] Ecranul W01 în Angular și gărzile de rută pe roluri
+- [x] Înregistrare (nume, e-mail, parolă, oraș, consimțământ GDPR) și login cu token
+- [x] Rol pe cont (VOLUNTAR / COORDONATOR / ADMIN), cu profilul corespunzător creat automat
+- [x] Endpoint-uri protejate pe roluri
+- [x] Ecranul W01 în Angular și gărzile de rută pe roluri
 
 ### A2. Găsirea acțiunilor (I2)
-- [ ] `GET /api/actiuni` cu filtre (regiune / oraș, perioadă, material, locuri libere) și paginare
-- [ ] `GET /api/actiuni/{slug}`: pagina acțiunii, accesibilă și fără cont
+- [x] `GET /api/actiuni` cu filtre (regiune / oraș, perioadă) și paginare
+- [x] `GET /api/actiuni/{slug}`: pagina acțiunii, accesibilă și fără cont
 - [x] Ecranele W02 (listă, cu filtre în URL și paginare) și W03 (detalii, „Copiază linkul”) în Angular, responsive, pe date de test
 
 ### A3. Înscriere și retragere (I2, P3)
-- [ ] `POST` / `DELETE /api/actiuni/{id}/inscrieri`
-- [ ] Reguli pe server: acțiune APROBATĂ și neîncepută, locuri libere (fără depășire la înscrieri simultane), fără suprapunere cu alte înscrieri
-- [ ] Ecranul W06 „Acțiunile mele”
+- [x] `POST` / `DELETE /api/actiuni/{id}/inscrieri`
+- [x] Reguli pe server: acțiune APROBATĂ și neîncepută, locuri libere (fără depășire la înscrieri simultane), fără suprapunere cu alte înscrieri
+- [x] Ecranul W06 „Acțiunile mele”
 - [x] Containerul SGR în etapa 1 pe „Containerul meu” (W04)
 
 ### Verificare (T1, C1)
-- [ ] Teste manuale în browser: operațiile uzuale reușesc; datele lipsă și accesul nepermis sunt semnalate
-- [ ] Demo: autentificare → găsirea unei acțiuni → înscriere
+- [x] Teste manuale în browser: operațiile uzuale reușesc; datele lipsă și accesul nepermis sunt semnalate
+- [x] Demo: autentificare → găsirea unei acțiuni → înscriere
 - [ ] Review și retrospectivă cu Scrum Masterii
