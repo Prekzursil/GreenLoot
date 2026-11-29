@@ -2,7 +2,7 @@
 
 namespace GreenLoot.Application.Auth;
 
-// POST /api/auth/autentificare (W01 login)
+
 public class AutentificareRequest
 {
     [Required(ErrorMessage = "E-mailul este obligatoriu.")]

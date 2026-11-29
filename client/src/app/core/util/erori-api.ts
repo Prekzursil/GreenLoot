@@ -1,7 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-// Erorile API-ului au formatul ProblemDetails: mesajul pentru utilizator în 'detail',
-// erorile pe câmpuri (unde există) în 'errors', cu cheile ca pe server (ex. Email, Parola)
 export interface ProblemaApi {
   title?: string;
   status?: number;
@@ -9,7 +7,6 @@ export interface ProblemaApi {
   errors?: Record<string, string[]>;
 }
 
-// mesajul de afișat pentru o cerere eșuată
 export function mesajEroare(e: unknown): string {
   if (e instanceof HttpErrorResponse) {
     if (e.status === 0 || e.status >= 500) {
@@ -23,7 +20,6 @@ export function mesajEroare(e: unknown): string {
   return 'A apărut o eroare. Încearcă din nou.';
 }
 
-// erorile pe câmpuri, cu cheile ca în formular (Email devine email, OrasId devine orasId)
 export function eroriPeCampuri(e: unknown): Record<string, string[]> {
   if (!(e instanceof HttpErrorResponse)) return {};
   const erori = (e.error as ProblemaApi | null)?.errors ?? {};

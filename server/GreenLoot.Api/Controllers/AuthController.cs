@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GreenLoot.Api.Controllers;
 
-// Înregistrare și autentificare (A1, W01)
+
 [ApiController]
 [Route("api/auth")]
 public class AuthController : ControllerBase
@@ -15,7 +15,7 @@ public class AuthController : ControllerBase
         _auth = auth;
     }
 
-    // cont nou cu rolul VOLUNTAR (+ profilul de voluntar); utilizatorul primește direct tokenul
+    
     [HttpPost("inregistrare")]
     public async Task<IActionResult> Inregistrare(InregistrareRequest cerere, CancellationToken ct)
     {
@@ -26,7 +26,7 @@ public class AuthController : ControllerBase
             : Eroare(rezultat);
     }
 
-    // login: token JWT cu id, email și rol
+    
     [HttpPost("autentificare")]
     public async Task<IActionResult> Autentificare(AutentificareRequest cerere)
     {
@@ -37,7 +37,7 @@ public class AuthController : ControllerBase
             : Eroare(rezultat);
     }
 
-    // erorile au formatul ProblemDetails
+    
     private IActionResult Eroare(RezultatAuth rezultat) => rezultat.Eroare switch
     {
         EroareAuth.DateInvalide => ValidationProblem(

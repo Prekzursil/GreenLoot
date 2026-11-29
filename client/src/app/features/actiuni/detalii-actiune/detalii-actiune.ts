@@ -21,7 +21,6 @@ import { RaspunsInscriere } from '../../../core/models/inscriere';
 import { mesajEroare } from '../../../core/util/erori-api';
 import { mesajConfirmareRetragere } from '../../../core/util/retragere';
 
-// W03 – pagina unei acțiuni, deschisă din listă sau din linkul direct /a/{slug} (accesibilă și fără cont)
 @Component({
   selector: 'app-detalii-actiune',
   imports: [
@@ -42,14 +41,12 @@ export class DetaliiActiune {
   private readonly router = inject(Router);
   private readonly inscrieriService = inject(InscrieriService);
 
-  // true cât timp o cerere e în curs: butonul e dezactivat (fără dublu-click)
   protected readonly seTrimite = signal(false);
 
   protected readonly suntInscris = computed(
     () => this.actiune()?.statusInscriereMea === 'INSCRIS'
   );
 
-  // :slug din rută (withComponentInputBinding)
   readonly slug = input.required<string>();
 
   readonly actiune = signal<ActiuneDetalii | null>(null);
@@ -59,7 +56,6 @@ export class DetaliiActiune {
 
   readonly culoareMaterial = culoareMaterial;
 
-  // durata în ore (ex. 4 sau 4,5)
   readonly durataOre = computed(() => {
     const a = this.actiune();
     if (!a) return 0;
@@ -67,7 +63,6 @@ export class DetaliiActiune {
     return Math.round(ore * 10) / 10;
   });
 
-  // acțiunea a început deja (înscrierile sunt închise)
   readonly aInceput = computed(() => {
     const a = this.actiune();
     return !!a && new Date(a.inceput).getTime() <= Date.now();
@@ -111,7 +106,6 @@ export class DetaliiActiune {
   }
   
   protected inscrie(): void {
-    // nelogat: login, apoi revenire automat pe pagina acțiunii
     if (!this.auth.esteLogat()) {
       this.router.navigate(['/autentificare'], {
         queryParams: { returnUrl: '/a/' + this.slug() }
@@ -153,7 +147,6 @@ export class DetaliiActiune {
       });
   }
 
-  // locurile libere și butonul se actualizează din răspunsul serverului
   private aplicaRaspuns(r: RaspunsInscriere): void {
     this.actiune.update((a) =>
       a ? { ...a, locuriLibere: r.locuriLibere, statusInscriereMea: r.statusInscriere } : a
@@ -163,7 +156,6 @@ export class DetaliiActiune {
   private laEroare(e: HttpErrorResponse): void {
     this.snackBar.open(mesajEroare(e), 'OK', { duration: 6000 });
 
-    // la 409 pagina avea date vechi (locuri, status): le încărcăm din nou
     if (e.status === 409) {
       this.actiuniService.detalii(this.slug()).subscribe((a) => this.actiune.set(a));
     }

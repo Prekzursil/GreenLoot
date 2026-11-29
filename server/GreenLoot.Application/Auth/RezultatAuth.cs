@@ -8,15 +8,14 @@ public enum EroareAuth
     ContSuspendat
 }
 
-// Rezultatul unei operații de autentificare / înregistrare
-// Controllerul îl transformă în codul HTTP potrivit (200/201, 400, 401, 403, 409)
+
 public class RezultatAuth
 {
     public AutentificareResponse? Raspuns { get; private init; }
     public EroareAuth? Eroare { get; private init; }
     public string Mesaj { get; private init; } = "";
 
-    // erorile pe câmpuri (cheia = numele proprietății din cerere)
+    
     public IDictionary<string, string[]> Erori { get; private init; } = new Dictionary<string, string[]>();
 
     public bool Succes => Eroare is null;
@@ -43,7 +42,7 @@ public class RezultatAuth
         }
     };
 
-    // același mesaj pentru email inexistent și parolă greșită, ca să nu se afle ce conturi există
+    
     public static RezultatAuth CredentialeInvalide() => new()
     {
         Eroare = EroareAuth.CredentialeInvalide,

@@ -7,7 +7,6 @@ import { Regiune } from '../models/regiune';
 export class RegiuniService {
   private readonly http = inject(HttpClient);
 
-  // regiunile se schimbă rar: se cer o singură dată și se refolosesc
   private readonly regiuni$ = this.http.get<Regiune[]>('/api/regiuni').pipe(shareReplay(1));
 
   toate(): Observable<Regiune[]> {

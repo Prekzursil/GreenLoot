@@ -4,7 +4,6 @@ import { Observable, delay, of, throwError } from 'rxjs';
 import { ActiuneDetalii, ActiuneSumar, FiltreActiuni, Pagina } from '../models/actiune';
 import { ACTIUNI_TEST } from './actiuni.mock';
 
-// true cât timp endpoint-urile /api/actiuni nu sunt gata; apoi se pune pe false
 const FOLOSESTE_DATE_TEST = false;
 
 @Injectable({ providedIn: 'root' })
@@ -35,7 +34,6 @@ export class ActiuniService {
     return this.http.get<ActiuneDetalii>(`/api/actiuni/${encodeURIComponent(slug)}`);
   }
 
-  // imită comportamentul API-ului pe datele de test
   private filtreazaLocal(f: FiltreActiuni): Pagina<ActiuneSumar> {
     const rezultat = ACTIUNI_TEST
       .filter(a => !f.regiuneId || a.regiuneId === f.regiuneId)

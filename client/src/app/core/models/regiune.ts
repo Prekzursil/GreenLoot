@@ -1,4 +1,3 @@
-// GET /api/regiuni
 export interface Oras {
   id: number;
   nume: string;

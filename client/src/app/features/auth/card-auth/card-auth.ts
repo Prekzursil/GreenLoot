@@ -5,8 +5,6 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 
-// W01 – cardul comun al ecranelor de autentificare și înregistrare, cu cele două file din wireframe
-// queryParamsHandling="preserve" păstrează returnUrl la trecerea de la o filă la alta
 @Component({
   selector: 'app-card-auth',
   imports: [RouterLink, RouterLinkActive, MatCardModule, MatTabsModule, MatButtonModule, MatDividerModule],

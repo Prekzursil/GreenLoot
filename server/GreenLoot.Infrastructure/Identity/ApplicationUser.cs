@@ -16,7 +16,7 @@ public class ApplicationUser : IdentityUser<Guid>
     // orașul de reședință (obligatoriu în raport)
     public int OrasId { get; set; }
 
-    // consimțământul GDPR dat la înregistrare
+    
     public DateTime? ConsimtamantLa { get; set; }
 
     public DateTime CreatLa { get; set; } = DateTime.UtcNow;

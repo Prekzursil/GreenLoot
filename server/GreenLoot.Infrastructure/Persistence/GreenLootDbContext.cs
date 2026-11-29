@@ -34,7 +34,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
         // Numele coloanelor sunt generate în snake_case (UseSnakeCaseNamingConvention),
         // de aceea în CHECK-uri apar ca în raport: nr_locuri, validata_la etc.
 
-        // ---------- Utilizator (Identity) ----------
+        
         b.Entity<ApplicationUser>(e =>
         {
             e.ToTable("utilizator", t =>
@@ -58,7 +58,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
         b.Entity<IdentityUserLogin<Guid>>().ToTable("utilizator_login");
         b.Entity<IdentityUserToken<Guid>>().ToTable("utilizator_token");
 
-        // ---------- Geografie ----------
+       
         b.Entity<Regiune>(e =>
         {
             e.ToTable("regiune", t =>
@@ -77,7 +77,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- Instituții și profiluri ----------
+       
         b.Entity<Institutie>(e =>
         {
             e.ToTable("institutie");
@@ -130,7 +130,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- Acțiuni ----------
+       
         b.Entity<Material>(e =>
         {
             e.ToTable("material");
@@ -182,7 +182,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- Înscrieri ----------
+        
         b.Entity<Inscriere>(e =>
         {
             e.ToTable("inscriere", t =>
@@ -211,7 +211,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        // ---------- Date fixe ----------
+       
         b.Entity<Regiune>().HasData(
             new Regiune { Id = 1, Nume = "Muntenia" },
             new Regiune { Id = 2, Nume = "Oltenia" },

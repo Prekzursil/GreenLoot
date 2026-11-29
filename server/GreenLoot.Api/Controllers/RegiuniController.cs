@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Api.Controllers;
 
-// Regiunile și orașele (pentru filtrele din W02).
-// Mai târziu, controllerele vor apela servicii din GreenLoot.Application, nu direct DbContext-ul.
+
+
 [ApiController]
 [Route("api/regiuni")]
 public class RegiuniController : ControllerBase

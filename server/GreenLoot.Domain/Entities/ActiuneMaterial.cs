@@ -1,6 +1,6 @@
 namespace GreenLoot.Domain.Entities;
 
-// tabela asociativă actiune_material (M:M acțiune–material)
+
 public class ActiuneMaterial
 {
     public Guid ActiuneId { get; set; }
