@@ -41,7 +41,7 @@ export class App {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  // pornit odată cu aplicația, ca să știe dacă „Înapoi” poate folosi istoricul
+  // pornit odată cu aplicația, ca să știe dacă 'Înapoi' poate folosi istoricul
   private readonly istoric = inject(IstoricNavigare);
 
   // true când fereastra e îngustă (telefon sau tab micșorat): meniul se mută în panoul lateral

@@ -1,5 +1,4 @@
 // Contractul pentru acțiuni: forma JSON-ului întors de API.
-// Se stabilește împreună cu Daria (care face endpoint-urile) înainte de implementare.
 
 // un element din lista de acțiuni (W02): GET /api/actiuni
 export interface ActiuneSumar {

@@ -7,7 +7,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { ContainerSgr } from './container-sgr/container-sgr';
 import { PROGRES_INITIAL, ProgresVoluntar } from '../../core/models/progres';
 
-// W04 – „Containerul meu”: progresul voluntarului reprezentat ca un container SGR (varianta B)
+// W04 – 'Containerul meu': progresul voluntarului reprezentat ca un container SGR (varianta B)
 @Component({
   selector: 'app-containerul-meu',
   imports: [DecimalPipe, PercentPipe, RouterLink, MatCardModule, MatProgressBarModule, MatButtonModule, ContainerSgr],
@@ -15,7 +15,7 @@ import { PROGRES_INITIAL, ProgresVoluntar } from '../../core/models/progres';
   styleUrl: './containerul-meu.scss'
 })
 export class ContainerulMeu {
-  // TODO: GET /api/eu/progres, după ce există autentificarea (Cezar); deocamdată starea unui cont nou
+  // TODO: GET /api/eu/progres; deocamdată starea unui cont nou
   readonly progres = signal<ProgresVoluntar>(PROGRES_INITIAL);
 
   readonly procent = computed(() => {

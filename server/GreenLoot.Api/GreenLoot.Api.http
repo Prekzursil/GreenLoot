@@ -95,9 +95,9 @@ Content-Type: application/json
 ###
 
 # ---------- A1: protecția pe roluri ----------
-# Endpoint-urile protejate apar odată cu înscrierea (Daria). Până atunci, pentru test se pune
-# TEMPORAR [Authorize(Roles = "ADMIN")] pe metoda din RegiuniController (și se scoate după test,
-# pentru că lista de orașe trebuie să rămână publică): fără token -> 401, voluntar -> 403, admin -> 200.
+# Pentru test se pune TEMPORAR [Authorize(Roles = "ADMIN")] pe metoda din RegiuniController
+# (și se scoate după test, pentru că lista de orașe trebuie să rămână publică):
+# fără token -> 401, voluntar -> 403, admin -> 200.
 
 GET {{Api}}/api/regiuni
 

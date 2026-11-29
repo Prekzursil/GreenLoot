@@ -66,7 +66,7 @@ export class ListaActiuni {
 
   readonly culoareMaterial = culoareMaterial;
 
-  // există cel puțin un filtru activ (pentru butonul „Resetează filtrele”)
+  // există cel puțin un filtru activ (pentru butonul 'Resetează tot')
   readonly areFiltre = computed(() => {
     const f = this.filtre();
     return !!(f.regiuneId || f.orasId || f.dataDe || f.dataPana);
