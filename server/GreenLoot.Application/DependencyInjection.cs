@@ -1,3 +1,4 @@
+using GreenLoot.Application.Actiuni;
 using GreenLoot.Application.Auth;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,6 +12,7 @@ public static class DependencyInjection
     {
         // autentificare și înregistrare (A1)
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IActiuniService, ActiuniService>();
 
         return services;
     }
