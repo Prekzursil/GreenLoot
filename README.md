@@ -318,3 +318,118 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [x] Teste manuale în browser: operațiile uzuale reușesc; datele lipsă și accesul nepermis sunt semnalate
 - [x] Demo: autentificare → găsirea unei acțiuni → înscriere
 - [ ] Review și retrospectivă cu Scrum Masterii
+
+
+
+
+
+
+
+## Sprint 2 (28 noiembrie – 7 decembrie)
+
+**Scop:** fluxul complet al unei acțiuni: coordonatorul o propune, adminul o aprobă, voluntarii se înscriu, coordonatorul validează participarea, iar voluntarii primesc XP și văd sticlele în containerul SGR.
+
+| Cine | Ce face |
+|---|---|
+| **Daria** | fluxul coordonatorului: propunere și modificare (W08), panoul coordonatorului (W07), validarea (W09) |
+| **Cezar** | moderarea (W10), lista de utilizatori pentru admin, harta |
+| **Alexia** | XP și nivel pe server, containerul SGR cu fizică (W04), migrații și date demo, review-uri pe server |
+
+
+### Ziua 1 – de stabilit împreună
+- [ ] Interfața pentru XP, ca Daria și Alexia să lucreze în paralel: `IGamificareService.AplicaValidareAsync(actiuneId)` – Alexia o implementează, Daria o apelează din validare
+- [ ] Câmpurile noi de care e nevoie în baza de date (acțiune, înscriere, cereri de coordonator) – le cereți Alexiei, ea face migrarea
+- [ ] Ce endpoint-uri și ce forme de JSON are fiecare, trecute în modelele din `client/src/app/core/models`
+
+---
+
+### Daria – fluxul coordonatorului
+
+**W08 – Propune / modifică acțiune**
+- [ ] `POST /api/coordonator/actiuni` – acțiunea se creează cu status `PROPUSA`
+- [ ] `PUT /api/coordonator/actiuni/{id}` – modificare, doar cât timp e `PROPUSA` sau `APROBATA` și doar de coordonatorul ei
+- [ ] Validări pe server: date în viitor, sfârșit după început, locuri > 0, oraș existent, cel puțin un material
+- [ ] Slug-ul se generează automat din titlu și oraș
+- [ ] Formularul Angular: titlu, oraș, dată, durată, locuri, materiale, echipament, ținută, instrucțiuni, punct de întâlnire
+- [ ] Erorile de la server apar sub câmpuri
+
+**W07 – Panoul coordonatorului**
+- [ ] `GET /api/coordonator/actiuni` – doar acțiunile coordonatorului logat, cu status și număr de înscriși
+- [ ] Filtre: Toate / Propuse / De validat
+- [ ] Butoane după status: Modifică, Înscriși, Validează
+- [ ] Ruta protejată cu `rolGuard('COORDONATOR')` și link în meniu
+
+**W09 – Validare**
+- [ ] `GET /api/coordonator/actiuni/{id}/inscrieri` – lista înscrișilor
+- [ ] `POST /api/coordonator/actiuni/{id}/validare` – prezență, ore, cantități pe material
+- [ ] Validarea e permisă doar după ce acțiunea s-a terminat și doar o dată
+- [ ] La validare se apelează `IGamificareService.AplicaValidareAsync`, în aceeași tranzacție
+- [ ] Acțiunea trece în status `VALIDATA`
+- [ ] Ecranul Angular: listă cu bifă „prezent”, ore, cantități, buton „Validează și publică”
+
+**Teste**
+- [ ] Un voluntar nu poate accesa endpoint-urile de coordonator (403)
+- [ ] Un coordonator nu poate modifica sau valida acțiunea altui coordonator (403)
+- [ ] Validarea a doua oară dă eroare, fără XP dublu
+
+---
+
+### Cezar – administrare și hartă
+
+**W10 – Moderare**
+- [ ] `GET /api/admin/actiuni?status=PROPUSA` – acțiunile care așteaptă aprobare
+- [ ] `POST /api/admin/actiuni/{id}/aproba` și `/respinge` (cu motiv)
+- [ ] O acțiune aprobată apare în lista publică, una respinsă nu
+- [ ] Cererile de cont de coordonator: listare, aprobare, respingere
+- [ ] Ecranul Angular cu file: Acțiuni propuse / Cereri de coordonator, cu previzualizare și decizii
+- [ ] Ruta protejată cu `rolGuard('ADMIN')` și link în meniu
+
+**Lista de utilizatori**
+- [ ] `GET /api/admin/utilizatori` – paginat, cu căutare după nume sau email și filtru după rol
+- [ ] Ecranul Angular cu tabel și paginare
+- [ ] Fără parole sau alte date sensibile în răspuns
+
+**Harta**
+- [ ] Comutator listă / hartă în W02
+- [ ] Pe hartă apar regiunile de lansare și acțiunile, cu filtrele din listă aplicate
+- [ ] Click pe o acțiune de pe hartă deschide pagina ei (W03)
+- [ ] Merge și pe telefon
+
+**Teste**
+- [ ] Un voluntar sau coordonator nu poate accesa endpoint-urile de admin (403)
+- [ ] O acțiune nu poate fi aprobată de două ori sau după ce a fost respinsă
+
+---
+
+### Alexia – gamificare și bază de date
+
+**XP și nivel (server)**
+- [ ] `IGamificareService` cu `AplicaValidareAsync(actiuneId)` – calculul de XP după regulile din raport
+- [ ] XP-ul se scrie în registrul de puncte, iar nivelul se recalculează după praguri
+- [ ] Un voluntar absent nu primește XP
+- [ ] `GET /api/eu/progres` – forma din `ProgresVoluntar` (client)
+
+**Containerul SGR (W04)**
+- [ ] Fizica sticlelor cu matter.js: cad, se ciocnesc, se adună în container
+- [ ] Numărul de sticle vine din `/api/eu/progres`, nu din date de test
+- [ ] O sticlă nouă cade când voluntarul a primit XP de la ultima vizită
+- [ ] Golirea containerului când se umple
+- [ ] Merge și pe telefon, fără să încetinească pagina
+
+**Bază de date și date demo**
+- [ ] Migrațiile cerute de Daria și Cezar
+- [ ] Date demo pentru Sprint 2: acțiuni propuse, acțiuni terminate de validat, o cerere de coordonator, un voluntar cu câteva participări validate (ca să aibă sticle în container)
+
+**Review**
+- [ ] PR-urile de server ale Dariei și ale lui Cezar
+
+**Dacă rămâne timp**
+- [ ] Insignele
+
+---
+
+### Final de sprint (6–7 decembrie)
+- [ ] Toate PR-urile mergeuite în `main`
+- [ ] `tests/api-smoke.mjs` extins cu testele noi și trecut fără erori
+- [ ] Fluxul complet testat cu cele 3 conturi demo: propunere → aprobare → înscriere → validare → XP → sticlă nouă în container
+- [ ] README actualizat cu ce s-a adăugat
