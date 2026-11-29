@@ -9,7 +9,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        // autentificare și înregistrare (A1)
+       
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IActiuniService, ActiuniService>();
         services.AddScoped<IInscrieriService, InscrieriService>();

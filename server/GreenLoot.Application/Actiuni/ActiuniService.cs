@@ -1,5 +1,5 @@
 ﻿using GreenLoot.Application.Common;
-using GreenLoot.Domain.Entities;   // ⚠️ VERIFICĂ: apasă Ctrl+. dacă StatusActiune nu e găsit
+using GreenLoot.Domain.Entities;   
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,7 +34,7 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
 
         if (filtru.DataPana is DateOnly pana)
         {
-            // include toată ziua: strict mai mic decât începutul zilei următoare
+            
             var panaLa = pana.AddDays(1).ToDateTime(TimeOnly.MinValue);
             interogare = interogare.Where(a => a.Inceput < panaLa);
         }
@@ -80,7 +80,7 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
 
     public async Task<ActiuneDetaliiDto?> DetaliiAsync(string slug, Guid? voluntarId, CancellationToken ct)
     {
-        // o acțiune PROPUSĂ / RESPINSĂ nu trebuie să fie vizibilă public
+        
         var rezultat = await db.Actiuni.AsNoTracking()
             .Where(a => a.Slug == slug && a.Status == StatusActiune.APROBATA)
             .Select(a => new ActiuneDetaliiDto

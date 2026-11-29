@@ -12,7 +12,6 @@ import { InscriereMea, InscrieriMele } from '../../core/models/inscriere';
 import { mesajEroare } from '../../core/util/erori-api';
 import { mesajConfirmareRetragere } from '../../core/util/retragere';
 
-// W06 – acțiunile voluntarului
 @Component({
   selector: 'app-actiunile-mele',
   imports: [

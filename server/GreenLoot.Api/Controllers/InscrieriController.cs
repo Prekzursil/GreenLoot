@@ -14,7 +14,7 @@ public class InscrieriController(IInscrieriService inscrieri) : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Inscrie(Guid id, CancellationToken ct)
     {
-        // id-ul voluntarului vine din token, nu din cerere
+     
         var voluntarId = User.UtilizatorId();
 
         try

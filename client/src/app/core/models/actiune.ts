@@ -1,6 +1,4 @@
-// Contractul pentru acțiuni: forma JSON-ului întors de API.
 
-// un element din lista de acțiuni (W02): GET /api/actiuni
 export interface ActiuneSumar {
   id: string;
   slug: string;
@@ -9,15 +7,14 @@ export interface ActiuneSumar {
   oras: string;
   regiuneId: number;
   regiune: string;
-  inceput: string;        // ISO 8601, UTC
-  sfarsit: string;        // ISO 8601, UTC
+  inceput: string;
+  sfarsit: string;
   nrLocuri: number;
   locuriLibere: number;
-  materiale: string[];    // ex. ["Plastic", "Sticlă"]
-  organizatie: string;    // instituția coordonatorului
+  materiale: string[];
+  organizatie: string;
 }
 
-// pagina de detalii (W03): GET /api/actiuni/{slug}
 export interface ActiuneDetalii extends ActiuneSumar {
   descriere: string;
   instructiuni: string | null;
@@ -28,17 +25,15 @@ export interface ActiuneDetalii extends ActiuneSumar {
   statusInscriereMea?: string | null;
 }
 
-// filtrele trimise ca query string la GET /api/actiuni
 export interface FiltreActiuni {
   regiuneId?: number;
   orasId?: number;
-  dataDe?: string;        // yyyy-MM-dd
-  dataPana?: string;      // yyyy-MM-dd
-  pagina: number;         // de la 1
+  dataDe?: string;
+  dataPana?: string;
+  pagina: number;
   dimensiunePagina: number;
 }
 
-// răspuns paginat
 export interface Pagina<T> {
   elemente: T[];
   total: number;

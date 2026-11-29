@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.Auth;
 
-// Regulile pentru înregistrare și autentificare
+
 public class AuthService : IAuthService
 {
     private readonly IGreenLootDbContext _db;
@@ -21,7 +21,7 @@ public class AuthService : IAuthService
 
     public async Task<RezultatAuth> InregistreazaAsync(InregistrareRequest cerere, CancellationToken ct = default)
     {
-        // câmpurile obligatorii și formatul e-mailului sunt verificate deja de [ApiController]
+        
         var erori = new Dictionary<string, string[]>();
 
         if (!cerere.ConsimtamantGdpr)
@@ -39,7 +39,7 @@ public class AuthService : IAuthService
             return RezultatAuth.DateInvalide(erori);
         }
 
-        // prin înregistrare se pot crea doar conturi de voluntar
+        
         var contNou = new ContNou(
             Email: cerere.Email.Trim(),
             Nume: cerere.Nume.Trim(),

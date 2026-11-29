@@ -30,10 +30,10 @@ public class Actiune
     public int NrLocuri { get; set; }
     public StatusActiune Status { get; set; } = StatusActiune.PROPUSA;
 
-    // identificator lizibil pentru linkul direct, ex. ecologizare-parcul-tineretului-1411
+    
     public string Slug { get; set; } = "";
 
-    // secretul pentru tokenul HMAC din codul QR (CC-S1)
+ 
     public string SecretQr { get; set; } = "";
 
     public DateTime? ValidataLa { get; set; }

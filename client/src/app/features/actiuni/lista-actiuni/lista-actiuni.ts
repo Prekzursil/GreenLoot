@@ -17,7 +17,6 @@ import { RegiuniService } from '../../../core/api/regiuni.service';
 import { ActiuneSumar, FiltreActiuni, Pagina } from '../../../core/models/actiune';
 import { culoareMaterial, dataIso } from '../../../core/util/materiale';
 
-// W02 – lista acțiunilor, cu filtre păstrate în URL (tactica (a) din 3.3)
 @Component({
   selector: 'app-lista-actiuni',
   imports: [
@@ -34,8 +33,6 @@ export class ListaActiuni {
 
   readonly dimensiunePagina = 6;
 
-  // parametrii din URL (?regiune=1&oras=2&de=2026-12-01&pana=2026-12-31&pagina=2),
-  // primiți automat datorită withComponentInputBinding
   readonly regiune = input<string>();
   readonly oras = input<string>();
   readonly de = input<string>();
@@ -53,7 +50,6 @@ export class ListaActiuni {
     dimensiunePagina: this.dimensiunePagina
   }));
 
-  // orașele din regiunea aleasă (sau toate, dacă nu e aleasă nicio regiune)
   readonly orase = computed(() => {
     const regiuni = this.regiuni();
     const id = this.filtre().regiuneId;
@@ -66,20 +62,17 @@ export class ListaActiuni {
 
   readonly culoareMaterial = culoareMaterial;
 
-  // există cel puțin un filtru activ (pentru butonul 'Resetează tot')
   readonly areFiltre = computed(() => {
     const f = this.filtre();
     return !!(f.regiuneId || f.orasId || f.dataDe || f.dataPana);
   });
 
-  // intervalul din calendar; se aplică doar când are ambele capete (sau e golit)
   readonly perioada = new FormGroup({
     de: new FormControl<Date | null>(null),
     pana: new FormControl<Date | null>(null)
   });
 
   constructor() {
-    // la fiecare schimbare de filtre se cer din nou acțiunile
     effect(onCleanup => {
       const f = this.filtre();
       this.seIncarca.set(true);
@@ -91,7 +84,6 @@ export class ListaActiuni {
       onCleanup(() => sub.unsubscribe());
     });
 
-    // când se schimbă URL-ul (inclusiv la înapoi / înainte), calendarul arată perioada din URL
     effect(() => {
       const f = this.filtre();
       this.perioada.setValue(
@@ -110,8 +102,6 @@ export class ListaActiuni {
     this.navigheaza({ oras: id, pagina: null });
   }
 
-  // se apelează când se închide calendarul: perioada se aplică doar dacă are ambele capete,
-  // altfel calendarul revine la perioada din URL (ceilalți filtri rămân neatinși)
   aplicaPerioada(): void {
     const { de, pana } = this.perioada.getRawValue();
     if (de && pana) {

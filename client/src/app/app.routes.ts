@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { rolGuard } from './core/auth/role.guard';
 
-// Toate rutele aplicației. Fiecare ecran are componenta lui în features/.
 export const routes: Routes = [
   {
     path: '',
@@ -10,7 +9,6 @@ export const routes: Routes = [
       import('./features/actiuni/lista-actiuni/lista-actiuni').then(m => m.ListaActiuni)
   },
   {
-    // link direct al unei acțiuni, ex. /a/ecologizare-parcul-tineretului-1411 (W03, accesibil fără cont)
     path: 'a/:slug',
     title: 'Detalii acțiune – GreenLoot',
     loadComponent: () =>
@@ -29,7 +27,6 @@ export const routes: Routes = [
       import('./features/auth/inregistrare/inregistrare').then(m => m.Inregistrare)
   },
   {
-    // doar pentru voluntari; fără cont se deschide autentificarea, cu revenire aici
     path: 'actiunile-mele',
     canActivate: [rolGuard('VOLUNTAR')],
     title: 'Acțiunile mele – GreenLoot',
@@ -37,7 +34,6 @@ export const routes: Routes = [
       import('./features/actiunile-mele/actiunile-mele').then(m => m.ActiunileMele)
   },
   {
-    // doar pentru voluntari; fără cont se deschide autentificarea, cu revenire aici
     path: 'containerul-meu',
     canActivate: [rolGuard('VOLUNTAR')],
     title: 'Containerul meu – GreenLoot',

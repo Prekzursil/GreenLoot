@@ -41,9 +41,9 @@ public class ActiuneDetaliiDto : ActiuneSumarDto
     public string? Instructiuni { get; set; }
     public string? Echipament { get; set; }
     public string? Tinuta { get; set; }
-    public decimal? Lat { get; set; }   // ⚠️ VERIFICĂ: dacă în Actiune.cs e double, schimbă aici în double?
+    public decimal? Lat { get; set; }  
     public decimal? Lng { get; set; }
 
-    // "INSCRIS", "RETRAS" sau null; se completează doar pentru un voluntar logat
+   
     public string? StatusInscriereMea { get; set; }
 }
