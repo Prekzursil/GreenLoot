@@ -35,10 +35,14 @@ public class Actiune
 
  
     public string SecretQr { get; set; } = "";
-
+    // anularea de către coordonator (CF-C03)
+    public DateTime? AnulataLa { get; set; }
+    public MotivAnulare? MotivAnulare { get; set; }
     public DateTime? ValidataLa { get; set; }
     public DateTime CreataLa { get; set; } = DateTime.UtcNow;
 
     public List<ActiuneMaterial> Materiale { get; set; } = new();
     public List<Inscriere> Inscrieri { get; set; } = new();
+
+    public List<Cantitate> Cantitati { get; set; } = new();
 }

@@ -29,6 +29,10 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasColumnType("char(36)")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("AnulataLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("anulata_la");
+
                     b.Property<Guid>("CoordonatorId")
                         .HasColumnType("char(36)")
                         .HasColumnName("coordonator_id");
@@ -63,6 +67,11 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasPrecision(9, 6)
                         .HasColumnType("decimal(9,6)")
                         .HasColumnName("lng");
+
+                    b.Property<string>("MotivAnulare")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("motiv_anulare");
 
                     b.Property<int>("NrLocuri")
                         .HasColumnType("int")
@@ -127,9 +136,13 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.ToTable("actiune", null, t =>
                         {
+                            t.HasCheckConstraint("ck_actiune_anulata", "(status = 'ANULATA') = (anulata_la IS NOT NULL) AND (status = 'ANULATA') = (motiv_anulare IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_actiune_interval", "sfarsit > inceput");
 
                             t.HasCheckConstraint("ck_actiune_locuri", "nr_locuri > 0");
+
+                            t.HasCheckConstraint("ck_actiune_motiv_anulare", "motiv_anulare IN ('METEO','FORTA_MAJORA','ALTUL')");
 
                             t.HasCheckConstraint("ck_actiune_raza", "raza_checkin_m > 0");
 
@@ -156,6 +169,44 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_actiune_material_material_id");
 
                     b.ToTable("actiune_material", (string)null);
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Cantitate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ActiuneId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("actiune_id");
+
+                    b.Property<decimal>("Kg")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("decimal(7,2)")
+                        .HasColumnName("kg");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("int")
+                        .HasColumnName("material_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cantitate");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_cantitate_material_id");
+
+                    b.HasIndex("ActiuneId", "MaterialId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cantitate_actiune_id_material_id");
+
+                    b.ToTable("cantitate", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cantitate_kg", "kg >= 0");
+                        });
                 });
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Inscriere", b =>
@@ -266,6 +317,58 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_institutie_cui");
 
                     b.ToTable("institutie", (string)null);
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.JurnalAudit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("Detalii")
+                        .IsRequired()
+                        .HasColumnType("json")
+                        .HasColumnName("detalii");
+
+                    b.Property<string>("Entitate")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("entitate");
+
+                    b.Property<string>("EntitateId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("entitate_id");
+
+                    b.Property<DateTime>("La")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("la");
+
+                    b.Property<string>("Operatie")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("operatie");
+
+                    b.HasKey("Id")
+                        .HasName("pk_jurnal_audit");
+
+                    b.HasIndex("ActorId")
+                        .HasDatabaseName("ix_jurnal_audit_actor_id");
+
+                    b.HasIndex("Entitate", "EntitateId")
+                        .HasDatabaseName("ix_jurnal_audit_entitate_entitate_id");
+
+                    b.ToTable("jurnal_audit", (string)null);
                 });
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Material", b =>
@@ -821,6 +924,27 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.Navigation("Material");
                 });
 
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Cantitate", b =>
+                {
+                    b.HasOne("GreenLoot.Domain.Entities.Actiune", "Actiune")
+                        .WithMany("Cantitati")
+                        .HasForeignKey("ActiuneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cantitate_actiune_actiune_id");
+
+                    b.HasOne("GreenLoot.Domain.Entities.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cantitate_material_material_id");
+
+                    b.Navigation("Actiune");
+
+                    b.Navigation("Material");
+                });
+
             modelBuilder.Entity("GreenLoot.Domain.Entities.Inscriere", b =>
                 {
                     b.HasOne("GreenLoot.Domain.Entities.Actiune", "Actiune")
@@ -840,6 +964,16 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.Navigation("Actiune");
 
                     b.Navigation("Voluntar");
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.JurnalAudit", b =>
+                {
+                    b.HasOne("GreenLoot.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_jurnal_audit_utilizator_actor_id");
                 });
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Oras", b =>
@@ -933,6 +1067,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Actiune", b =>
                 {
+                    b.Navigation("Cantitati");
+
                     b.Navigation("Inscrieri");
 
                     b.Navigation("Materiale");
