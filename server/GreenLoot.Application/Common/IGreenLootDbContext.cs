@@ -17,7 +17,8 @@ public interface IGreenLootDbContext
     DbSet<ActiuneMaterial> ActiuniMateriale { get; }
     DbSet<Inscriere> Inscrieri { get; }
 
-   
+    DbSet<Cantitate> Cantitati { get; }
+    DbSet<JurnalAudit> JurnalAudit { get; }
     DatabaseFacade Database { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

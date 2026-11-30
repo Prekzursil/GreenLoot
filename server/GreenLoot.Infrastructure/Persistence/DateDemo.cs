@@ -172,6 +172,92 @@ public static class DateDemo
         AprobatDeId = admin.Id
     };
 
+    // Date pentru Sprint 2. Separat de cele inițiale, ca să apară și în bazele de date deja create.
+    public static async Task AdaugaDateSprint2Async(IServiceProvider services)
+    {
+        var db = services.GetRequiredService<GreenLootDbContext>();
+        var useri = services.GetRequiredService<UserManager<ApplicationUser>>();
+
+        if (await db.Users.AnyAsync(u => u.Email == "coordonator.nou@greenloot.test"))
+        {
+            return;
+        }
+
+        var strategie = db.Database.CreateExecutionStrategy();
+        await strategie.ExecuteAsync(async () =>
+        {
+            await using var tranzactie = await db.Database.BeginTransactionAsync();
+
+            var coord1 = await db.Users.SingleAsync(u => u.Email == "coordonator@greenloot.test");
+            var voluntar = await db.Users.SingleAsync(u => u.Email == "voluntar@greenloot.test");
+            var institutie = await db.Institutii.OrderBy(i => i.Id).FirstAsync();
+            var materiale = await db.Materiale.OrderBy(m => m.Id).Select(m => m.Id).Take(2).ToArrayAsync();
+
+            // cerere de cont de coordonator în așteptare (W10, tab-ul „Cereri coordonator”)
+            var coordNou = await CreeazaContAsync(useri, "coordonator.nou@greenloot.test", "Ioana", "Marin",
+                RolUtilizator.COORDONATOR, orasId: 1, ParolaDemo);
+            db.ProfiluriCoordonator.Add(new ProfilCoordonator
+            {
+                UtilizatorId = coordNou.Id,
+                InstitutieId = institutie.Id,
+                StatusCerere = StatusCerereCoordonator.IN_ASTEPTARE
+            });
+
+            // încă doi voluntari, ca validarea să aibă pe cine bifa
+            var vol2 = await CreeazaContAsync(useri, "voluntar2@greenloot.test", "Radu", "Georgescu",
+                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
+            var vol3 = await CreeazaContAsync(useri, "voluntar3@greenloot.test", "Maria", "Stoica",
+                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
+            db.ProfiluriVoluntar.AddRange(
+                new ProfilVoluntar { UtilizatorId = vol2.Id },
+                new ProfilVoluntar { UtilizatorId = vol3.Id });
+
+            // DESFASURATA de 2 zile, de validat (W09, Daria)
+            var deValidat = CreeazaActiune(coord1, 1, "Ecologizare în Parcul Herăstrău", "ecologizare-herastrau",
+                zile: -2, ora: 7, minute: 0, durataOre: 3, locuri: 10, lat: 44.4720m, lng: 26.0830m,
+                "Strângem deșeurile de pe malul lacului.", null, "Mănuși, saci", null,
+                materiale, StatusActiune.DESFASURATA);
+
+            // APROBATA, terminată ieri: jobul o trece în DESFASURATA (Cezar)
+            var pentruJob = CreeazaActiune(coord1, 1, "Curățenie pe Valea Cascadelor", "curatenie-valea-cascadelor",
+                zile: -1, ora: 8, minute: 0, durataOre: 2, locuri: 8, lat: 44.4310m, lng: 26.0330m,
+                "Igienizarea aleilor din cartier.", null, null, null,
+                materiale, StatusActiune.APROBATA);
+
+            // DESFASURATA de 9 zile, nevalidată: jobul o trece în NEVALIDATA (Cezar)
+            var expirata = CreeazaActiune(coord1, 1, "Colectare selectivă în Titan", "colectare-titan",
+                zile: -9, ora: 7, minute: 0, durataOre: 3, locuri: 6, lat: 44.4180m, lng: 26.1690m,
+                "Sortarea deșeurilor din Parcul IOR.", null, null, null,
+                materiale, StatusActiune.DESFASURATA);
+
+            db.Actiuni.AddRange(deValidat, pentruJob, expirata);
+
+            foreach (var v in new[] { voluntar, vol2, vol3 })
+            {
+                db.Inscrieri.Add(new Inscriere
+                {
+                    ActiuneId = deValidat.Id,
+                    VoluntarId = v.Id,
+                    InscrisLa = deValidat.Inceput.AddDays(-3)
+                });
+            }
+            db.Inscrieri.Add(new Inscriere
+            {
+                ActiuneId = pentruJob.Id,
+                VoluntarId = vol2.Id,
+                InscrisLa = pentruJob.Inceput.AddDays(-3)
+            });
+            db.Inscrieri.Add(new Inscriere
+            {
+                ActiuneId = expirata.Id,
+                VoluntarId = vol3.Id,
+                InscrisLa = expirata.Inceput.AddDays(-3)
+            });
+
+            await db.SaveChangesAsync();
+            await tranzactie.CommitAsync();
+        });
+    }
     private static Actiune CreeazaActiune(
         ApplicationUser coordonator, int orasId, string titlu, string slugBaza,
         int zile, int ora, int minute, int durataOre, int locuri, decimal lat, decimal lng,

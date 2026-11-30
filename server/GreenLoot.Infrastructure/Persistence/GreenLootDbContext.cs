@@ -26,6 +26,9 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
     public DbSet<ActiuneMaterial> ActiuniMateriale => Set<ActiuneMaterial>();
     public DbSet<Inscriere> Inscrieri => Set<Inscriere>();
 
+    public DbSet<Cantitate> Cantitati => Set<Cantitate>();
+    public DbSet<JurnalAudit> JurnalAudit => Set<JurnalAudit>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // obligatoriu primul: configurează tabelele Identity
@@ -145,6 +148,10 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 t.HasCheckConstraint("ck_actiune_interval", "sfarsit > inceput");
                 t.HasCheckConstraint("ck_actiune_locuri", "nr_locuri > 0");
                 t.HasCheckConstraint("ck_actiune_raza", "raza_checkin_m > 0");
+                t.HasCheckConstraint("ck_actiune_motiv_anulare",
+    "motiv_anulare IN ('METEO','FORTA_MAJORA','ALTUL')");
+                t.HasCheckConstraint("ck_actiune_anulata",
+                    "(status = 'ANULATA') = (anulata_la IS NOT NULL) AND (status = 'ANULATA') = (motiv_anulare IS NOT NULL)");
                 t.HasCheckConstraint("ck_actiune_status",
                     "status IN ('PROPUSA','APROBATA','RESPINSA','ANULATA','DESFASURATA','VALIDATA','NEVALIDATA')");
                 t.HasCheckConstraint("ck_actiune_validata", "status <> 'VALIDATA' OR validata_la IS NOT NULL");
@@ -157,7 +164,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
             e.Property(a => a.Lat).HasPrecision(9, 6);
             e.Property(a => a.Lng).HasPrecision(9, 6);
             e.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
-
+            e.Property(a => a.MotivAnulare).HasConversion<string>().HasMaxLength(20);
             // index pentru căutare (6.6)
             e.HasIndex(a => new { a.OrasId, a.Status, a.Inceput });
 
@@ -211,7 +218,38 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-       
+        b.Entity<Cantitate>(e =>
+        {
+            e.ToTable("cantitate", t => t.HasCheckConstraint("ck_cantitate_kg", "kg >= 0"));
+            e.Property(c => c.Kg).HasPrecision(7, 2);
+            e.HasIndex(c => new { c.ActiuneId, c.MaterialId }).IsUnique();
+
+            e.HasOne(c => c.Actiune).WithMany(a => a.Cantitati)
+                .HasForeignKey(c => c.ActiuneId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.Material).WithMany()
+                .HasForeignKey(c => c.MaterialId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<JurnalAudit>(e =>
+        {
+            e.ToTable("jurnal_audit");
+            e.Property(j => j.Operatie).HasMaxLength(60).IsRequired();
+            e.Property(j => j.Entitate).HasMaxLength(60).IsRequired();
+            e.Property(j => j.EntitateId).HasMaxLength(64).IsRequired();
+            e.Property(j => j.Detalii).HasColumnType("json").IsRequired();
+
+            // pentru „care e motivul respingerii acțiunii X”
+            e.HasIndex(j => new { j.Entitate, j.EntitateId });
+
+            e.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(j => j.ActorId)
+                .HasPrincipalKey(u => u.Id)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
         b.Entity<Regiune>().HasData(
             new Regiune { Id = 1, Nume = "Muntenia" },
             new Regiune { Id = 2, Nume = "Oltenia" },
