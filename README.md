@@ -341,11 +341,11 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [ ] **Harta la prezentarea din 16 decembrie:** în rapoarte e în Sprint 4, după prezentare, dar planul trimis profesorului o include. Ori o aducem în Sprint 3, ori o scoatem din demo și îi spunem profesorului.
 
 ### Ziua 1 – de stabilit împreună
-- [ ] **Datele demo** (Alexia, în primele zile): o acțiune încheiată cu voluntari înscriși, una `PROPUSA` și o cerere de coordonator în așteptare. Fără ele, Daria nu poate testa validarea, iar Cezar moderarea.
+- [x] **Datele demo** (Alexia, în primele zile): o acțiune încheiată cu voluntari înscriși, una `PROPUSA` și o cerere de coordonator în așteptare. Fără ele, Daria nu poate testa validarea, iar Cezar moderarea.
 - [ ] **Rutele din client**, ca linkurile din W07 să poată fi puse fără să se aștepte codul celorlalți: `/coordonator/actiune/noua` (W08), `/coordonator/actiune/:id/modifica` (W08), `/coordonator/validare/:id` (W09)
-- [ ] **Interfața pentru XP:** `IGamificareService.AplicaValidareAsync(actiuneId)`. Alexia o scrie, Daria o apelează din validare. Până e gata, Daria lasă apelul ca `TODO`, iar validarea merge fără puncte.
+- [x] **Interfața pentru XP:** `IGamificareService.AplicaValidareAsync(actiuneId)`. Alexia o scrie, Daria o apelează din validare. E înregistrată cu o implementare goală, deci Daria o poate apela direct, fără `TODO`; validarea merge fără puncte până e gata calculul.
 - [ ] **Acțiunea aprobată:** până e gata W10, Daria aprobă acțiunile direct în baza de date (`UPDATE actiune SET status = 'APROBATA' WHERE slug = '...'`).
-- [ ] **Câmpurile noi** din baza de date (cereri de coordonator, motiv de respingere, jurnal de audit etc.): le cereți Alexiei, ea face migrarea.
+- [x] **Câmpurile noi** din baza de date: `jurnal_audit` (motivele de respingere merg în `detalii`), `cantitate`, `anulata_la` și `motiv_anulare` pe acțiune. Cererea de coordonator folosește `profil_coordonator.status_cerere`, deja existent. Alte câmpuri le cereți Alexiei, ea face migrarea.
 - [ ] **Formele de JSON** trecute în modelele din `client/src/app/core/models`
 
 ---
@@ -436,7 +436,7 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [ ] Golirea containerului când se umple trece în Sprint 3
 
 **Bază de date și date demo**
-- [ ] Datele demo pentru Sprint 2 (vezi Ziua 1), în primele zile
+- [x] Datele demo pentru Sprint 2 (vezi Ziua 1), în primele zile
 - [ ] Un voluntar cu câteva participări validate, ca să aibă sticle în container
 - [ ] Migrațiile cerute de Daria și Cezar
 
