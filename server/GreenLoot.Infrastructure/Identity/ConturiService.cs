@@ -1,5 +1,7 @@
 ﻿using GreenLoot.Application.Auth;
+using GreenLoot.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Infrastructure.Identity;
 
@@ -65,6 +67,16 @@ public class ConturiService : IConturiService
             .ToList();
 
         return new RezultatCreareCont(null, emailFolosit, eroriParola, eroriEmail);
+    }
+
+    public async Task<Guid> IdContSistemAsync(CancellationToken ct = default)
+    {
+        var id = await _useri.Users
+            .Where(u => u.Rol == RolUtilizator.SISTEM)
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync(ct);
+
+        return id ?? throw new InvalidOperationException("Lipsește contul SISTEM (rolul SISTEM în tabela utilizator)");
     }
 
     private static ContUtilizator CaCont(ApplicationUser user) =>

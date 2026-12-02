@@ -9,6 +9,9 @@ public interface IConturiService
 
     
     Task<RezultatCreareCont> CreeazaContAsync(ContNou date, string parola);
+
+    // contul tehnic SISTEM, autorul operațiilor automate din jurnalul de audit
+    Task<Guid> IdContSistemAsync(CancellationToken ct = default);
 }
 
 
