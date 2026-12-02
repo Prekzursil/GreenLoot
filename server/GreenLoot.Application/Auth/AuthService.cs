@@ -101,6 +101,24 @@ public class AuthService : IAuthService
             return RezultatAuth.ContSuspendat();
         }
 
+        if (cont.Rol == RolUtilizator.COORDONATOR)
+        {
+            var statusCerere = await _db.ProfiluriCoordonator
+                .Where(p => p.UtilizatorId == cont.Id)
+                .Select(p => (StatusCerereCoordonator?)p.StatusCerere)
+                .FirstOrDefaultAsync();
+
+            if (statusCerere == StatusCerereCoordonator.RESPINS)
+            {
+                return RezultatAuth.CerereRespinsa();
+            }
+
+            if (statusCerere != StatusCerereCoordonator.APROBAT)
+            {
+                return RezultatAuth.CerereInAsteptare();
+            }
+        }
+
         return RezultatAuth.Reusit(CreeazaRaspuns(cont));
     }
 

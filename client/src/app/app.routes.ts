@@ -27,6 +27,12 @@ export const routes: Routes = [
       import('./features/auth/inregistrare/inregistrare').then(m => m.Inregistrare)
   },
   {
+    path: 'cerere-coordonator',
+    title: 'Cerere cont de coordonator – GreenLoot',
+    loadComponent: () =>
+      import('./features/auth/cerere-coordonator/cerere-coordonator').then(m => m.CerereCoordonator)
+  },
+  {
     path: 'actiunile-mele',
     canActivate: [rolGuard('VOLUNTAR')],
     title: 'Acțiunile mele – GreenLoot',

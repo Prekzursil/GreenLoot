@@ -34,9 +34,8 @@ import { MatDividerModule } from '@angular/material/divider';
 
           <mat-divider class="separator" />
 
-          <!-- cererea de cont de coordonator (CF-C01) vine în Sprint 2 -->
-          <p class="info">Ești coordonator? Solicitarea unui cont de coordonator va fi disponibilă în curând.</p>
-          <button mat-stroked-button disabled class="lat">Solicită cont de coordonator</button>
+          <p class="info">Organizezi acțiuni de ecologizare? Cere un cont de coordonator.</p>
+          <a mat-stroked-button routerLink="/cerere-coordonator" class="lat">Solicită cont de coordonator</a>
         </mat-card-content>
       </mat-tab-nav-panel>
     </mat-card>

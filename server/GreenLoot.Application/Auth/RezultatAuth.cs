@@ -5,7 +5,9 @@ public enum EroareAuth
     DateInvalide,
     EmailFolosit,
     CredentialeInvalide,
-    ContSuspendat
+    ContSuspendat,
+    CerereInAsteptare,
+    CerereRespinsa
 }
 
 
@@ -53,5 +55,17 @@ public class RezultatAuth
     {
         Eroare = EroareAuth.ContSuspendat,
         Mesaj = "Contul este suspendat."
+    };
+
+    public static RezultatAuth CerereInAsteptare() => new()
+    {
+        Eroare = EroareAuth.CerereInAsteptare,
+        Mesaj = "Cererea ta de cont de coordonator este în așteptarea aprobării."
+    };
+
+    public static RezultatAuth CerereRespinsa() => new()
+    {
+        Eroare = EroareAuth.CerereRespinsa,
+        Mesaj = "Cererea ta de cont de coordonator a fost respinsă. Poți trimite o cerere nouă."
     };
 }

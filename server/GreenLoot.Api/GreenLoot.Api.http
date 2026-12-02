@@ -156,3 +156,51 @@ Authorization: Bearer {{loginVoluntar.response.body.$.token}}
 # retragere -> 200
 DELETE {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
 Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# instituțiile pentru formularul de cerere
+GET {{Api}}/api/institutii
+
+###
+
+# cerere de cont de coordonator -> 201
+POST {{Api}}/api/cereri-coordonator
+Content-Type: application/json
+
+{
+  "nume": "Pop",
+  "prenume": "Andrei",
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!",
+  "orasId": 1,
+  "institutieId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# aceeași cerere din nou -> 409 "Ai deja o cerere ... în așteptare"
+POST {{Api}}/api/cereri-coordonator
+Content-Type: application/json
+
+{
+  "nume": "Pop",
+  "prenume": "Andrei",
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!",
+  "orasId": 1,
+  "institutieId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# autentificare cu cererea în așteptare -> 403
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!"
+}
