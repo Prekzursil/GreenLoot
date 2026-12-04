@@ -204,3 +204,49 @@ Content-Type: application/json
   "email": "coordonator.test@greenloot.test",
   "parola": "Parola123!"
 }
+
+###
+
+# moderare cu token de voluntar -> 403
+GET {{Api}}/api/admin/cereri-coordonator
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# @name cereri
+GET {{Api}}/api/admin/cereri-coordonator
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# aprobarea primei cereri din listă -> 200; a doua oară -> 409
+POST {{Api}}/api/admin/cereri-coordonator/{{cereri.response.body.$[0].utilizatorId}}/aprobare
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# @name propuse
+GET {{Api}}/api/admin/actiuni-propuse
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# respingere fără motiv -> 400
+POST {{Api}}/api/admin/actiuni/{{propuse.response.body.$[0].id}}/respingere
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": ""
+}
+
+###
+
+# aprobarea primei acțiuni propuse -> 200; apoi apare în GET /api/actiuni
+POST {{Api}}/api/admin/actiuni/{{propuse.response.body.$[0].id}}/aprobare
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+GET {{Api}}/api/admin/actiuni-nevalidate
+Authorization: Bearer {{loginAdmin.response.body.$.token}}

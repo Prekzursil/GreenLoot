@@ -1,0 +1,118 @@
+<section class="pagina">
+  <h1>Moderare</h1>
+
+  @if (seIncarca()) {
+    <mat-progress-bar mode="indeterminate" />
+  } @else if (eroare(); as mesaj) {
+    <p class="eroare" role="alert">{{ mesaj }}</p>
+    <button mat-stroked-button (click)="incarca()">Încearcă din nou</button>
+  } @else {
+    <mat-tab-group>
+      <mat-tab [label]="'Cereri coordonator (' + cereri().length + ')'">
+        <div class="lista">
+          @for (c of cereri(); track c.utilizatorId) {
+            <mat-card appearance="outlined">
+              <mat-card-content class="rand">
+                <div>
+                  <h3>{{ c.prenume }} {{ c.nume }}</h3>
+                  <p class="detalii">{{ c.email }} · {{ c.oras }}</p>
+                  <p class="detalii">
+                    {{ c.institutie }}
+                    @if (c.institutieAcreditata) {
+                      <span class="eticheta">acreditată</span>
+                    }
+                  </p>
+                  <p class="detalii">Cont creat: {{ c.creatLa | date: 'd MMM y, HH:mm' }}</p>
+                </div>
+                <div class="butoane">
+                  <button mat-flat-button [disabled]="inLucru() !== null" (click)="aprobaCoordonator(c)">Aprobă</button>
+                  <button mat-stroked-button [disabled]="inLucru() !== null" (click)="respingeCoordonator(c)">Respinge</button>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          } @empty {
+            <p class="gol">Nu există cereri de coordonator în așteptare.</p>
+          }
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="'Acțiuni propuse (' + propuse().length + ')'">
+        <div class="lista">
+          <mat-accordion multi>
+            @for (a of propuse(); track a.id) {
+              <mat-expansion-panel>
+                <mat-expansion-panel-header class="antet">
+                  <mat-panel-title>{{ a.titlu }}</mat-panel-title>
+                  <mat-panel-description>
+                    {{ a.inceput | date: 'd MMM y, HH:mm' }} · {{ a.oras }}
+                  </mat-panel-description>
+                </mat-expansion-panel-header>
+
+                <dl class="previzualizare">
+                  <dt>Coordonator</dt>
+                  <dd>{{ a.coordonator }} ({{ a.coordonatorEmail }}), {{ a.organizatie }}</dd>
+                  <dt>Când</dt>
+                  <dd>{{ a.inceput | date: 'EEE, d MMM y, HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }}</dd>
+                  <dt>Unde</dt>
+                  <dd>{{ a.oras }}, {{ a.regiune }} ({{ a.lat }}, {{ a.lng }})</dd>
+                  <dt>Locuri</dt>
+                  <dd>{{ a.nrLocuri }}</dd>
+                  @if (a.materiale.length) {
+                    <dt>Materiale</dt>
+                    <dd>{{ a.materiale.join(', ') }}</dd>
+                  }
+                  <dt>Descriere</dt>
+                  <dd class="text-lung">{{ a.descriere }}</dd>
+                  @if (a.instructiuni) {
+                    <dt>Instrucțiuni</dt>
+                    <dd class="text-lung">{{ a.instructiuni }}</dd>
+                  }
+                  @if (a.echipament) {
+                    <dt>Echipament</dt>
+                    <dd>{{ a.echipament }}</dd>
+                  }
+                  @if (a.tinuta) {
+                    <dt>Ținută</dt>
+                    <dd>{{ a.tinuta }}</dd>
+                  }
+                  <dt>Propusă la</dt>
+                  <dd>{{ a.creataLa | date: 'd MMM y, HH:mm' }}</dd>
+                </dl>
+
+                @if (aInceput(a)) {
+                  <p class="avertisment">Acțiunea a început deja, deci nu mai poate fi aprobată.</p>
+                }
+
+                <div class="butoane">
+                  <button mat-flat-button [disabled]="inLucru() !== null || aInceput(a)" (click)="aprobaActiune(a)">Aprobă</button>
+                  <button mat-stroked-button [disabled]="inLucru() !== null" (click)="respingeActiune(a)">Respinge</button>
+                </div>
+              </mat-expansion-panel>
+            } @empty {
+              <p class="gol">Nu există acțiuni propuse.</p>
+            }
+          </mat-accordion>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="'Acțiuni nevalidate (' + nevalidate().length + ')'">
+        <div class="lista">
+          @for (a of nevalidate(); track a.id) {
+            <mat-card appearance="outlined">
+              <mat-card-content>
+                <h3>{{ a.titlu }}</h3>
+                <p class="detalii">
+                  {{ a.inceput | date: 'd MMM y, HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }} · {{ a.oras }}
+                </p>
+                <p class="detalii">{{ a.coordonator }} ({{ a.coordonatorEmail }}), {{ a.organizatie }}</p>
+                <p class="detalii">Participanți fără validare: {{ a.participanti }}</p>
+              </mat-card-content>
+            </mat-card>
+          } @empty {
+            <p class="gol">Nu există acțiuni nevalidate.</p>
+          }
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  }
+</section>

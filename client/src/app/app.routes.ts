@@ -46,5 +46,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
   },
+  {
+    path: 'admin/moderare',
+    canActivate: [rolGuard('ADMIN')],
+    title: 'Moderare – GreenLoot',
+    loadComponent: () =>
+      import('./features/admin/moderare/moderare').then(m => m.Moderare)
+  },
   { path: '**', redirectTo: '' }
 ];

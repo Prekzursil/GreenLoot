@@ -79,6 +79,23 @@ public class ConturiService : IConturiService
         return id ?? throw new InvalidOperationException("Lipsește contul SISTEM (rolul SISTEM în tabela utilizator)");
     }
 
+    public async Task<IReadOnlyDictionary<Guid, DateCont>> DateConturiAsync(
+        IReadOnlyCollection<Guid> iduri, CancellationToken ct = default)
+    {
+        if (iduri.Count == 0)
+        {
+            return new Dictionary<Guid, DateCont>();
+        }
+
+        var lista = iduri.Distinct().ToArray();
+        // EF.Constant generează un IN (...) simplu, sigur pentru cheile Guid salvate ca text
+        return await _useri.Users
+            .AsNoTracking()
+            .Where(u => EF.Constant(lista).Contains(u.Id))
+            .Select(u => new DateCont(u.Id, u.Email ?? "", u.Nume, u.Prenume, u.OrasId, u.Status, u.CreatLa))
+            .ToDictionaryAsync(c => c.Id, ct);
+    }
+
     private static ContUtilizator CaCont(ApplicationUser user) =>
         new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status);
 }

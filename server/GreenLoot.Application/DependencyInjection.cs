@@ -5,6 +5,7 @@ using GreenLoot.Application.Gamificare;
 using GreenLoot.Application.Inscrieri;
 using GreenLoot.Application.Institutii;
 using GreenLoot.Application.Joburi;
+using GreenLoot.Application.Moderare;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLoot.Application;
@@ -21,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IActualizareStatusuri, ActualizareStatusuri>();
         services.AddScoped<ICereriCoordonatorService, CereriCoordonatorService>();
         services.AddScoped<IInstitutiiService, InstitutiiService>();
+        services.AddScoped<IModerareService, ModerareService>();
         return services;
     }
 }

@@ -51,7 +51,8 @@ export class App {
   private readonly toateLinkurile: LinkMeniu[] = [
     { eticheta: 'Acțiuni', ruta: '/', icon: 'search' },
     { eticheta: 'Acțiunile mele', ruta: '/actiunile-mele', icon: 'event', roluri: ['VOLUNTAR'] },
-    { eticheta: 'Containerul meu', ruta: '/containerul-meu', icon: 'recycling', roluri: ['VOLUNTAR'] }
+    { eticheta: 'Containerul meu', ruta: '/containerul-meu', icon: 'recycling', roluri: ['VOLUNTAR'] },
+    { eticheta: 'Moderare', ruta: '/admin/moderare', icon: 'fact_check', roluri: ['ADMIN'] }
   ];
 
   protected readonly linkuri = computed(() => {
