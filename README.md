@@ -323,11 +323,9 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 
 
 
-
-
 ## Sprint 2 (28 noiembrie – 7 decembrie)
 
-**Scop:** fluxul complet al unei acțiuni: coordonatorul o propune, adminul o aprobă, voluntarii se înscriu, acțiunea se termină, coordonatorul validează participarea, iar voluntarii primesc XP și văd sticlele în containerul SGR.
+**Scop:** fluxul complet al unei acțiuni, după diagrama de stări din raportul de proiectare (8.4): coordonatorul o propune, adminul o aprobă sau o respinge, voluntarii se înscriu, acțiunea se termină, coordonatorul validează participarea, iar voluntarii primesc XP și văd sticlele în containerul SGR.
 
 **În afara Sprintului 2, după rapoarte:** lista de utilizatori (CF-A03, Sprint 3) și harta (A8, Sprint 4).
 
@@ -335,49 +333,92 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 |---|---|
 | **Daria** | propunere și modificare (W08), validare (W09), statusurile noi în Acțiunile mele (W06) |
 | **Cezar** | cererea de cont de coordonator (CF-C01), moderare (W10), panoul coordonatorului (W07), anularea acțiunii, jobul programat pentru statusuri |
-| **Alexia** | XP și nivel pe server, containerul SGR cu fizică (W04), migrații și date demo, review-uri pe server |
+| **Alexia** | migrații și date demo, XP și nivel pe server, containerul SGR cu fizică (W04), review-uri pe server |
 | **Primul care termină** | insignele |
 
+### Ciclul de viață al acțiunii (raport, Figura 19)
+- `PROPUSA` → `APROBATA`: adminul aprobă
+- `PROPUSA` → `RESPINSA`: adminul respinge, cu motiv
+- `RESPINSA` → `PROPUSA`: coordonatorul modifică și retrimite
+- `APROBATA` → `APROBATA`: coordonatorul modifică, fără reaprobare
+- `APROBATA` → `ANULATA`: coordonatorul anulează, înainte de început
+- `APROBATA` → `DESFASURATA`: jobul, după ora de sfârșit
+- `DESFASURATA` → `VALIDATA`: coordonatorul validează, în cel mult 7 zile
+- `DESFASURATA` → `NEVALIDATA`: jobul, după 7 zile fără validare
+- `NEVALIDATA` → `VALIDATA`: adminul validează în locul coordonatorului
+
+Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile sunt verificate de aplicație).
 
 ### De decis
 - [ ] **Harta la prezentarea din 16 decembrie:** în rapoarte e în Sprint 4, după prezentare, dar planul trimis profesorului o include. Ori o aducem în Sprint 3, ori o scoatem din demo și îi spunem profesorului.
+- [ ] **Validarea prin procedura stocată:** raportul (6.4) cere `valideaza_actiune`, apelată din aplicație în aceeași tranzacție cu punctele. Varianta propusă: Alexia face procedura printr-o migrare, Daria o apelează din serviciu. Dacă rămânem la validarea scrisă doar în C#, o trecem la abateri în raport.
+- [ ] **Modificarea și anularea (CF-C03):** în raportul de proiectare sunt în iterația 3. Rămân în Sprint 2 doar dacă și planul mentorilor le pune aici.
 
 ### Ziua 1 – de stabilit împreună
-- [ ] **Datele demo** (Alexia, în primele zile): o acțiune încheiată cu voluntari înscriși, una `PROPUSA` și o cerere de coordonator în așteptare. Fără ele, Daria nu poate testa validarea, iar Cezar moderarea.
-- [ ] **Rutele din client**, ca linkurile din W07 să poată fi puse fără să se aștepte codul celorlalți: `/coordonator/actiune/noua` (W08), `/coordonator/actiune/:id/modifica` (W08), `/coordonator/validare/:id` (W09)
-- [ ] **Interfața pentru XP:** `IGamificareService.AplicaValidareAsync(actiuneId)`. Alexia o scrie, Daria o apelează din validare. Până e gata, Daria lasă apelul ca `TODO`, iar validarea merge fără puncte.
-- [ ] **Acțiunea aprobată:** până e gata W10, Daria aprobă acțiunile direct în baza de date (`UPDATE actiune SET status = 'APROBATA' WHERE slug = '...'`).
-- [ ] **Câmpurile noi** din baza de date (cereri de coordonator, motiv de respingere, jurnal de audit etc.): le cereți Alexiei, ea face migrarea.
+- [x] **Datele demo** (Alexia): o acțiune încheiată cu voluntari înscriși, una `PROPUSA`, o cerere de coordonator în așteptare și acțiuni pentru testarea jobului (vezi mai jos).
+- [ ] **Rutele din client**, ca linkurile din W07 să poată fi puse fără să se aștepte codul celorlalți: `/coordonator/actiune/noua` (W08), `/coordonator/actiune/:id/modifica` (W08), `/coordonator/validare/:id` (W09), `/admin/moderare` (W10)
+- [x] **Interfața pentru XP:** `IGamificareService.AplicaValidareAsync(actiuneId)`. Alexia o scrie, Daria o apelează din validare. E înregistrată cu o implementare goală, deci Daria o apelează direct, fără `TODO`; validarea merge fără puncte până e gata calculul.
+- [x] **Câmpurile noi** din baza de date: `jurnal_audit` (motivele de respingere merg în `detalii`), `cantitate`, `anulata_la` și `motiv_anulare` pe acțiune. Cererea de coordonator folosește `profil_coordonator.status_cerere`, care exista deja. Alte câmpuri le cereți Alexiei, ea face migrarea.
 - [ ] **Formele de JSON** trecute în modelele din `client/src/app/core/models`
+
+### Ce e deja în baza de date (migrarea `Sprint2_Moderare_Anulare_Validare`)
+- `actiune.anulata_la`, `actiune.motiv_anulare` (`METEO` / `FORTA_MAJORA` / `ALTUL`). CHECK: toate trei (`ANULATA`, data, motivul) se setează odată, altfel baza refuză.
+- `cantitate (actiune_id, material_id, kg)`, unic pe pereche, `kg >= 0`
+- `jurnal_audit (actor_id, operatie, entitate, entitate_id, detalii, la)`, doar de adăugare: triggerele refuză `UPDATE` și `DELETE`
+- trigger: o acțiune nu trece în `VALIDATA` cât timp are înscrieri `INSCRIS` sau `PREZENT_NEVALIDAT`
+- jurnalul se scrie cu `db.Jurnalizeaza(actorId, OperatiiAudit.X, EntitatiAudit.Y, id, new { motiv })`, în **același** `SaveChanges` cu decizia; denumirile operațiilor sunt în `OperatiiAudit`
+
+**Conturi demo noi** (parola `Demo1234!`): `coordonator.nou@greenloot.test` (cerere `IN_ASTEPTARE`), `voluntar2@greenloot.test`, `voluntar3@greenloot.test`.
+
+**Acțiuni demo noi:**
+
+| Acțiune | Status | Pentru |
+|---|---|---|
+| Ecologizare în Parcul Herăstrău | `DESFASURATA`, 3 voluntari înscriși | validare (Daria) |
+| Curățenie pe Valea Cascadelor | `APROBATA`, terminată ieri | jobul → `DESFASURATA` (Cezar) |
+| Colectare selectivă în Titan | `DESFASURATA` de 9 zile | jobul → `NEVALIDATA`, apoi validarea de către admin |
+| acțiunea propusă din Sprint 1 | `PROPUSA` | moderare (Cezar) |
 
 ---
 
 ### Daria – propune și validează
 
-**W08 – Propune / modifică acțiune**
-- [ ] `POST /api/actiuni` – acțiunea se creează cu status `PROPUSA`, doar de un coordonator
-- [ ] `PUT /api/actiuni/{id}` – modificare, doar cât timp e `PROPUSA` sau `APROBATA` și doar de coordonatorul ei
+**W08 – Propune / modifică acțiune (CF-C02, CF-C03)**
+- [ ] `POST /api/actiuni` – acțiunea se creează cu status `PROPUSA`, doar de un coordonator **aprobat** (`status_cerere = APROBAT`)
+- [ ] `PUT /api/actiuni/{id}` – modificare doar de coordonatorul ei, după status:
+  - `PROPUSA` → rămâne `PROPUSA`
+  - `RESPINSA` → redevine `PROPUSA` (retrimisă la moderare)
+  - `APROBATA` → rămâne `APROBATA`, fără reaprobare (notificarea înscrișilor vine în Sprint 3, cu notificările)
+  - în orice alt status → eroare
+- [ ] La o acțiune `RESPINSA`, formularul afișează motivul respingerii (ultima intrare `RESPINGERE_ACTIUNE` din `jurnal_audit` pentru acțiunea respectivă)
 - [ ] Validări pe server: date în viitor, sfârșit după început, locuri > 0, oraș existent, cel puțin un material
 - [ ] Slug-ul se generează automat din titlu și oraș
 - [ ] Formularul Angular: titlu, oraș, dată, durată, locuri, materiale, echipament, ținută, instrucțiuni, punct de întâlnire
 - [ ] Erorile de la server apar sub câmpuri
 
-**W09 – Validare**
-- [ ] `GET /api/actiuni/{id}/inscrieri` – lista înscrișilor, doar pentru coordonatorul acțiunii
-- [ ] `POST /api/actiuni/{id}/validare` – prezent/absent, ore, cantități pe material, totul într-o singură tranzacție
-- [ ] Validarea e permisă doar când acțiunea e `DESFASURATA` și doar o dată
-- [ ] La validare se apelează `IGamificareService.AplicaValidareAsync` (până e gata, `TODO`)
-- [ ] Acțiunea trece în status `VALIDATA`
+**W09 – Validare (CF-C06, CF-C07)**
+- [ ] `GET /api/actiuni/{id}/inscrieri` – lista înscrișilor, pentru coordonatorul acțiunii (sau pentru admin, dacă e `NEVALIDATA`)
+- [ ] `POST /api/actiuni/{id}/validare` – prezent/absent, ore, cantități pe material
+- [ ] Validarea doar de coordonatorul acțiunii, cât e `DESFASURATA` (validarea de către admin: Sprint 3)
+- [ ] Fiecare înscriere primește o decizie: `VALIDAT` (cu ore > 0 și cel mult durata acțiunii) sau `ABSENT`
+- [ ] Cantitățile doar pentru materialele acțiunii, `kg >= 0`
+- [ ] Totul într-o singură tranzacție, în ordinea: înscrieri + cantități → `SaveChanges` → `AplicaValidareAsync` → acțiunea în `VALIDATA` + `ValidataLa` + jurnal (`ValidareActiune`) → `SaveChanges` → `Commit`. Două `SaveChanges`: dacă acțiunea trece în `VALIDATA` înaintea înscrierilor, triggerul refuză validarea.
 - [ ] Ecranul Angular: listă cu bifă „prezent”, ore, cantități, buton „Validează și publică”
 
 **W06 – Statusurile noi**
-- [ ] În Acțiunile mele apar „În așteptarea validării”, „Validat” și „Absent”
+- [ ] „În așteptarea validării” = înscriere `INSCRIS` la o acțiune `DESFASURATA` sau `NEVALIDATA`
+- [ ] „Validat” și „Absent”, după statusul înscrierii
+- [ ] „Anulată”, dacă acțiunea e `ANULATA`
 - [ ] Statusul vine de la server, nu se calculează în client
 
 **Teste**
 - [ ] Un voluntar nu poate propune sau modifica acțiuni (403)
+- [ ] Un coordonator în așteptare sau respins nu poate propune acțiuni
 - [ ] Un coordonator nu poate modifica sau valida acțiunea altui coordonator (403)
+- [ ] O acțiune `RESPINSA` modificată redevine `PROPUSA`
+- [ ] O acțiune `DESFASURATA`, `VALIDATA` sau `ANULATA` nu mai poate fi modificată
 - [ ] Validarea unei acțiuni care nu e `DESFASURATA` dă eroare
+- [ ] Ore peste durata acțiunii dau eroare
 - [ ] Validarea a doua oară dă eroare, fără XP dublu
 - [ ] Dacă validarea pică la jumătate, nu rămâne nimic salvat (tranzacția se anulează)
 
@@ -386,50 +427,63 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 ### Cezar – acces și administrare
 
 **CF-C01 – Cerere de cont de coordonator**
-- [x] Butonul „Solicită cont de coordonator” în W01
-- [x] `POST /api/cereri-coordonator` – salvează cererea cu status `IN_ASTEPTARE`
-- [x] Nu se poate trimite o a doua cerere cât timp prima e în așteptare
-- [x] Formularul `/cerere-coordonator`: nume, prenume, e-mail, parolă (aceleași reguli ca la cont nou), oraș, instituție, GDPR
-- [x] `GET /api/institutii` – lista instituțiilor pentru formular, publică
-- [x] Autentificarea dă 403 cât timp cererea e în așteptare sau după ce a fost respinsă, cu mesajul potrivit
+- [x] Butonul „Solicită cont de coordonator” în W01 deschide un formular separat de înregistrare ca coordonator: datele contului + instituția, aleasă din listă
+- [x] `GET /api/institutii` – lista instituțiilor, publică, pentru formular
+- [x] Înregistrarea creează, într-o singură tranzacție, contul cu rolul `COORDONATOR` și `ProfilCoordonator` cu `status_cerere = IN_ASTEPTARE`
+- [x] Un cont are un singur rol: un voluntar nu devine coordonator, ci își face un cont separat (email diferit)
+- [ ] Login: un coordonator `IN_ASTEPTARE` sau `RESPINS` e refuzat cu mesaj („Cererea ta e în așteptare” / „Cererea ta a fost respinsă: motiv”). Se adaugă `ContInAsteptare` și `ContRespins` în `EroareAuth`, ca `ContSuspendat`, verificate în `ConturiService.VerificaCredentialeleAsync`.
+- [x] Făcut din rândul de mai sus: login refuzat cu 403 pentru `IN_ASTEPTARE` și `RESPINS`, cu mesaj separat; valorile sunt `CerereInAsteptare` și `CerereRespinsa` în `EroareAuth`, verificate în `AuthService.AutentificaAsync`. Rămâne: motivul respingerii în mesaj
+- [x] Formularul are ruta `/cerere-coordonator`, iar parola are aceleași reguli ca la contul nou
+- [x] Nu se poate trimite o a doua cerere cât timp prima e `IN_ASTEPTARE` (409)
 - [x] După respingere, cererea se poate trimite din nou cu același e-mail și aceeași parolă; cu altă parolă dă 409
 
-**W10 – Moderare**
-- [x] Tab-ul „Cereri coordonator”: listare, aprobare (contul devine coordonator), respingere cu motiv
-- [x] Tab-ul „Acțiuni propuse”: listare, previzualizare, aprobare, respingere cu motiv
+**W10 – Moderare (CF-A01, CF-A02)**
+- [x] Tab-ul „Cereri coordonator”: listare, aprobare (`status_cerere = APROBAT`, `aprobat_de_id` = adminul), respingere cu motiv (`RESPINS`)
+- [x] Tab-ul „Acțiuni propuse”: listare, previzualizare, aprobare (`APROBATA`), respingere cu motiv (`RESPINSA`)
+- [x] Tab-ul „Acțiuni nevalidate”: acțiunile `NEVALIDATA`, doar listă (linkul spre validare ca admin: Sprint 3)
+- [x] Se decide doar asupra unei cereri `IN_ASTEPTARE` și a unei acțiuni `PROPUSA`
 - [x] O acțiune aprobată apare în lista publică, una respinsă nu
-- [x] Fiecare decizie se scrie în jurnalul de audit (cine, ce, când, motivul)
-- [x] Ruta protejată cu `rolGuard('ADMIN')` și link în meniu
-- [x] Tab-ul „Acțiuni nevalidate”: doar listă, fără decizii (validarea de către admin e propusă în Draft Sprint 3)
-- [x] Rutele, toate doar pentru ADMIN: `GET /api/admin/cereri-coordonator`, `GET /api/admin/actiuni-propuse`, `GET /api/admin/actiuni-nevalidate`, `POST /api/admin/cereri-coordonator/{utilizatorId}/aprobare` și `/respingere`, `POST /api/admin/actiuni/{id}/aprobare` și `/respingere`
-- [x] Motivul respingerii e obligatoriu, cel mult 500 de caractere, și se păstrează în jurnalul de audit
+- [x] Fiecare decizie se scrie în jurnalul de audit, în același `SaveChanges` (motivul în `detalii`)
+- [x] Endpoint-uri sub `/api/admin/...`; ruta protejată cu `rolGuard('ADMIN')` și link în meniu
+- [x] Rutele: `GET /api/admin/cereri-coordonator`, `GET /api/admin/actiuni-propuse`, `GET /api/admin/actiuni-nevalidate`, `POST /api/admin/cereri-coordonator/{utilizatorId}/aprobare` și `/respingere`, `POST /api/admin/actiuni/{id}/aprobare` și `/respingere`
+- [x] Motivul respingerii e obligatoriu, cel mult 500 de caractere
 - [x] O acțiune care a început deja nu mai poate fi aprobată (409)
-- [x] Decizia și rândul din jurnal se salvează împreună, iar rândul e blocat cât timp se decide, ca două decizii simultane să nu treacă amândouă
+- [x] Rândul cererii sau al acțiunii e blocat (`FOR UPDATE`) cât timp se decide, ca două decizii simultane să nu treacă amândouă
 
-**W07 – Panoul coordonatorului**
+**W07 – Panoul coordonatorului (CF-C03, CF-C04)**
 - [ ] `GET /api/coordonator/actiuni` – doar acțiunile coordonatorului logat, cu status și număr de înscriși
-- [ ] Butoane după status: Modifică (spre W08), Validează (spre W09), Anulează
+- [ ] Butoane după status:
+  - `PROPUSA` → Modifică
+  - `RESPINSA` → motivul respingerii + Modifică și retrimite
+  - `APROBATA` → Modifică, Anulează
+  - `DESFASURATA` → Validează
+  - `NEVALIDATA` → mesaj „Termenul de validare a trecut; acțiunea o validează administratorul”
+  - `VALIDATA`, `ANULATA` → doar vizualizare
 - [ ] Ruta protejată cu `rolGuard('COORDONATOR')` și link în meniu
 
-**Anularea acțiunii**
-- [ ] `POST /api/actiuni/{id}/anulare` – doar de coordonatorul ei, doar înainte să înceapă
+**Anularea acțiunii (CF-C03)**
+- [ ] `POST /api/actiuni/{id}/anulare` – doar de coordonatorul ei, doar din `APROBATA` și doar înainte să înceapă
+- [ ] Motivul e obligatoriu: `METEO`, `FORTA_MAJORA` sau `ALTUL`; se setează odată `ANULATA`, `AnulataLa` și `MotivAnulare`, plus jurnal (`AnulareActiune`)
 - [ ] Acțiunea anulată dispare din lista publică, iar voluntarii înscriși o văd ca anulată în Acțiunile mele
-- [ ] Butonul din W07, cu confirmare
+- [ ] Butonul din W07, cu confirmare și alegerea motivului
 
 **Jobul programat**
 - [x] `BackgroundService` care rulează periodic (de exemplu la 5 minute)
 - [x] `APROBATA` → `DESFASURATA` după ora de sfârșit
-- [x] `DESFASURATA` → `NEVALIDATA` după 7 zile fără validare
+- [x] `DESFASURATA` → `NEVALIDATA` după 7 zile fără validare (apare în tab-ul „Acțiuni nevalidate” din W10)
+- [x] Fiecare trecere se scrie în jurnal cu contul `SISTEM` (`ActiuneDesfasurata`, `ActiuneNevalidata`)
 - [x] Nu atinge acțiunile anulate sau deja validate
 - [x] Rulează o dată la pornirea serverului, apoi la intervalul din `appsettings.json` (`Joburi:IntervalMinute`, implicit 5)
-- [x] Fiecare schimbare de status se scrie în jurnalul de audit, cu autorul `SISTEM`
 
 **Teste**
 - [x] Un voluntar sau coordonator nu poate accesa moderarea (403)
-- [x] O acțiune sau o cerere nu poate fi aprobată de două ori sau după ce a fost respinsă
+- [x] Doar o acțiune `PROPUSA` și o cerere `IN_ASTEPTARE` pot fi aprobate sau respinse; a doua decizie dă eroare
+- [ ] O acțiune respinsă, modificată și retrimisă poate fi aprobată
+- [x] Un coordonator `IN_ASTEPTARE` sau `RESPINS` nu se poate autentifica
 - [ ] Un coordonator nu poate anula acțiunea altui coordonator (403)
-- [ ] O acțiune care a început nu mai poate fi anulată
-- [x] Jobul schimbă corect statusurile (testat cu o acțiune din trecut în datele demo)
+- [ ] O acțiune care a început, sau care nu e `APROBATA`, nu poate fi anulată
+- [ ] Anularea fără motiv dă eroare
+- [x] Jobul schimbă corect statusurile (acțiunile demo „Valea Cascadelor” și „Titan”)
 - [x] Cererea de coordonator testată manual: trimitere, a doua cerere, e-mail folosit, login blocat, aprobare și respingere
 - [x] `tests/sp2-moderare.mjs`: teste automate pentru cererea de coordonator și moderare. Se rulează din `tests` cu `node sp2-moderare.mjs`, cu serverul pornit. Aprobă acțiunea `PROPUSA` din datele demo, deci după rulare se resetează baza de date dacă e nevoie
 
@@ -440,8 +494,15 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 
 ### Alexia – bază de date, XP și containerul SGR
 
+**Bază de date și date demo**
+- [x] Migrarea pentru Sprint 2: `jurnal_audit`, `cantitate`, anularea pe acțiune, triggerele
+- [x] Datele demo pentru Sprint 2 (vezi mai sus)
+- [ ] Procedura `valideaza_actiune` și triggerele rămase din raport (6.4): validarea doar după încheierea acțiunii, cu ore cel mult cât durata; doar un coordonator aprobat propune acțiuni (dacă se decide varianta cu procedura)
+- [ ] Un voluntar cu câteva participări validate, ca să aibă sticle în container
+- [ ] Migrațiile cerute de Daria și Cezar
+
 **XP și nivel (server)**
-- [ ] `IGamificareService` cu `AplicaValidareAsync(actiuneId)` – algoritmul din raport, forma simplă
+- [ ] `IGamificareService` cu `AplicaValidareAsync(actiuneId)` – algoritmul din raport (3.5.4), forma simplă
 - [ ] XP-ul se scrie în registrul de puncte, iar nivelul se recalculează după praguri
 - [ ] Un voluntar absent nu primește XP
 - [ ] `GET /api/eu/progres` – forma din `ProgresVoluntar` (client)
@@ -453,11 +514,6 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [ ] Merge și pe telefon, fără să încetinească pagina
 - [ ] Golirea containerului când se umple trece în Sprint 3
 
-**Bază de date și date demo**
-- [ ] Datele demo pentru Sprint 2 (vezi Ziua 1), în primele zile
-- [ ] Un voluntar cu câteva participări validate, ca să aibă sticle în container
-- [ ] Migrațiile cerute de Daria și Cezar
-
 **Review**
 - [ ] PR-urile de server ale Dariei și ale lui Cezar
 
@@ -465,6 +521,7 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [ ] `GET /api/eu/progres` fără login dă 401
 - [ ] Un voluntar vede doar progresul lui
 - [ ] XP-ul și nivelul se potrivesc cu exemplele de calcul din raport
+- [ ] Jurnalul de audit nu poate fi modificat sau șters (triggere)
 
 ---
 
@@ -477,7 +534,9 @@ Branch-ul `main` este **protejat** (ruleset `protect-main`):
 - [ ] Toate PR-urile mergeuite în `main`
 - [ ] `tests/api-smoke.mjs` extins cu testele noi (inclusiv cele de 403) și trecut fără erori
 - [ ] Fluxul complet testat cu conturile demo: cerere de coordonator → aprobare → propunere → aprobare → înscriere → acțiunea se termină → validare → XP → sticlă nouă în container
-- [ ] Testat și fluxul de anulare și de respingere
+- [ ] Testat fluxul de respingere: propunere → respingere cu motiv → modificare → retrimitere → aprobare
+- [ ] Testat fluxul de anulare
+- [ ] Testat fluxul acțiunii nevalidate: 7 zile fără validare → `NEVALIDATA` → apare în tab-ul din W10
 - [ ] Nicio eroare în consola browserului sau a serverului pe parcursul testelor
 - [ ] README actualizat cu ce s-a adăugat
 
@@ -492,4 +551,4 @@ Ciornă, ca să nu se piardă ce a rămas din Sprintul 2. Se completează și se
 - [ ] Golirea containerului SGR când se umple
 
 **De discutat la planificare**
-- [ ] Adminul poate valida o acțiune `NEVALIDATA` (PDF, evenimentul E11): buton în tab-ul „Acțiuni nevalidate” din W10, spre ecranul de validare (W09), care trebuie să-l accepte și pe admin. Merge împreună cu reamintirile de validare (CF-C07), fiind același flux
+- [ ] Adminul poate valida o acțiune `NEVALIDATA` (raport, 8.4 și E11): buton în tab-ul „Acțiuni nevalidate” din W10, spre ecranul de validare (W09), care trebuie să-l accepte și pe admin. Se poate face împreună cu reamintirea către coordonator înainte de termenul de 7 zile.
