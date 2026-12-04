@@ -51,3 +51,18 @@ svg {
 .contor-text.alb {
   fill: #e8f3ec;
 }
+
+// canvas-ul cu sticle stă exact peste geamul din SVG (x 66–394, y 120–520 din viewBox 520 × 680)
+.cadru {
+  position: relative;
+}
+
+.geam {
+  position: absolute;
+  left: calc(66 / 520 * 100%);
+  top: calc(120 / 680 * 100%);
+  width: calc(328 / 520 * 100%);
+  height: calc(400 / 680 * 100%);
+  border-radius: 1.7% / 2.2%;
+  pointer-events: none;
+}

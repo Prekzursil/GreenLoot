@@ -62,6 +62,7 @@ if (app.Environment.IsDevelopment())
         
         await DateDemo.InitializeazaAsync(scope.ServiceProvider);
         await DateDemo.AdaugaDateSprint2Async(scope.ServiceProvider);
+        await DateDemoGamificare.InitializeazaAsync(scope.ServiceProvider);
     }
 
     app.MapOpenApi();
