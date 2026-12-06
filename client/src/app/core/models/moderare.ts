@@ -6,7 +6,7 @@ export interface CerereCoordonatorModerare {
   oras: string;
   institutie: string;
   institutieAcreditata: boolean;
-  creatLa: string;
+  dataCererii: string;
 }
 
 export interface ActiunePropusa {

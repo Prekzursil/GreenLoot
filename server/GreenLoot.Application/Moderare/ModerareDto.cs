@@ -11,7 +11,7 @@ public class CerereCoordonatorDto
     public string Oras { get; set; } = "";
     public string Institutie { get; set; } = "";
     public bool InstitutieAcreditata { get; set; }
-    public DateTime CreatLa { get; set; }
+    public DateTime DataCererii { get; set; }
 }
 
 public class ActiunePropusaDto

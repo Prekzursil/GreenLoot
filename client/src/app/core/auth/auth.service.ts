@@ -60,8 +60,16 @@ export class AuthService {
     return this.ecranPrincipal(this.rol());
   }
 
-  ecranPrincipal(_rol: Rol | null): string {
-    return '/';
+  // ecranul principal al fiecărui rol (raport, 5.2)
+  ecranPrincipal(rol: Rol | null): string {
+    switch (rol) {
+      case 'COORDONATOR':
+        return '/coordonator';
+      case 'ADMIN':
+        return '/admin/moderare';
+      default:
+        return '/';
+    }
   }
 
   private salveaza(raspuns: AutentificareResponse): void {

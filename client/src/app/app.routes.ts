@@ -47,6 +47,13 @@ export const routes: Routes = [
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
   },
   {
+    path: 'coordonator',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Panoul meu – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/panou/panou').then(m => m.PanouCoordonator)
+  },
+  {
     path: 'admin/moderare',
     canActivate: [rolGuard('ADMIN')],
     title: 'Moderare – GreenLoot',

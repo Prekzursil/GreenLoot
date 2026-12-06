@@ -250,3 +250,42 @@ Authorization: Bearer {{loginAdmin.response.body.$.token}}
 
 GET {{Api}}/api/admin/actiuni-nevalidate
 Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# @name loginCoordonator
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+# @name panou
+GET {{Api}}/api/coordonator/actiuni
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+
+###
+
+# anulare fără motiv valid -> 400
+POST {{Api}}/api/actiuni/{{panou.response.body.$[0].id}}/anulare
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": "PLOAIE"
+}
+
+###
+
+# anularea primei acțiuni din panou -> 200 dacă e APROBATA și neîncepută, altfel 409
+POST {{Api}}/api/actiuni/{{panou.response.body.$[0].id}}/anulare
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": "METEO"
+}

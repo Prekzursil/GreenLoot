@@ -6,6 +6,7 @@ using GreenLoot.Application.Inscrieri;
 using GreenLoot.Application.Institutii;
 using GreenLoot.Application.Joburi;
 using GreenLoot.Application.Moderare;
+using GreenLoot.Application.PanouCoordonator;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLoot.Application;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<ICereriCoordonatorService, CereriCoordonatorService>();
         services.AddScoped<IInstitutiiService, InstitutiiService>();
         services.AddScoped<IModerareService, ModerareService>();
+        services.AddScoped<IPanouCoordonatorService, PanouCoordonatorService>();
         return services;
     }
 }

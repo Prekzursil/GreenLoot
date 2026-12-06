@@ -10,6 +10,8 @@
         <mat-icon>hourglass_top</mat-icon>
         <p>{{ mesaj }}</p>
       </div>
+      <!-- notificarea pe e-mail vine în Sprint 3 -->
+      <p class="informare">Răspunsul îl afli când te autentifici. Anunțul pe e-mail va fi disponibil în curând.</p>
       <a mat-flat-button routerLink="/autentificare" class="lat">Înapoi la autentificare</a>
     } @else {
       <form [formGroup]="formular" (ngSubmit)="trimite()" class="formular">
@@ -46,6 +48,7 @@
         <mat-form-field appearance="outline">
           <mat-label>E-mail</mat-label>
           <input matInput type="email" formControlName="email" autocomplete="email">
+          <mat-hint>Ai deja cont de voluntar? Folosește alt e-mail: un cont are un singur rol.</mat-hint>
           @if (formular.controls.email.hasError('required')) {
             <mat-error>E-mailul este obligatoriu.</mat-error>
           } @else if (formular.controls.email.hasError('email')) {

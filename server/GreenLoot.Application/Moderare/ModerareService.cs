@@ -25,11 +25,19 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             .Where(o => iduriOrase.Contains(o.Id))
             .ToDictionaryAsync(o => o.Id, o => o.Nume, ct);
 
+        // după o retrimitere, data cererii e data retrimiterii, nu data contului
+        var retrimiteri = await db.UltimeleDateAsync(OperatiiAudit.RetrimitereCoordonator,
+            cereri.Select(c => c.UtilizatorId.ToString()).ToList(), ct);
+
         return cereri
             .Where(c => conturiCereri.TryGetValue(c.UtilizatorId, out var cont) && cont.Status != StatusUtilizator.STERS)
             .Select(c =>
             {
                 var cont = conturiCereri[c.UtilizatorId];
+                var creatLa = cont.CreatLa.LaUtc();
+                var dataCererii = retrimiteri.TryGetValue(c.UtilizatorId.ToString(), out var retrimisa) && retrimisa > creatLa
+                    ? retrimisa
+                    : creatLa;
                 return new CerereCoordonatorDto
                 {
                     UtilizatorId = c.UtilizatorId,
@@ -39,10 +47,10 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
                     Oras = orase.GetValueOrDefault(cont.OrasId, ""),
                     Institutie = c.Institutie,
                     InstitutieAcreditata = c.Acreditata,
-                    CreatLa = cont.CreatLa.LaUtc()
+                    DataCererii = dataCererii
                 };
             })
-            .OrderBy(c => c.CreatLa)
+            .OrderBy(c => c.DataCererii)
             .ToList();
     }
 

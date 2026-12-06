@@ -1,5 +1,6 @@
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.Common;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -88,12 +89,22 @@ public class CereriCoordonatorService(IGreenLootDbContext db, IConturiService co
     private async Task<RezultatCerereCoordonator> RetrimiteAsync(string email, CerereCoordonatorRequest cerere, CancellationToken ct)
     {
         var cont = await conturi.VerificaCredentialeleAsync(email, cerere.Parola);
+
+        // un cont are un singur rol; mesajul explicit apare doar dacă parola e corectă
+        if (cont?.Rol == RolUtilizator.VOLUNTAR)
+        {
+            return RezultatCerereCoordonator.EmailContVoluntar();
+        }
+
         if (cont is null || cont.Rol != RolUtilizator.COORDONATOR || cont.Status != StatusUtilizator.ACTIV)
         {
             return RezultatCerereCoordonator.EmailFolosit();
         }
 
-        var profil = await db.ProfiluriCoordonator.FirstOrDefaultAsync(p => p.UtilizatorId == cont.Id, ct);
+        var profil = (await db.ProfiluriCoordonator
+                .FromSql($"SELECT * FROM profil_coordonator WHERE utilizator_id = {cont.Id} FOR UPDATE")
+                .ToListAsync(ct))
+            .SingleOrDefault();
 
         switch (profil?.StatusCerere)
         {
@@ -104,6 +115,8 @@ public class CereriCoordonatorService(IGreenLootDbContext db, IConturiService co
                 profil.StatusCerere = StatusCerereCoordonator.IN_ASTEPTARE;
                 profil.InstitutieId = cerere.InstitutieId;
                 profil.AprobatDeId = null;
+                db.Jurnalizeaza(cont.Id, OperatiiAudit.RetrimitereCoordonator, EntitatiAudit.ProfilCoordonator, cont.Id,
+                    new { institutieId = cerere.InstitutieId });
                 await db.SaveChangesAsync(ct);
                 return RezultatCerereCoordonator.Retrimisa();
 
