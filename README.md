@@ -431,11 +431,15 @@ Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile su
 - [x] `GET /api/institutii` – lista instituțiilor, publică, pentru formular
 - [x] Înregistrarea creează, într-o singură tranzacție, contul cu rolul `COORDONATOR` și `ProfilCoordonator` cu `status_cerere = IN_ASTEPTARE`
 - [x] Un cont are un singur rol: un voluntar nu devine coordonator, ci își face un cont separat (email diferit)
-- [ ] Login: un coordonator `IN_ASTEPTARE` sau `RESPINS` e refuzat cu mesaj („Cererea ta e în așteptare” / „Cererea ta a fost respinsă: motiv”). Se adaugă `ContInAsteptare` și `ContRespins` în `EroareAuth`, ca `ContSuspendat`, verificate în `ConturiService.VerificaCredentialeleAsync`.
+- [x] Login: un coordonator `IN_ASTEPTARE` sau `RESPINS` e refuzat cu mesaj („Cererea ta e în așteptare” / „Cererea ta a fost respinsă: motiv”). Se adaugă `ContInAsteptare` și `ContRespins` în `EroareAuth`, ca `ContSuspendat`, verificate în `ConturiService.VerificaCredentialeleAsync`.
 - [x] Făcut din rândul de mai sus: login refuzat cu 403 pentru `IN_ASTEPTARE` și `RESPINS`, cu mesaj separat; valorile sunt `CerereInAsteptare` și `CerereRespinsa` în `EroareAuth`, verificate în `AuthService.AutentificaAsync`. Rămâne: motivul respingerii în mesaj
 - [x] Formularul are ruta `/cerere-coordonator`, iar parola are aceleași reguli ca la contul nou
 - [x] Nu se poate trimite o a doua cerere cât timp prima e `IN_ASTEPTARE` (409)
 - [x] După respingere, cererea se poate trimite din nou cu același e-mail și aceeași parolă; cu altă parolă dă 409
+- [x] Motivul respingerii apare în mesajul de login („…a fost respinsă. Motiv: … Poți trimite o cerere nouă.”), luat din ultima intrare `RESPINGERE_COORDONATOR` din jurnal
+- [x] Retrimiterea se scrie în jurnal (`RETRIMITERE_COORDONATOR`, autorul e solicitantul)
+- [x] Cu e-mailul și parola unui cont de voluntar, răspunsul (409) explică faptul că un cont are un singur rol și cere alt e-mail; cu altă parolă rămâne mesajul general, ca rolul unui cont să nu poată fi aflat de altcineva
+- [x] În formular, sub e-mail: „Ai deja cont de voluntar? Folosește alt e-mail: un cont are un singur rol.”; după trimitere, un mesaj provizoriu spune că răspunsul se află la autentificare (anunțul pe e-mail: Draft Sprint 3)
 
 **W10 – Moderare (CF-A01, CF-A02)**
 - [x] Tab-ul „Cereri coordonator”: listare, aprobare (`status_cerere = APROBAT`, `aprobat_de_id` = adminul), respingere cu motiv (`RESPINS`)
@@ -449,23 +453,30 @@ Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile su
 - [x] Motivul respingerii e obligatoriu, cel mult 500 de caractere
 - [x] O acțiune care a început deja nu mai poate fi aprobată (409)
 - [x] Rândul cererii sau al acțiunii e blocat (`FOR UPDATE`) cât timp se decide, ca două decizii simultane să nu treacă amândouă
+- [x] Data cererii (raport, Figura 10) e data ultimei retrimiteri din jurnal sau, dacă nu există, data contului
 
 **W07 – Panoul coordonatorului (CF-C03, CF-C04)**
-- [ ] `GET /api/coordonator/actiuni` – doar acțiunile coordonatorului logat, cu status și număr de înscriși
-- [ ] Butoane după status:
+- [x] `GET /api/coordonator/actiuni` – doar acțiunile coordonatorului logat, cu status și număr de înscriși
+- [x] Butoane după status:
   - `PROPUSA` → Modifică
   - `RESPINSA` → motivul respingerii + Modifică și retrimite
   - `APROBATA` → Modifică, Anulează
   - `DESFASURATA` → Validează
   - `NEVALIDATA` → mesaj „Termenul de validare a trecut; acțiunea o validează administratorul”
   - `VALIDATA`, `ANULATA` → doar vizualizare
-- [ ] Ruta protejată cu `rolGuard('COORDONATOR')` și link în meniu
+- [x] Ruta protejată cu `rolGuard('COORDONATOR')` și link în meniu
+- [x] Pagina e `/coordonator` („Panoul meu”), cu acțiunile împărțite în Active și Încheiate (`NEVALIDATA`, `VALIDATA`, `ANULATA`) și butonul „Acțiune nouă”
+- [x] Butoanele permise vin de la server (`poateModifica`, `poateAnula`, `poateValida`); „Număr de înscriși” = înscrierile care nu sunt `RETRAS` sau `ANULAT`
+- [x] Linkurile duc la rutele stabilite în Ziua 1 (`/coordonator/actiune/noua`, `/coordonator/actiune/:id/modifica`, `/coordonator/validare/:id`); până există paginile Dariei, ele trimit la pagina principală
+- [x] După login, coordonatorul ajunge în W07, iar adminul în W10 (raport, Figura 11); un `returnUrl` are în continuare prioritate
 
 **Anularea acțiunii (CF-C03)**
-- [ ] `POST /api/actiuni/{id}/anulare` – doar de coordonatorul ei, doar din `APROBATA` și doar înainte să înceapă
-- [ ] Motivul e obligatoriu: `METEO`, `FORTA_MAJORA` sau `ALTUL`; se setează odată `ANULATA`, `AnulataLa` și `MotivAnulare`, plus jurnal (`AnulareActiune`)
-- [ ] Acțiunea anulată dispare din lista publică, iar voluntarii înscriși o văd ca anulată în Acțiunile mele
-- [ ] Butonul din W07, cu confirmare și alegerea motivului
+- [x] `POST /api/actiuni/{id}/anulare` – doar de coordonatorul ei, doar din `APROBATA` și doar înainte să înceapă
+- [x] Motivul e obligatoriu: `METEO`, `FORTA_MAJORA` sau `ALTUL`; se setează odată `ANULATA`, `AnulataLa` și `MotivAnulare`, plus jurnal (`AnulareActiune`)
+- [x] Acțiunea anulată dispare din lista publică, iar voluntarii înscriși o văd ca anulată în Acțiunile mele
+- [x] Butonul din W07, cu confirmare și alegerea motivului
+- [x] Înscrierile rămân `INSCRIS`; în „Acțiunile mele” acțiunea apare ca „Acțiune anulată”, fără butonul de retragere
+- [x] Controller separat (`AnulariController`), cu rândul acțiunii blocat (`FOR UPDATE`) cât timp se anulează; în jurnal se păstrează și orele rămase până la început (`oreInainte`), pentru regula anulării târzii (raport, E12 și E13)
 
 **Jobul programat**
 - [x] `BackgroundService` care rulează periodic (de exemplu la 5 minute)
@@ -478,14 +489,17 @@ Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile su
 **Teste**
 - [x] Un voluntar sau coordonator nu poate accesa moderarea (403)
 - [x] Doar o acțiune `PROPUSA` și o cerere `IN_ASTEPTARE` pot fi aprobate sau respinse; a doua decizie dă eroare
-- [ ] O acțiune respinsă, modificată și retrimisă poate fi aprobată
+- [x] O acțiune respinsă, modificată și retrimisă poate fi aprobată (partea de aprobare e gata; se testează ulterior si dupa `PUT /api/actiuni/{id}`; din cerintele Dariei)
 - [x] Un coordonator `IN_ASTEPTARE` sau `RESPINS` nu se poate autentifica
-- [ ] Un coordonator nu poate anula acțiunea altui coordonator (403)
-- [ ] O acțiune care a început, sau care nu e `APROBATA`, nu poate fi anulată
-- [ ] Anularea fără motiv dă eroare
+- [x] Un coordonator nu poate anula acțiunea altui coordonator (403)
+- [x] O acțiune care a început, sau care nu e `APROBATA`, nu poate fi anulată
+- [x] Anularea fără motiv dă eroare
 - [x] Jobul schimbă corect statusurile (acțiunile demo „Valea Cascadelor” și „Titan”)
 - [x] Cererea de coordonator testată manual: trimitere, a doua cerere, e-mail folosit, login blocat, aprobare și respingere
 - [x] `tests/sp2-moderare.mjs`: teste automate pentru cererea de coordonator și moderare. Se rulează din `tests` cu `node sp2-moderare.mjs`, cu serverul pornit. Aprobă acțiunea `PROPUSA` din datele demo, deci după rulare se resetează baza de date dacă e nevoie
+- [x] `tests/sp2-panou-coordonator.mjs`: teste automate pentru W07, anulare și completările de la cererea de coordonator. Se rulează la fel (`node sp2-panou-coordonator.mjs`). Ambele scripturi folosesc datele demo (acțiunea `PROPUSA`, acțiunile lui `coordonator@`), deci fiecare se rulează pe o bază resetată
+- Pentru testul „acțiune începută”, înainte de script, în MySQL: `UPDATE actiune SET inceput = UTC_TIMESTAMP() - INTERVAL 1 HOUR, sfarsit = UTC_TIMESTAMP() + INTERVAL 2 HOUR WHERE slug LIKE 'colectare-sticla-ploiesti-%';` (altfel testul apare ca SKIP)
+- [x] Panoul, anularea și „Acțiune anulată” la voluntar verificate și manual în browser
 
 **Altele**
 - [x] În Edge se ascunde butonul propriu al browserului pentru afișarea parolei, ca să rămână doar al nostru (`styles.scss`)
@@ -552,3 +566,5 @@ Ciornă, ca să nu se piardă ce a rămas din Sprintul 2. Se completează și se
 
 **De discutat la planificare**
 - [ ] Adminul poate valida o acțiune `NEVALIDATA` (raport, 8.4 și E11): buton în tab-ul „Acțiuni nevalidate” din W10, spre ecranul de validare (W09), care trebuie să-l accepte și pe admin. Se poate face împreună cu reamintirea către coordonator înainte de termenul de 7 zile.
+- [ ] E-mail către solicitant la decizia asupra cererii de coordonator: anunțul aprobării, respectiv respingerea cu motivul. Cât timp cererea nu e aprobată, contul nu se poate autentifica, deci e-mailul e singurul mod prin care solicitantul află rezultatul fără să încerce login-ul. Se face odată cu notificările pe e-mail din raport (CF-V10, CF-C08): o interfață de e-mail în Application, implementarea în Infrastructure și un server de e-mail de test în Docker (de exemplu Mailpit), ca e-mailurile să poată fi verificate fără să plece în realitate.
+- [ ] După ce există e-mailul: mesajul afișat după trimiterea cererii de coordonator anunță că rezultatul vine pe e-mail (înlocuiește mesajul provizoriu din Sprint 2).
