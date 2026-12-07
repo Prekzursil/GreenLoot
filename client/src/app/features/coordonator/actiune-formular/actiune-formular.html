@@ -1,0 +1,145 @@
+<section class="pagina">
+  <h1>{{ esteModificare() ? 'Modifică acțiunea' : 'Propune o acțiune' }}</h1>
+
+  @if (seIncarca()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (motiv(); as m) {
+    <p class="motiv"><strong>Acțiunea a fost respinsă.</strong> Motiv: {{ m }}. Corecteaz-o și retrimite-o la aprobare.</p>
+  }
+
+  @if (actiune()?.status === 'APROBATA') {
+    <p class="info">Acțiunea e aprobată: modificările se aplică imediat, fără o nouă aprobare.</p>
+  }
+
+  @if (!poateFiModificata()) {
+    <p class="eroare">Acțiunea nu mai poate fi modificată în starea în care se află ({{ actiune()?.status }}).</p>
+    <a mat-stroked-button routerLink="/coordonator">Înapoi</a>
+  } @else {
+    <form [formGroup]="formular" (ngSubmit)="trimite()" class="formular">
+      <mat-form-field appearance="outline">
+        <mat-label>Titlu</mat-label>
+        <input matInput formControlName="titlu" maxlength="120">
+        @if (formular.controls.titlu.hasError('required')) {
+          <mat-error>Titlul este obligatoriu.</mat-error>
+        } @else if (formular.controls.titlu.hasError('server')) {
+          <mat-error>{{ formular.controls.titlu.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Oraș</mat-label>
+        <mat-select formControlName="orasId">
+          @for (regiune of regiuni(); track regiune.id) {
+            <mat-optgroup [label]="regiune.nume">
+              @for (oras of regiune.orase; track oras.id) {
+                <mat-option [value]="oras.id">{{ oras.nume }}</mat-option>
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+        @if (formular.controls.orasId.hasError('required')) {
+          <mat-error>Alege orașul.</mat-error>
+        } @else if (formular.controls.orasId.hasError('server')) {
+          <mat-error>{{ formular.controls.orasId.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Descriere</mat-label>
+        <textarea matInput rows="3" formControlName="descriere"></textarea>
+      </mat-form-field>
+
+      <div class="rand">
+        <mat-form-field appearance="outline">
+          <mat-label>Data și ora de început</mat-label>
+          <input matInput type="datetime-local" formControlName="inceput">
+          @if (formular.controls.inceput.hasError('required')) {
+            <mat-error>Alege data și ora.</mat-error>
+          } @else if (formular.controls.inceput.hasError('server')) {
+            <mat-error>{{ formular.controls.inceput.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Durata (ore)</mat-label>
+          <input matInput type="number" step="0.5" min="0.5" formControlName="durataOre">
+          @if (formular.controls.durataOre.hasError('required') || formular.controls.durataOre.hasError('min')) {
+            <mat-error>Durata trebuie să fie de cel puțin 0,5 ore.</mat-error>
+          } @else if (formular.controls.durataOre.hasError('server')) {
+            <mat-error>{{ formular.controls.durataOre.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Număr de locuri</mat-label>
+          <input matInput type="number" min="1" formControlName="nrLocuri">
+          @if (formular.controls.nrLocuri.hasError('required') || formular.controls.nrLocuri.hasError('min')) {
+            <mat-error>Cel puțin 1 loc.</mat-error>
+          } @else if (formular.controls.nrLocuri.hasError('server')) {
+            <mat-error>{{ formular.controls.nrLocuri.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Materiale vizate</mat-label>
+        <mat-select formControlName="materialeIds" multiple>
+          @for (m of materiale(); track m.id) {
+            <mat-option [value]="m.id">{{ m.denumire }}</mat-option>
+          }
+        </mat-select>
+        @if (formular.controls.materialeIds.hasError('required')) {
+          <mat-error>Alege cel puțin un material.</mat-error>
+        } @else if (formular.controls.materialeIds.hasError('server')) {
+          <mat-error>{{ formular.controls.materialeIds.getError('server') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Echipament</mat-label>
+        <input matInput formControlName="echipament">
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Ținută recomandată</mat-label>
+        <input matInput formControlName="tinuta">
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Instrucțiuni</mat-label>
+        <textarea matInput rows="3" formControlName="instructiuni"></textarea>
+      </mat-form-field>
+
+      <p class="indiciu">Punctul de întâlnire: dacă lași câmpurile goale, se folosesc coordonatele orașului.</p>
+      <div class="rand">
+        <mat-form-field appearance="outline">
+          <mat-label>Latitudine</mat-label>
+          <input matInput type="number" step="any" formControlName="lat">
+          @if (formular.controls.lat.hasError('server')) {
+            <mat-error>{{ formular.controls.lat.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Longitudine</mat-label>
+          <input matInput type="number" step="any" formControlName="lng">
+          @if (formular.controls.lng.hasError('server')) {
+            <mat-error>{{ formular.controls.lng.getError('server') }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      @if (eroare(); as mesaj) {
+        <p class="eroare">{{ mesaj }}</p>
+      }
+
+      <div class="butoane">
+        <button mat-flat-button type="submit" [disabled]="seTrimite()">
+          {{ esteModificare() ? 'Salvează modificările' : 'Trimite spre aprobare' }}
+        </button>
+        <a mat-stroked-button routerLink="/coordonator">Renunță</a>
+      </div>
+    </form>
+  }
+</section>
