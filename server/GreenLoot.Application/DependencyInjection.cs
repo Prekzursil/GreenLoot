@@ -3,6 +3,7 @@ using GreenLoot.Application.Auth;
 using GreenLoot.Application.Gamificare;
 using GreenLoot.Application.Inscrieri;
 using Microsoft.Extensions.DependencyInjection;
+using GreenLoot.Application.Validare;
 
 namespace GreenLoot.Application;
 
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<IActiuniService, ActiuniService>();
         services.AddScoped<IInscrieriService, InscrieriService>();
         services.AddScoped<IGamificareService, GamificareServiceGol>();
+        services.AddScoped<IValidareService, ValidareService>();
         return services;
     }
 }

@@ -4,6 +4,7 @@ using GreenLoot.Infrastructure.Identity;
 using GreenLoot.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using GreenLoot.Application.Validare;
 
 namespace GreenLoot.Infrastructure;
 
@@ -31,6 +32,7 @@ public static class DependencyInjection
         // autentificare (A1): conturile prin Identity, token-ul JWT
         // (setările Jwt se citesc în Program.cs, împreună cu validarea token-ului)
         services.AddScoped<IConturiService, ConturiService>();
+        services.AddScoped<IDateVoluntari, DateVoluntariService>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
 
         return services;
