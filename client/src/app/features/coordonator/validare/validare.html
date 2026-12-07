@@ -1,0 +1,83 @@
+<section class="pagina">
+  <h1>Validare acțiune</h1>
+
+  @if (seIncarca()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (lista(); as l) {
+    <p class="antet">
+      <strong>{{ l.titlu }}</strong><br>
+      {{ l.inceput | date: 'EEE, d MMM y, HH:mm' }} – {{ l.sfarsit | date: 'HH:mm' }} ({{ l.durataOre }} ore)
+    </p>
+
+    @if (l.status !== 'DESFASURATA') {
+      <p class="eroare">Acțiunea nu poate fi validată în starea în care se află ({{ l.status }}).</p>
+    } @else if (randuri().length === 0) {
+      <p>Nu e niciun voluntar înscris. Poți valida acțiunea fără participanți.</p>
+    } @else {
+      <button mat-stroked-button type="button" (click)="toatiPrezenti()">Marchează toți ca prezenți</button>
+
+      <div class="tabel">
+        @for (r of randuri(); track r.inscriereId; let i = $index) {
+          <div class="linie">
+            <mat-checkbox [checked]="r.prezent" (change)="seteazaPrezent(i, $event.checked)">
+              <span class="nume">{{ r.nume }}</span>
+              <span class="email">{{ r.email }}</span>
+            </mat-checkbox>
+            <mat-form-field appearance="outline" class="ore">
+              <mat-label>Ore</mat-label>
+              <input
+                matInput
+                type="number"
+                step="0.5"
+                min="0"
+                [max]="l.durataOre"
+                [value]="r.ore ?? ''"
+                [disabled]="!r.prezent"
+                (input)="seteazaOre(i, $any($event.target).value)"
+              >
+            </mat-form-field>
+          </div>
+        }
+      </div>
+    }
+
+    @if (l.status === 'DESFASURATA') {
+      <h2>Cantități colectate (kg)</h2>
+      <div class="cantitati">
+        @for (c of cantitati(); track c.materialId; let i = $index) {
+          <mat-form-field appearance="outline">
+            <mat-label>{{ c.denumire }}</mat-label>
+            <input
+              matInput
+              type="number"
+              step="0.1"
+              min="0"
+              [value]="c.kg ?? ''"
+              (input)="seteazaKg(i, $any($event.target).value)"
+            >
+          </mat-form-field>
+        }
+      </div>
+
+      @if (erori().length > 0) {
+        <ul class="eroare">
+          @for (e of erori(); track e) {
+            <li>{{ e }}</li>
+          }
+        </ul>
+      }
+
+      <div class="butoane">
+        <button mat-flat-button type="button" [disabled]="seTrimite()" (click)="valideaza()">
+          Validează și publică
+        </button>
+        <a mat-stroked-button routerLink="/coordonator">Renunță</a>
+      </div>
+    }
+  } @else if (erori().length > 0) {
+    <p class="eroare">{{ erori()[0] }}</p>
+    <a mat-stroked-button routerLink="/coordonator">Înapoi</a>
+  }
+</section>

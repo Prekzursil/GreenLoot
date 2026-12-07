@@ -40,5 +40,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
   },
+    {
+    path: 'coordonator/validare/:id',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Validare acțiune – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/validare/validare').then(m => m.ValidareActiune)
+  },
   { path: '**', redirectTo: '' }
 ];
