@@ -156,3 +156,96 @@ Authorization: Bearer {{loginVoluntar.response.body.$.token}}
 # retragere -> 200
 DELETE {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
 Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# ---------- Sprint 2: W08 (Daria) ----------
+
+# @name loginCoordonator
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+GET {{Api}}/api/materiale
+
+###
+
+# propunere reușită -> 201, status PROPUSA (data trebuie să fie în viitor)
+# @name propune
+POST {{Api}}/api/actiuni
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Ecologizare pe malul Dâmboviței",
+  "orasId": 1,
+  "descriere": "Strângem deșeurile de pe mal.",
+  "inceput": "2026-12-20T08:00:00Z",
+  "sfarsit": "2026-12-20T12:00:00Z",
+  "nrLocuri": 25,
+  "materialeIds": [1, 2],
+  "echipament": "Saci și mănuși",
+  "tinuta": "Haine comode",
+  "instructiuni": "Ne vedem la intrarea principală."
+}
+
+###
+
+# date greșite -> 400, erori pe câmpuri
+POST {{Api}}/api/actiuni
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "",
+  "orasId": 999,
+  "inceput": "2020-01-01T08:00:00Z",
+  "sfarsit": "2020-01-01T07:00:00Z",
+  "nrLocuri": 0,
+  "materialeIds": []
+}
+
+###
+
+# fără token -> 401
+POST {{Api}}/api/actiuni
+Content-Type: application/json
+
+{ "titlu": "x" }
+
+###
+
+# voluntar -> 403
+POST {{Api}}/api/actiuni
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+Content-Type: application/json
+
+{ "titlu": "x" }
+
+###
+
+# datele pentru formularul de modificare
+GET {{Api}}/api/actiuni/{{propune.response.body.$.id}}/formular
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+
+###
+
+# modificare -> 200, rămâne PROPUSA
+PUT {{Api}}/api/actiuni/{{propune.response.body.$.id}}
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Ecologizare pe malul Dâmboviței (modificat)",
+  "orasId": 1,
+  "inceput": "2026-12-20T08:00:00Z",
+  "sfarsit": "2026-12-20T13:00:00Z",
+  "nrLocuri": 30,
+  "materialeIds": [1]
+}
