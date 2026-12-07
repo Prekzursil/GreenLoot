@@ -82,7 +82,7 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
     {
         
         var rezultat = await db.Actiuni.AsNoTracking()
-            .Where(a => a.Slug == slug && a.Status == StatusActiune.APROBATA)
+            .Where(a => a.Slug == slug && a.Status != StatusActiune.PROPUSA && a.Status != StatusActiune.RESPINSA)
             .Select(a => new ActiuneDetaliiDto
             {
                 Id = a.Id,
@@ -109,16 +109,22 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
 
         if (rezultat is null) return null;
 
+        var status = await db.Actiuni
+        .Where(a => a.Id == rezultat.Id)
+        .Select(a => a.Status)
+        .FirstAsync(ct);
+        rezultat.Status = status.ToString();
+
         rezultat.Inceput = rezultat.Inceput.LaUtc();
         rezultat.Sfarsit = rezultat.Sfarsit.LaUtc();
 
         if (voluntarId is Guid v)
         {
-            var status = await db.Inscrieri
+            var statusInscriere = await db.Inscrieri
                 .Where(i => i.ActiuneId == rezultat.Id && i.VoluntarId == v)
                 .Select(i => (StatusInscriere?)i.Status)
                 .FirstOrDefaultAsync(ct);
-            rezultat.StatusInscriereMea = status?.ToString();
+            rezultat.StatusInscriereMea = statusInscriere?.ToString();
         }
 
         return rezultat;
