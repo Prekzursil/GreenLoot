@@ -156,3 +156,136 @@ Authorization: Bearer {{loginVoluntar.response.body.$.token}}
 # retragere -> 200
 DELETE {{Api}}/api/actiuni/{{actiuneId}}/inscrieri
 Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# instituțiile pentru formularul de cerere
+GET {{Api}}/api/institutii
+
+###
+
+# cerere de cont de coordonator -> 201
+POST {{Api}}/api/cereri-coordonator
+Content-Type: application/json
+
+{
+  "nume": "Pop",
+  "prenume": "Andrei",
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!",
+  "orasId": 1,
+  "institutieId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# aceeași cerere din nou -> 409 "Ai deja o cerere ... în așteptare"
+POST {{Api}}/api/cereri-coordonator
+Content-Type: application/json
+
+{
+  "nume": "Pop",
+  "prenume": "Andrei",
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!",
+  "orasId": 1,
+  "institutieId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# autentificare cu cererea în așteptare -> 403
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!"
+}
+
+###
+
+# moderare cu token de voluntar -> 403
+GET {{Api}}/api/admin/cereri-coordonator
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# @name cereri
+GET {{Api}}/api/admin/cereri-coordonator
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# aprobarea primei cereri din listă -> 200; a doua oară -> 409
+POST {{Api}}/api/admin/cereri-coordonator/{{cereri.response.body.$[0].utilizatorId}}/aprobare
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# @name propuse
+GET {{Api}}/api/admin/actiuni-propuse
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# respingere fără motiv -> 400
+POST {{Api}}/api/admin/actiuni/{{propuse.response.body.$[0].id}}/respingere
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": ""
+}
+
+###
+
+# aprobarea primei acțiuni propuse -> 200; apoi apare în GET /api/actiuni
+POST {{Api}}/api/admin/actiuni/{{propuse.response.body.$[0].id}}/aprobare
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+GET {{Api}}/api/admin/actiuni-nevalidate
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# @name loginCoordonator
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+# @name panou
+GET {{Api}}/api/coordonator/actiuni
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+
+###
+
+# anulare fără motiv valid -> 400
+POST {{Api}}/api/actiuni/{{panou.response.body.$[0].id}}/anulare
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": "PLOAIE"
+}
+
+###
+
+# anularea primei acțiuni din panou -> 200 dacă e APROBATA și neîncepută, altfel 409
+POST {{Api}}/api/actiuni/{{panou.response.body.$[0].id}}/anulare
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": "METEO"
+}

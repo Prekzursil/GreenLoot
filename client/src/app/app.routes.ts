@@ -27,6 +27,12 @@ export const routes: Routes = [
       import('./features/auth/inregistrare/inregistrare').then(m => m.Inregistrare)
   },
   {
+    path: 'cerere-coordonator',
+    title: 'Cerere cont de coordonator – GreenLoot',
+    loadComponent: () =>
+      import('./features/auth/cerere-coordonator/cerere-coordonator').then(m => m.CerereCoordonator)
+  },
+  {
     path: 'actiunile-mele',
     canActivate: [rolGuard('VOLUNTAR')],
     title: 'Acțiunile mele – GreenLoot',
@@ -39,6 +45,20 @@ export const routes: Routes = [
     title: 'Containerul meu – GreenLoot',
     loadComponent: () =>
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
+  },
+  {
+    path: 'coordonator',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Panoul meu – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/panou/panou').then(m => m.PanouCoordonator)
+  },
+  {
+    path: 'admin/moderare',
+    canActivate: [rolGuard('ADMIN')],
+    title: 'Moderare – GreenLoot',
+    loadComponent: () =>
+      import('./features/admin/moderare/moderare').then(m => m.Moderare)
   },
   { path: '**', redirectTo: '' }
 ];
