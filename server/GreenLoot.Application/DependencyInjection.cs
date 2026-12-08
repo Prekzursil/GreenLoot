@@ -18,6 +18,7 @@ public static class DependencyInjection
        
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IActiuniService, ActiuniService>();
+        services.AddScoped<IActiuniCoordonatorService, ActiuniCoordonatorService>();
         services.AddScoped<IInscrieriService, InscrieriService>();
         services.AddScoped<IGamificareService, GamificareServiceGol>();
         services.AddScoped<IActualizareStatusuri, ActualizareStatusuri>();
