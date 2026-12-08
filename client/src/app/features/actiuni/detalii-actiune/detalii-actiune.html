@@ -97,7 +97,11 @@
           <mat-divider />
 
                     <div class="inscriere">
-            @if (aInceput()) {
+              @if (a.status === 'ANULATA') {
+              <p class="info">Acțiunea a fost anulată.</p>
+            } @else if (a.status && a.status !== 'APROBATA') {
+              <p class="info">Acțiunea s-a încheiat. Înscrierile sunt închise.</p>
+            } @else if (aInceput()) {
               <p class="info">Acțiunea a început. Înscrierile sunt închise.</p>
             } @else if (!auth.esteLogat()) {
               <button mat-flat-button class="lat" (click)="inscrie()">Mă înscriu</button>

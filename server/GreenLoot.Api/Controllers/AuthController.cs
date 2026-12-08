@@ -52,6 +52,9 @@ public class AuthController : ControllerBase
 
         EroareAuth.ContSuspendat => Problem(detail: rezultat.Mesaj, statusCode: StatusCodes.Status403Forbidden),
 
+        EroareAuth.CerereInAsteptare or EroareAuth.CerereRespinsa =>
+            Problem(detail: rezultat.Mesaj, statusCode: StatusCodes.Status403Forbidden),
+
         _ => Problem(detail: rezultat.Mesaj, statusCode: StatusCodes.Status401Unauthorized)
     };
 }

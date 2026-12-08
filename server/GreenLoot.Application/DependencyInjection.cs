@@ -1,9 +1,14 @@
 using GreenLoot.Application.Actiuni;
 using GreenLoot.Application.Auth;
+using GreenLoot.Application.CereriCoordonator;
 using GreenLoot.Application.Gamificare;
 using GreenLoot.Application.Inscrieri;
-using Microsoft.Extensions.DependencyInjection;
+using GreenLoot.Application.Institutii;
+using GreenLoot.Application.Joburi;
+using GreenLoot.Application.Moderare;
+using GreenLoot.Application.PanouCoordonator;
 using GreenLoot.Application.Validare;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GreenLoot.Application;
 
@@ -14,8 +19,14 @@ public static class DependencyInjection
        
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IActiuniService, ActiuniService>();
+        services.AddScoped<IActiuniCoordonatorService, ActiuniCoordonatorService>();
         services.AddScoped<IInscrieriService, InscrieriService>();
         services.AddScoped<IGamificareService, GamificareServiceGol>();
+        services.AddScoped<IActualizareStatusuri, ActualizareStatusuri>();
+        services.AddScoped<ICereriCoordonatorService, CereriCoordonatorService>();
+        services.AddScoped<IInstitutiiService, InstitutiiService>();
+        services.AddScoped<IModerareService, ModerareService>();
+        services.AddScoped<IPanouCoordonatorService, PanouCoordonatorService>();
         services.AddScoped<IValidareService, ValidareService>();
         return services;
     }

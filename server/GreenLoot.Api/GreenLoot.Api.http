@@ -159,6 +159,255 @@ Authorization: Bearer {{loginVoluntar.response.body.$.token}}
 
 ###
 
+# instituțiile pentru formularul de cerere
+GET {{Api}}/api/institutii
+
+###
+
+# cerere de cont de coordonator -> 201
+POST {{Api}}/api/cereri-coordonator
+Content-Type: application/json
+
+{
+  "nume": "Pop",
+  "prenume": "Andrei",
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!",
+  "orasId": 1,
+  "institutieId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# aceeași cerere din nou -> 409 "Ai deja o cerere ... în așteptare"
+POST {{Api}}/api/cereri-coordonator
+Content-Type: application/json
+
+{
+  "nume": "Pop",
+  "prenume": "Andrei",
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!",
+  "orasId": 1,
+  "institutieId": 1,
+  "consimtamantGdpr": true
+}
+
+###
+
+# autentificare cu cererea în așteptare -> 403
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator.test@greenloot.test",
+  "parola": "Parola123!"
+}
+
+###
+
+# moderare cu token de voluntar -> 403
+GET {{Api}}/api/admin/cereri-coordonator
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# @name cereri
+GET {{Api}}/api/admin/cereri-coordonator
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# aprobarea primei cereri din listă -> 200; a doua oară -> 409
+POST {{Api}}/api/admin/cereri-coordonator/{{cereri.response.body.$[0].utilizatorId}}/aprobare
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# @name propuse
+GET {{Api}}/api/admin/actiuni-propuse
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# respingere fără motiv -> 400
+POST {{Api}}/api/admin/actiuni/{{propuse.response.body.$[0].id}}/respingere
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": ""
+}
+
+###
+
+# aprobarea primei acțiuni propuse -> 200; apoi apare în GET /api/actiuni
+POST {{Api}}/api/admin/actiuni/{{propuse.response.body.$[0].id}}/aprobare
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+GET {{Api}}/api/admin/actiuni-nevalidate
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+###
+
+# @name loginCoordonator
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+# @name panou
+GET {{Api}}/api/coordonator/actiuni
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+
+###
+
+# anulare fără motiv valid -> 400
+POST {{Api}}/api/actiuni/{{panou.response.body.$[0].id}}/anulare
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": "PLOAIE"
+}
+
+###
+
+# anularea primei acțiuni din panou -> 200 dacă e APROBATA și neîncepută, altfel 409
+POST {{Api}}/api/actiuni/{{panou.response.body.$[0].id}}/anulare
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "motiv": "METEO"
+}
+
+###
+
+# ---------- Sprint 2: W08 (Daria) ----------
+
+# (loginCoordonator e definit mai sus, la secțiunea lui Cezar)
+
+GET {{Api}}/api/materiale
+
+###
+
+# propunere reușită -> 201, status PROPUSA (data trebuie să fie în viitor)
+# @name propune
+POST {{Api}}/api/actiuni
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Ecologizare pe malul Dâmboviței",
+  "orasId": 1,
+  "descriere": "Strângem deșeurile de pe mal.",
+  "inceput": "2026-12-20T08:00:00Z",
+  "sfarsit": "2026-12-20T12:00:00Z",
+  "nrLocuri": 25,
+  "materialeIds": [1, 2],
+  "echipament": "Saci și mănuși",
+  "tinuta": "Haine comode",
+  "instructiuni": "Ne vedem la intrarea principală."
+}
+
+###
+
+# date greșite -> 400, erori pe câmpuri
+POST {{Api}}/api/actiuni
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "",
+  "orasId": 999,
+  "inceput": "2020-01-01T08:00:00Z",
+  "sfarsit": "2020-01-01T07:00:00Z",
+  "nrLocuri": 0,
+  "materialeIds": []
+}
+
+###
+
+# fără token -> 401
+POST {{Api}}/api/actiuni
+Content-Type: application/json
+
+{ "titlu": "x" }
+
+###
+
+# voluntar -> 403
+POST {{Api}}/api/actiuni
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+Content-Type: application/json
+
+{ "titlu": "x" }
+
+###
+
+# datele pentru formularul de modificare
+GET {{Api}}/api/actiuni/{{propune.response.body.$.id}}/formular
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+
+###
+
+# modificare -> 200, rămâne PROPUSA
+PUT {{Api}}/api/actiuni/{{propune.response.body.$.id}}
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Ecologizare pe malul Dâmboviței (modificat)",
+  "orasId": 1,
+  "inceput": "2026-12-20T08:00:00Z",
+  "sfarsit": "2026-12-20T13:00:00Z",
+  "nrLocuri": 30,
+  "materialeIds": [1]
+}
+
+###
+
+# acțiune APROBATA care a început -> 409
+PUT {{Api}}/api/actiuni/0b93bb8a-382c-4081-b5b4-9018c87afa25
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Încerc să modific",
+  "orasId": 1,
+  "inceput": "2026-12-28T08:00:00Z",
+  "sfarsit": "2026-12-28T12:00:00Z",
+  "nrLocuri": 10,
+  "materialeIds": [1]
+}
+
+###
+
+# acțiune RESPINSA, modificată -> 200, devine PROPUSA
+PUT {{Api}}/api/actiuni/7a579b9a-d7c9-4dcb-82fc-ca78dca7a832
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Ecologizare pe malul Dâmboviței, corectat",
+  "orasId": 1,
+  "inceput": "2026-12-22T08:00:00Z",
+  "sfarsit": "2026-12-22T12:00:00Z",
+  "nrLocuri": 35,
+  "materialeIds": [1, 2]
+}
+
+###
+
 # ---------- Sprint 2: W09 (Daria) ----------
 
 # @name loginCoordonatorValidare

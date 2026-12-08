@@ -4,6 +4,7 @@ public static class OperatiiAudit
 {
     public const string AprobareCoordonator = "APROBARE_COORDONATOR";
     public const string RespingereCoordonator = "RESPINGERE_COORDONATOR";
+    public const string RetrimitereCoordonator = "RETRIMITERE_COORDONATOR"; // autorul e solicitantul
     public const string AprobareActiune = "APROBARE_ACTIUNE";
     public const string RespingereActiune = "RESPINGERE_ACTIUNE";
     public const string AnulareActiune = "ANULARE_ACTIUNE";

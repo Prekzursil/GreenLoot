@@ -1,4 +1,5 @@
 ﻿using GreenLoot.Application.Common;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -99,6 +100,26 @@ public class AuthService : IAuthService
         if (cont.Status == StatusUtilizator.SUSPENDAT)
         {
             return RezultatAuth.ContSuspendat();
+        }
+
+        if (cont.Rol == RolUtilizator.COORDONATOR)
+        {
+            var statusCerere = await _db.ProfiluriCoordonator
+                .Where(p => p.UtilizatorId == cont.Id)
+                .Select(p => (StatusCerereCoordonator?)p.StatusCerere)
+                .FirstOrDefaultAsync();
+
+            if (statusCerere == StatusCerereCoordonator.RESPINS)
+            {
+                var id = cont.Id.ToString();
+                var motive = await _db.UltimeleMotiveAsync(OperatiiAudit.RespingereCoordonator, [id]);
+                return RezultatAuth.CerereRespinsa(motive.GetValueOrDefault(id));
+            }
+
+            if (statusCerere != StatusCerereCoordonator.APROBAT)
+            {
+                return RezultatAuth.CerereInAsteptare();
+            }
         }
 
         return RezultatAuth.Reusit(CreeazaRaspuns(cont));

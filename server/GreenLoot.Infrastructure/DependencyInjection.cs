@@ -1,6 +1,7 @@
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.Common;
 using GreenLoot.Infrastructure.Identity;
+using GreenLoot.Infrastructure.Joburi;
 using GreenLoot.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +35,10 @@ public static class DependencyInjection
         services.AddScoped<IConturiService, ConturiService>();
         services.AddScoped<IDateVoluntari, DateVoluntariService>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
+
+        // schimbările de status care depind doar de timp (APROBATA în DESFASURATA, DESFASURATA în NEVALIDATA)
+        services.AddOptions<JoburiOptions>().BindConfiguration(JoburiOptions.Sectiune);
+        services.AddHostedService<JobStatusuriActiuni>();
 
         return services;
     }
