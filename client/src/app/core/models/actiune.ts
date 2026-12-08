@@ -23,6 +23,7 @@ export interface ActiuneDetalii extends ActiuneSumar {
   lat: number;
   lng: number;
   statusInscriereMea?: string | null;
+  status?: string;
 }
 
 export interface FiltreActiuni {

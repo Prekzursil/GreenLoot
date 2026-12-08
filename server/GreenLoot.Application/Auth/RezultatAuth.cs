@@ -63,9 +63,11 @@ public class RezultatAuth
         Mesaj = "Cererea ta de cont de coordonator este în așteptarea aprobării."
     };
 
-    public static RezultatAuth CerereRespinsa() => new()
+    public static RezultatAuth CerereRespinsa(string? motiv) => new()
     {
         Eroare = EroareAuth.CerereRespinsa,
-        Mesaj = "Cererea ta de cont de coordonator a fost respinsă. Poți trimite o cerere nouă."
+        Mesaj = string.IsNullOrWhiteSpace(motiv)
+            ? "Cererea ta de cont de coordonator a fost respinsă. Poți trimite o cerere nouă."
+            : $"Cererea ta de cont de coordonator a fost respinsă. Motiv: {motiv.Trim().TrimEnd('.')}. Poți trimite o cerere nouă."
     };
 }

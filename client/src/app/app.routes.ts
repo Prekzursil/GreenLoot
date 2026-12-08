@@ -47,6 +47,34 @@ export const routes: Routes = [
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
   },
   {
+    path: 'coordonator/actiune/noua',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Propune o acțiune – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/actiune-formular/actiune-formular').then(m => m.ActiuneFormularPagina)
+  },
+  {
+    path: 'coordonator/actiune/:id/modifica',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Modifică acțiunea – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/actiune-formular/actiune-formular').then(m => m.ActiuneFormularPagina)
+  },
+  {
+    path: 'coordonator/validare/:id',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Validare acțiune – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/validare/validare').then(m => m.ValidareActiune)
+  },
+  {
+    path: 'coordonator',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Panoul meu – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/panou/panou').then(m => m.PanouCoordonator)
+  },
+  {
     path: 'admin/moderare',
     canActivate: [rolGuard('ADMIN')],
     title: 'Moderare – GreenLoot',

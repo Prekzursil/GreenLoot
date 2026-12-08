@@ -22,7 +22,7 @@
                       <span class="eticheta">acreditată</span>
                     }
                   </p>
-                  <p class="detalii">Cont creat: {{ c.creatLa | date: 'd MMM y, HH:mm' }}</p>
+                  <p class="detalii">Cerere trimisă: {{ c.dataCererii | date: 'd MMM y, HH:mm' }}</p>
                 </div>
                 <div class="butoane">
                   <button mat-flat-button [disabled]="inLucru() !== null" (click)="aprobaCoordonator(c)">Aprobă</button>

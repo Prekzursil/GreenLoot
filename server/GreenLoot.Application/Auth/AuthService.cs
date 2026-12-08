@@ -1,4 +1,5 @@
 ﻿using GreenLoot.Application.Common;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -110,7 +111,9 @@ public class AuthService : IAuthService
 
             if (statusCerere == StatusCerereCoordonator.RESPINS)
             {
-                return RezultatAuth.CerereRespinsa();
+                var id = cont.Id.ToString();
+                var motive = await _db.UltimeleMotiveAsync(OperatiiAudit.RespingereCoordonator, [id]);
+                return RezultatAuth.CerereRespinsa(motive.GetValueOrDefault(id));
             }
 
             if (statusCerere != StatusCerereCoordonator.APROBAT)

@@ -46,6 +46,17 @@ public class RezultatCerereCoordonator
         }
     };
 
+    public static RezultatCerereCoordonator EmailContVoluntar() => new()
+    {
+        Tip = TipRezultatCerere.EmailFolosit,
+        Mesaj = "Acest e-mail aparține unui cont de voluntar. Un cont are un singur rol, așa că pentru contul de coordonator folosește alt e-mail.",
+        Erori = new Dictionary<string, string[]>
+        {
+            [nameof(CerereCoordonatorRequest.Email)] =
+                ["Acest e-mail aparține unui cont de voluntar. Un cont are un singur rol, așa că pentru contul de coordonator folosește alt e-mail."]
+        }
+    };
+
     public static RezultatCerereCoordonator CerereInAsteptare() => new()
     {
         Tip = TipRezultatCerere.CerereInAsteptare,

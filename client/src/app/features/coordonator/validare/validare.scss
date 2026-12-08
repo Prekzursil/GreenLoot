@@ -1,0 +1,57 @@
+.pagina {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.antet {
+  margin: 0 0 16px;
+}
+
+.tabel {
+  margin-top: 12px;
+}
+
+.linie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.nume {
+  display: block;
+}
+
+.email {
+  display: block;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.ore {
+  width: 110px;
+  margin-top: 8px;
+}
+
+.cantitati {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.cantitati mat-form-field {
+  flex: 1 1 160px;
+}
+
+.butoane {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.eroare {
+  color: #b3261e;
+}
