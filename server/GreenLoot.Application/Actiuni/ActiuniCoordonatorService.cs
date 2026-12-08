@@ -21,6 +21,8 @@ public interface IActiuniCoordonatorService
 
 public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordonatorService
 {
+    // retrimiterea unei acțiuni respinse; constanta o mut în OperatiiAudit după ce intră W10
+    private const string RetrimitereActiune = "RETRIMITERE_ACTIUNE";
     public async Task<RezultatActiune<RaspunsActiune>> CreeazaAsync(
         Guid coordonatorId, ActiuneRequest cerere, CancellationToken ct)
     {
@@ -82,6 +84,12 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
             return RezultatActiune<RaspunsActiune>.Conflict(
                 "Acțiunea nu mai poate fi modificată în starea în care se află.");
 
+
+        // o acțiune aprobată care a început nu se mai modifică
+        if (actiune.Status == StatusActiune.APROBATA && actiune.Inceput <= DateTime.UtcNow)
+            return RezultatActiune<RaspunsActiune>.Conflict(
+                "Acțiunea a început deja și nu mai poate fi modificată.");
+
         Normalizeaza(cerere);
         var erori = await ValideazaAsync(cerere, actiune.Id, ct);
         if (erori.Count > 0)
@@ -111,7 +119,10 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
 
         // o acțiune respinsă și corectată se retrimite la moderare
         if (actiune.Status == StatusActiune.RESPINSA)
+        {
             actiune.Status = StatusActiune.PROPUSA;
+            db.Jurnalizeaza(coordonatorId, RetrimitereActiune, EntitatiAudit.Actiune, actiune.Id);
+        }
 
         await db.SaveChangesAsync(ct);
 

@@ -249,3 +249,35 @@ Content-Type: application/json
   "nrLocuri": 30,
   "materialeIds": [1]
 }
+
+###
+
+# acțiune APROBATA care a început -> 409
+PUT {{Api}}/api/actiuni/0b93bb8a-382c-4081-b5b4-9018c87afa25
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Încerc să modific",
+  "orasId": 1,
+  "inceput": "2026-12-28T08:00:00Z",
+  "sfarsit": "2026-12-28T12:00:00Z",
+  "nrLocuri": 10,
+  "materialeIds": [1]
+}
+
+  ###
+
+# acțiune RESPINSA, modificată -> 200, devine PROPUSA
+PUT {{Api}}/api/actiuni/7a579b9a-d7c9-4dcb-82fc-ca78dca7a832
+Authorization: Bearer {{loginCoordonator.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titlu": "Ecologizare pe malul Dâmboviței, corectat",
+  "orasId": 1,
+  "inceput": "2026-12-22T08:00:00Z",
+  "sfarsit": "2026-12-22T12:00:00Z",
+  "nrLocuri": 35,
+  "materialeIds": [1, 2]
+}
