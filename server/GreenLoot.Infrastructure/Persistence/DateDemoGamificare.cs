@@ -1,0 +1,111 @@
+using System.Security.Cryptography;
+using GreenLoot.Application.Gamificare;
+using GreenLoot.Domain.Entities;
+using GreenLoot.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GreenLoot.Infrastructure.Persistence;
+
+// Date demo pentru gamificare: Ana (voluntar@greenloot.test) are două participări validate,
+// în două luni consecutive, ca să aibă XP, nivel, serie și sticle în container.
+// Reproduc primele două luni din exemplul complet din raport (3.5.11), fără boost și feedback:
+//   luna 1: 4 h în București, 12 kg → 60 + Primul pas 30 + Impact 10 = 100 XP (10 sticle)
+//   luna 2: 5 h în Sibiu, 8 kg, seria 2 → ⌊70 · 1,1⌋ = 77 + Explorator 15 + Impact 10 = 102 XP (10 sticle)
+//   total 202 XP → nivelul 2 (Răsad), 20 de sticle, seria 2
+// Validarea trece prin același IGamificareService ca în aplicație, deci verifică și calculul.
+public static class DateDemoGamificare
+{
+    private const string SlugLuna1 = "ecologizare-parcul-carol";
+
+    public static async Task InitializeazaAsync(IServiceProvider services)
+    {
+        var db = services.GetRequiredService<GreenLootDbContext>();
+        var gamificare = services.GetRequiredService<IGamificareService>();
+
+        if (await db.Actiuni.AnyAsync(a => a.Slug.StartsWith(SlugLuna1)))
+        {
+            return;
+        }
+
+        var ana = await db.Users.SingleOrDefaultAsync(u => u.Email == "voluntar@greenloot.test");
+        var coordBucuresti = await db.Users.SingleOrDefaultAsync(u => u.Email == "coordonator@greenloot.test");
+        var coordSibiu = await db.Users.SingleOrDefaultAsync(u => u.Email == "coordonator3@greenloot.test");
+        if (ana is null || coordBucuresti is null || coordSibiu is null)
+        {
+            return;
+        }
+
+        var strategie = db.Database.CreateExecutionStrategy();
+        await strategie.ExecuteAsync(async () =>
+        {
+            await using var tranzactie = await db.Database.BeginTransactionAsync();
+
+            var material = await db.Materiale.OrderBy(m => m.Id).Select(m => m.Id).FirstAsync();
+
+            // ziua 10 din luna de acum două luni, respectiv de luna trecută: lunile sunt mereu consecutive
+            var azi = DateTime.UtcNow;
+            var luna1 = new DateTime(azi.Year, azi.Month, 10, 7, 0, 0, DateTimeKind.Utc).AddMonths(-2);
+            var luna2 = new DateTime(azi.Year, azi.Month, 10, 7, 0, 0, DateTimeKind.Utc).AddMonths(-1);
+
+            var a1 = Actiune(coordBucuresti.Id, coordBucuresti.OrasId, "Ecologizare în Parcul Carol", SlugLuna1,
+                luna1, ore: 4, 44.4140m, 26.0960m, material);
+            var a2 = Actiune(coordSibiu.Id, coordSibiu.OrasId, "Curățenie pe malul Cibinului", "curatenie-malul-cibinului",
+                luna2, ore: 5, 45.8040m, 24.1450m, material);
+            db.Actiuni.AddRange(a1, a2);
+
+            var i1 = new Inscriere { ActiuneId = a1.Id, VoluntarId = ana.Id, InscrisLa = a1.Inceput.AddDays(-5) };
+            var i2 = new Inscriere { ActiuneId = a2.Id, VoluntarId = ana.Id, InscrisLa = a2.Inceput.AddDays(-5) };
+            db.Inscrieri.AddRange(i1, i2);
+
+            db.Cantitati.AddRange(
+                new Cantitate { ActiuneId = a1.Id, MaterialId = material, Kg = 12m },
+                new Cantitate { ActiuneId = a2.Id, MaterialId = material, Kg = 8m });
+
+            await db.SaveChangesAsync();
+
+            // în ordinea cronologică, ca seria și „Primul pas” să iasă ca în raport
+            await ValideazaAsync(db, gamificare, a1, i1, ore: 4m);
+            await ValideazaAsync(db, gamificare, a2, i2, ore: 5m);
+
+            await tranzactie.CommitAsync();
+        });
+    }
+
+    // aceiași pași ca validarea din W09: înscrieri → SaveChanges → puncte → acțiunea VALIDATA → SaveChanges
+    private static async Task ValideazaAsync(GreenLootDbContext db, IGamificareService gamificare,
+        Actiune actiune, Inscriere inscriere, decimal ore)
+    {
+        inscriere.Status = StatusInscriere.VALIDAT;
+        inscriere.OreValidate = ore;
+        await db.SaveChangesAsync();
+
+        await gamificare.AplicaValidareAsync(actiune.Id);
+
+        actiune.Status = StatusActiune.VALIDATA;
+        actiune.ValidataLa = actiune.Sfarsit.AddDays(1);
+        await db.SaveChangesAsync();
+    }
+
+    private static Actiune Actiune(Guid coordonatorId, int orasId, string titlu, string slugBaza,
+        DateTime inceput, int ore, decimal lat, decimal lng, int materialId)
+    {
+        var actiune = new Actiune
+        {
+            CoordonatorId = coordonatorId,
+            OrasId = orasId,
+            Titlu = titlu,
+            Descriere = "Acțiune demonstrativă, deja validată, pentru containerul SGR.",
+            Lat = lat,
+            Lng = lng,
+            Inceput = inceput,
+            Sfarsit = inceput.AddHours(ore),
+            NrLocuri = 15,
+            Status = StatusActiune.DESFASURATA,
+            Slug = $"{slugBaza}-{inceput:ddMM}",
+            SecretQr = Convert.ToHexString(RandomNumberGenerator.GetBytes(32))
+        };
+        actiune.Materiale.Add(new ActiuneMaterial { MaterialId = materialId });
+        return actiune;
+    }
+}

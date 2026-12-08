@@ -163,8 +163,6 @@ Create automat la prima pornire a API-ului (`Infrastructure/Persistence/DateDemo
 
 Plus 3 instituții și 7 acțiuni: 6 APROBATE (în toate cele 4 regiuni, cu date relative la ziua pornirii, deci mereu în viitor) și 1 PROPUSĂ (pentru moderarea din Sprint 2). Pentru a le recrea de la zero: `docker compose down -v` în folderul `server`, apoi Run.
 
-Dacă aplicația pornește din Visual Studio, containerele au alt nume de proiect și comanda de mai sus nu le atinge. Se oprește aplicația, apoi, tot din folderul `server`: `docker compose -p dockercompose14581066244035911723 down -v` (numele e cel afișat în Docker Desktop la grupul de containere). Alternativ, se șterge volumul `_mysqldata` din Docker Desktop.
-
 ### Angular și API-ul
 - `client/src/app/core/api/actiuni.service.ts` are comutatorul `FOLOSESTE_DATE_TEST`. Cât e `true`, W02 și W03 folosesc datele din `actiuni.mock.ts`; când endpoint-urile `/api/actiuni` sunt gata, se pune pe `false`
 - regiunile și orașele din filtre vin deja din API-ul real (`GET /api/regiuni`)
@@ -505,38 +503,41 @@ Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile su
 - [x] În Edge se ascunde butonul propriu al browserului pentru afișarea parolei, ca să rămână doar al nostru (`styles.scss`)
 
 ---
-
 ### Alexia – bază de date, XP și containerul SGR
 
 **Bază de date și date demo**
 - [x] Migrarea pentru Sprint 2: `jurnal_audit`, `cantitate`, anularea pe acțiune, triggerele
 - [x] Datele demo pentru Sprint 2 (vezi mai sus)
-- [ ] Procedura `valideaza_actiune` și triggerele rămase din raport (6.4): validarea doar după încheierea acțiunii, cu ore cel mult cât durata; doar un coordonator aprobat propune acțiuni (dacă se decide varianta cu procedura)
-- [ ] Un voluntar cu câteva participări validate, ca să aibă sticle în container
-- [ ] Migrațiile cerute de Daria și Cezar
+- [x] Migrarea pentru gamificare: `tranzactie_puncte` (doar de adăugare, triggere), `nivel`, `parametru_gamificare`
+- [x] Un voluntar cu câteva participări validate: Ana are 2 participări (202 XP, nivelul 2, 20 de sticle), exemplul din raport (3.5.11) fără boost și feedback
+- [ ] Procedura `valideaza_actiune` și triggerele rămase din raport (6.4), dacă se decide varianta cu procedura
+- [ ] Migrațiile cerute de Daria și Cezar (până acum nu a fost nevoie de altele)
 
 **XP și nivel (server)**
-- [ ] `IGamificareService` cu `AplicaValidareAsync(actiuneId)` – algoritmul din raport (3.5.4), forma simplă
-- [ ] XP-ul se scrie în registrul de puncte, iar nivelul se recalculează după praguri
-- [ ] Un voluntar absent nu primește XP
-- [ ] `GET /api/eu/progres` – forma din `ProgresVoluntar` (client)
+- [x] `IGamificareService` cu `AplicaValidareAsync(actiuneId)` – algoritmul din raport (3.5.4), forma simplă: bază + ore, seria lunară, Primul pas, Explorator, Impact, plafonul zilnic, Frunze. Boost-ul, echipele și fotografiile vin în Sprint 3.
+- [x] XP-ul se scrie în registrul de puncte, iar nivelul se calculează din pragurile din tabela `nivel`
+- [x] Un voluntar absent nu primește XP
+- [x] `GET /api/eu/progres` – forma din `ProgresVoluntar` (client), doar pentru VOLUNTAR
 
 **Containerul SGR (W04)**
-- [ ] Fizica sticlelor cu matter.js: cad, se ciocnesc, se adună în container
-- [ ] Numărul de sticle vine din `/api/eu/progres`, nu din date de test
-- [ ] O sticlă nouă cade când voluntarul a primit XP de la ultima vizită
-- [ ] Merge și pe telefon, fără să încetinească pagina
+- [x] Fizica sticlelor cu matter.js: cad, se ciocnesc, se adună în container
+- [x] Numărul de sticle vine din `/api/eu/progres` (o sticlă = o Frunză, ⌊XP / 10⌋ pe participare)
+- [x] O sticlă nouă cade când voluntarul a primit XP de la ultima vizită (browserul ține minte sticlele văzute)
+- [x] Merge și pe telefon, fără să încetinească pagina: animația se oprește când sticlele stau
 - [ ] Golirea containerului când se umple trece în Sprint 3
 
 **Review**
-- [ ] PR-urile de server ale Dariei și ale lui Cezar
+- [x] PR-ul de server al lui Cezar (cerere de coordonator, moderare, job)
+- [ ] PR-urile de server ale Dariei
 
 **Teste**
-- [ ] `GET /api/eu/progres` fără login dă 401
-- [ ] Un voluntar vede doar progresul lui
-- [ ] XP-ul și nivelul se potrivesc cu exemplele de calcul din raport
-- [ ] Jurnalul de audit nu poate fi modificat sau șters (triggere)
+- [x] `GET /api/eu/progres` fără login dă 401, ca coordonator 403
+- [x] Un voluntar vede doar progresul lui (id-ul vine doar din token)
+- [x] XP-ul și nivelul se potrivesc cu exemplele de calcul din raport (`tests/sp2-progres.mjs`)
+- [x] Jurnalul de audit și registrul de puncte nu pot fi modificate sau șterse (triggere)
 
+> Animația se poate revedea din consola browserului: `localStorage.removeItem('greenloot.sticleVazute.Ana')`, apoi refresh.
+> După `git pull`: `npm install` în `client` (dependența nouă `matter-js`).
 ---
 
 ### Primul care termină

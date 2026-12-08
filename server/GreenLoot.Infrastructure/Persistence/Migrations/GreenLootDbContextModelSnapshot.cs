@@ -260,6 +260,9 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_inscriere");
 
+                    b.HasAlternateKey("Id", "VoluntarId")
+                        .HasName("ak_inscriere_id_voluntar_id");
+
                     b.HasIndex("VoluntarId")
                         .HasDatabaseName("ix_inscriere_voluntar_id");
 
@@ -429,6 +432,67 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Nivel", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Nume")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("nume");
+
+                    b.Property<int>("XpMinim")
+                        .HasColumnType("int")
+                        .HasColumnName("xp_minim");
+
+                    b.HasKey("Id")
+                        .HasName("pk_nivel");
+
+                    b.HasIndex("XpMinim")
+                        .IsUnique()
+                        .HasDatabaseName("ix_nivel_xp_minim");
+
+                    b.ToTable("nivel", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_nivel_xp", "xp_minim >= 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = (short)1,
+                            Nume = "Sămânță",
+                            XpMinim = 0
+                        },
+                        new
+                        {
+                            Id = (short)2,
+                            Nume = "Răsad",
+                            XpMinim = 150
+                        },
+                        new
+                        {
+                            Id = (short)3,
+                            Nume = "Puiet",
+                            XpMinim = 300
+                        },
+                        new
+                        {
+                            Id = (short)4,
+                            Nume = "Copac tânăr",
+                            XpMinim = 500
+                        },
+                        new
+                        {
+                            Id = (short)5,
+                            Nume = "Copac falnic",
+                            XpMinim = 1000
+                        });
+                });
+
             modelBuilder.Entity("GreenLoot.Domain.Entities.Oras", b =>
                 {
                     b.Property<int>("Id")
@@ -538,6 +602,140 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                             Lng = 28.791400m,
                             Nume = "Tulcea",
                             RegiuneId = 4
+                        });
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.ParametruGamificare", b =>
+                {
+                    b.Property<string>("Cheie")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("cheie");
+
+                    b.Property<string>("Descriere")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("descriere");
+
+                    b.Property<decimal>("Valoare")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("decimal(10,3)")
+                        .HasColumnName("valoare");
+
+                    b.HasKey("Cheie")
+                        .HasName("pk_parametru_gamificare");
+
+                    b.ToTable("parametru_gamificare", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Cheie = "XP_BAZA",
+                            Descriere = "XP pentru orice participare validată",
+                            Valoare = 20m
+                        },
+                        new
+                        {
+                            Cheie = "XP_ORA",
+                            Descriere = "XP pentru fiecare oră validată",
+                            Valoare = 10m
+                        },
+                        new
+                        {
+                            Cheie = "ORE_MAX",
+                            Descriere = "ore validate luate în calcul, cel mult, pe acțiune",
+                            Valoare = 6m
+                        },
+                        new
+                        {
+                            Cheie = "PAS_SERIE",
+                            Descriere = "creșterea multiplicatorului pe lună de serie",
+                            Valoare = 0.1m
+                        },
+                        new
+                        {
+                            Cheie = "MULT_MAX",
+                            Descriere = "multiplicatorul maxim al seriei",
+                            Valoare = 1.5m
+                        },
+                        new
+                        {
+                            Cheie = "BONUS_PRIMA",
+                            Descriere = "prima participare validată (Primul pas)",
+                            Valoare = 30m
+                        },
+                        new
+                        {
+                            Cheie = "BONUS_EXPLORATOR",
+                            Descriere = "acțiune în alt oraș decât cel de reședință",
+                            Valoare = 15m
+                        },
+                        new
+                        {
+                            Cheie = "BONUS_IMPACT_MIC",
+                            Descriere = "cantitate medie pe participant de cel puțin KG_IMPACT_MIC",
+                            Valoare = 10m
+                        },
+                        new
+                        {
+                            Cheie = "BONUS_IMPACT_MARE",
+                            Descriere = "cantitate medie pe participant de cel puțin KG_IMPACT_MARE",
+                            Valoare = 20m
+                        },
+                        new
+                        {
+                            Cheie = "KG_IMPACT_MIC",
+                            Descriere = "kg pe participant pentru bonusul de impact mic",
+                            Valoare = 8m
+                        },
+                        new
+                        {
+                            Cheie = "KG_IMPACT_MARE",
+                            Descriere = "kg pe participant pentru bonusul de impact mare",
+                            Valoare = 15m
+                        },
+                        new
+                        {
+                            Cheie = "KG_SUSPECT",
+                            Descriere = "peste această cantitate pe participant nu se acordă bonus (R3)",
+                            Valoare = 60m
+                        },
+                        new
+                        {
+                            Cheie = "PLAFON_ZI",
+                            Descriere = "XP maxim pentru acțiunile dintr-o zi",
+                            Valoare = 150m
+                        },
+                        new
+                        {
+                            Cheie = "RATA_FRUNZE",
+                            Descriere = "Frunze = XP acordat / RATA_FRUNZE (rotunjit în jos)",
+                            Valoare = 10m
+                        },
+                        new
+                        {
+                            Cheie = "CAPACITATE_CONTAINER",
+                            Descriere = "câte sticle încap în containerul SGR până se golește",
+                            Valoare = 100m
+                        },
+                        new
+                        {
+                            Cheie = "BOOST_PROCENT",
+                            Descriere = "boost-ul de recunoaștere, procent din XP-ul de bază (Sprint 3)",
+                            Valoare = 10m
+                        },
+                        new
+                        {
+                            Cheie = "BOOST_ZILE",
+                            Descriere = "valabilitatea boost-ului, în zile (Sprint 3)",
+                            Valoare = 30m
+                        },
+                        new
+                        {
+                            Cheie = "BONUS_FEEDBACK",
+                            Descriere = "evaluarea acțiunii (Sprint 3)",
+                            Valoare = 5m
                         });
                 });
 
@@ -670,6 +868,62 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                             Id = 4,
                             Activa = true,
                             Nume = "Dobrogea"
+                        });
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.TranzactiePuncte", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreataLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("creata_la");
+
+                    b.Property<Guid>("InscriereId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("inscriere_id");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)")
+                        .HasColumnName("moneda");
+
+                    b.Property<string>("Motiv")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("motiv");
+
+                    b.Property<Guid>("UtilizatorId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("utilizator_id");
+
+                    b.Property<int>("Valoare")
+                        .HasColumnType("int")
+                        .HasColumnName("valoare");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tranzactie_puncte");
+
+                    b.HasIndex("InscriereId", "UtilizatorId")
+                        .HasDatabaseName("ix_tranzactie_puncte_inscriere_id_utilizator_id");
+
+                    b.HasIndex("UtilizatorId", "Moneda")
+                        .HasDatabaseName("ix_tranzactie_puncte_utilizator_id_moneda");
+
+                    b.ToTable("tranzactie_puncte", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tranzactie_moneda", "moneda IN ('XP','FRUNZE')");
+
+                            t.HasCheckConstraint("ck_tranzactie_motiv", "motiv IN ('PARTICIPARE','BONUS_PRIMA','BONUS_EXPLORATOR','BONUS_IMPACT','BONUS_RECUNOASTERE','BONUS_ECHIPA','BONUS_FOTO','FEEDBACK','ANULARE')");
+
+                            t.HasCheckConstraint("ck_tranzactie_valoare", "valoare <> 0 AND (valoare > 0 OR motiv = 'ANULARE')");
                         });
                 });
 
@@ -1023,6 +1277,26 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_profil_voluntar_utilizator_utilizator_id_rol");
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.TranzactiePuncte", b =>
+                {
+                    b.HasOne("GreenLoot.Domain.Entities.ProfilVoluntar", null)
+                        .WithMany()
+                        .HasForeignKey("UtilizatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tranzactie_puncte_profil_voluntar_utilizator_id");
+
+                    b.HasOne("GreenLoot.Domain.Entities.Inscriere", "Inscriere")
+                        .WithMany()
+                        .HasForeignKey("InscriereId", "UtilizatorId")
+                        .HasPrincipalKey("Id", "VoluntarId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tranzactie_puncte_inscriere_inscriere_id_utilizator_id");
+
+                    b.Navigation("Inscriere");
                 });
 
             modelBuilder.Entity("GreenLoot.Infrastructure.Identity.ApplicationUser", b =>

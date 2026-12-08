@@ -1,7 +1,13 @@
+// Răspunsul GET /api/eu/progres (server: Application/Progres/ProgresDto.cs).
+// Toate valorile se calculează pe server din registrul de puncte (raportul de proiectare, 6.6).
 export interface ProgresVoluntar {
   nume: string;
   nivel: number;
+  numeNivel?: string;
   xp: number;
+  xpNivelCurent?: number;
+  xpNivelUrmator?: number | null;
+  frunze?: number;
   sticleInContainer: number;
   capacitate: number;
   golitDe: number;

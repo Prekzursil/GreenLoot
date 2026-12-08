@@ -29,6 +29,10 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
     public DbSet<Cantitate> Cantitati => Set<Cantitate>();
     public DbSet<JurnalAudit> JurnalAudit => Set<JurnalAudit>();
 
+    public DbSet<Nivel> Niveluri => Set<Nivel>();
+    public DbSet<ParametruGamificare> ParametriGamificare => Set<ParametruGamificare>();
+    public DbSet<TranzactiePuncte> TranzactiiPuncte => Set<TranzactiePuncte>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // obligatoriu primul: configurează tabelele Identity
@@ -209,6 +213,8 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
             e.HasIndex(i => new { i.ActiuneId, i.VoluntarId }).IsUnique();
             // lista 'Acțiunile mele' (6.6)
             e.HasIndex(i => i.VoluntarId);
+            // (id, voluntar_id) unic: ținta cheii străine compuse din tranzactie_puncte (raport, 6.3)
+            e.HasAlternateKey(i => new { i.Id, i.VoluntarId });
 
             e.HasOne(i => i.Actiune).WithMany(a => a.Inscrieri)
                 .HasForeignKey(i => i.ActiuneId)
@@ -247,6 +253,76 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 .HasForeignKey(j => j.ActorId)
                 .HasPrincipalKey(u => u.Id)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---------- Gamificare (raport, 3.5.4–3.5.5, 6.1) ----------
+        b.Entity<Nivel>(e =>
+        {
+            e.ToTable("nivel", t => t.HasCheckConstraint("ck_nivel_xp", "xp_minim >= 0"));
+            e.Property(n => n.Id).ValueGeneratedNever();
+            e.Property(n => n.Nume).HasMaxLength(30).IsRequired();
+            e.HasIndex(n => n.XpMinim).IsUnique();
+            e.HasData(
+                new Nivel { Id = 1, Nume = "Sămânță", XpMinim = 0 },
+                new Nivel { Id = 2, Nume = "Răsad", XpMinim = 150 },
+                new Nivel { Id = 3, Nume = "Puiet", XpMinim = 300 },
+                new Nivel { Id = 4, Nume = "Copac tânăr", XpMinim = 500 },
+                new Nivel { Id = 5, Nume = "Copac falnic", XpMinim = 1000 });
+        });
+
+        b.Entity<ParametruGamificare>(e =>
+        {
+            e.ToTable("parametru_gamificare");
+            e.HasKey(x => x.Cheie);
+            e.Property(x => x.Cheie).HasMaxLength(40);
+            e.Property(x => x.Valoare).HasPrecision(10, 3);
+            e.Property(x => x.Descriere).HasMaxLength(200).IsRequired();
+            e.HasData(
+                new ParametruGamificare { Cheie = "XP_BAZA", Valoare = 20m, Descriere = "XP pentru orice participare validată" },
+                new ParametruGamificare { Cheie = "XP_ORA", Valoare = 10m, Descriere = "XP pentru fiecare oră validată" },
+                new ParametruGamificare { Cheie = "ORE_MAX", Valoare = 6m, Descriere = "ore validate luate în calcul, cel mult, pe acțiune" },
+                new ParametruGamificare { Cheie = "PAS_SERIE", Valoare = 0.1m, Descriere = "creșterea multiplicatorului pe lună de serie" },
+                new ParametruGamificare { Cheie = "MULT_MAX", Valoare = 1.5m, Descriere = "multiplicatorul maxim al seriei" },
+                new ParametruGamificare { Cheie = "BONUS_PRIMA", Valoare = 30m, Descriere = "prima participare validată (Primul pas)" },
+                new ParametruGamificare { Cheie = "BONUS_EXPLORATOR", Valoare = 15m, Descriere = "acțiune în alt oraș decât cel de reședință" },
+                new ParametruGamificare { Cheie = "BONUS_IMPACT_MIC", Valoare = 10m, Descriere = "cantitate medie pe participant de cel puțin KG_IMPACT_MIC" },
+                new ParametruGamificare { Cheie = "BONUS_IMPACT_MARE", Valoare = 20m, Descriere = "cantitate medie pe participant de cel puțin KG_IMPACT_MARE" },
+                new ParametruGamificare { Cheie = "KG_IMPACT_MIC", Valoare = 8m, Descriere = "kg pe participant pentru bonusul de impact mic" },
+                new ParametruGamificare { Cheie = "KG_IMPACT_MARE", Valoare = 15m, Descriere = "kg pe participant pentru bonusul de impact mare" },
+                new ParametruGamificare { Cheie = "KG_SUSPECT", Valoare = 60m, Descriere = "peste această cantitate pe participant nu se acordă bonus (R3)" },
+                new ParametruGamificare { Cheie = "PLAFON_ZI", Valoare = 150m, Descriere = "XP maxim pentru acțiunile dintr-o zi" },
+                new ParametruGamificare { Cheie = "RATA_FRUNZE", Valoare = 10m, Descriere = "Frunze = XP acordat / RATA_FRUNZE (rotunjit în jos)" },
+                new ParametruGamificare { Cheie = "CAPACITATE_CONTAINER", Valoare = 100m, Descriere = "câte sticle încap în containerul SGR până se golește" },
+                new ParametruGamificare { Cheie = "BOOST_PROCENT", Valoare = 10m, Descriere = "boost-ul de recunoaștere, procent din XP-ul de bază (Sprint 3)" },
+                new ParametruGamificare { Cheie = "BOOST_ZILE", Valoare = 30m, Descriere = "valabilitatea boost-ului, în zile (Sprint 3)" },
+                new ParametruGamificare { Cheie = "BONUS_FEEDBACK", Valoare = 5m, Descriere = "evaluarea acțiunii (Sprint 3)" });
+        });
+
+        b.Entity<TranzactiePuncte>(e =>
+        {
+            e.ToTable("tranzactie_puncte", t =>
+            {
+                t.HasCheckConstraint("ck_tranzactie_moneda", "moneda IN ('XP','FRUNZE')");
+                t.HasCheckConstraint("ck_tranzactie_motiv",
+                    "motiv IN ('PARTICIPARE','BONUS_PRIMA','BONUS_EXPLORATOR','BONUS_IMPACT','BONUS_RECUNOASTERE'," +
+                    "'BONUS_ECHIPA','BONUS_FOTO','FEEDBACK','ANULARE')");
+                // valorile negative sunt permise doar compensărilor (raport, 6.4)
+                t.HasCheckConstraint("ck_tranzactie_valoare", "valoare <> 0 AND (valoare > 0 OR motiv = 'ANULARE')");
+            });
+            e.Property(x => x.Moneda).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Motiv).HasConversion<string>().HasMaxLength(20);
+
+            // tranzacția aparține voluntarului din înscrierea la care trimite
+            e.HasOne(x => x.Inscriere).WithMany()
+                .HasForeignKey(x => new { x.InscriereId, x.UtilizatorId })
+                .HasPrincipalKey(i => new { i.Id, i.VoluntarId })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne<ProfilVoluntar>().WithMany()
+                .HasForeignKey(x => x.UtilizatorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => new { x.UtilizatorId, x.Moneda });
         });
 
 

@@ -4,11 +4,21 @@
     <app-container-sgr
       [nume]="progres().nume"
       [sticle]="progres().sticleInContainer"
-      [capacitate]="progres().capacitate" />
+      [capacitate]="progres().capacitate"
+      [sticleNoi]="sticleNoi()" />
   </mat-card>
 
   <!-- informațiile -->
   <div class="info">
+    @if (stare() === 'incarcare') {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    @if (stare() === 'eroare') {
+      <mat-card appearance="outlined" class="eroare">
+        <mat-card-content>{{ mesajEroare() }}</mat-card-content>
+      </mat-card>
+    }
+
     <mat-card appearance="outlined">
       <mat-card-content>
         <h1>Containerul meu SGR</h1>
@@ -20,7 +30,13 @@
         <p class="mic">
           mai ai {{ sticleRamase() }} de sticle până la
           {{ progres().golitDe === 0 ? 'prima golire' : 'următoarea golire' }}
-          · Nivelul {{ progres().nivel }} · {{ progres().xp | number }} XP
+        </p>
+        <p class="mic">
+          <strong>Nivelul {{ progres().nivel }}{{ progres().numeNivel ? ' (' + progres().numeNivel + ')' : '' }}</strong>
+          · {{ progres().xp | number }} XP
+          @if (xpLipsa() !== null) {
+            · încă {{ xpLipsa() | number }} XP până la nivelul {{ progres().nivel + 1 }}
+          }
         </p>
       </mat-card-content>
     </mat-card>
@@ -95,7 +111,7 @@
           <ul class="lista">
             @for (s of progres().ultimeleSticle; track $index) {
               <li>
-                <span>{{ s.actiune }} · {{ s.data }}</span>
+                <span>{{ s.actiune }} · {{ s.data | date: 'dd.MM.yyyy' }}</span>
                 <strong>+{{ s.sticle }} sticle</strong>
               </li>
             }
