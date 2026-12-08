@@ -405,3 +405,88 @@ Content-Type: application/json
   "nrLocuri": 35,
   "materialeIds": [1, 2]
 }
+
+###
+
+# ---------- Sprint 2: W09 (Daria) ----------
+
+# @name loginCoordonatorValidare
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+# @name loginCoordonator2
+POST {{Api}}/api/auth/autentificare
+Content-Type: application/json
+
+{
+  "email": "coordonator2@greenloot.test",
+  "parola": "Demo1234!"
+}
+
+###
+
+@actiuneHerastrau = e71a885a-cee5-482e-97b4-6c0ef9ade7ed
+
+# lista înscrișilor -> 200, cu 3 voluntari (copiază InscriereId-urile)
+GET {{Api}}/api/actiuni/{{actiuneHerastrau}}/inscrieri
+Authorization: Bearer {{loginCoordonatorValidare.response.body.$.token}}
+
+###
+
+# alt coordonator -> 403
+GET {{Api}}/api/actiuni/{{actiuneHerastrau}}/inscrieri
+Authorization: Bearer {{loginCoordonator2.response.body.$.token}}
+
+###
+
+# voluntar -> 403
+GET {{Api}}/api/actiuni/{{actiuneHerastrau}}/inscrieri
+Authorization: Bearer {{loginVoluntar.response.body.$.token}}
+
+###
+
+# ore peste durată -> 400 (pune înscrierile tale)
+POST {{Api}}/api/actiuni/{{actiuneHerastrau}}/validare
+Authorization: Bearer {{loginCoordonatorValidare.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "decizii": [
+    { "inscriereId": "44d7deb9-7a61-4e17-a4a1-d9d125c33f94", "prezent": true, "ore": 99 },
+    { "inscriereId": "e2383150-b55f-407f-b9df-ef180e8aa642", "prezent": false },
+    { "inscriereId": "0aaf9744-1344-40fd-990a-aa510179af2a", "prezent": true, "ore": 3 }
+  ],
+  "cantitati": []
+}
+
+###
+
+# validare reușită -> 200, status VALIDATA
+POST {{Api}}/api/actiuni/{{actiuneHerastrau}}/validare
+Authorization: Bearer {{loginCoordonatorValidare.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "decizii": [
+    { "inscriereId": "44d7deb9-7a61-4e17-a4a1-d9d125c33f94", "prezent": true, "ore": 3 },
+    { "inscriereId": "e2383150-b55f-407f-b9df-ef180e8aa642", "prezent": false },
+    { "inscriereId": "0aaf9744-1344-40fd-990a-aa510179af2a", "prezent": true, "ore": 3 }
+  ],
+  "cantitati": [ { "materialId": 1, "kg": 12.5 } ]
+}
+
+###
+
+# a doua oară -> 409 "Acțiunea a fost deja validată."
+POST {{Api}}/api/actiuni/{{actiuneHerastrau}}/validare
+Authorization: Bearer {{loginCoordonatorValidare.response.body.$.token}}
+Content-Type: application/json
+
+{ "decizii": [], "cantitati": [] }

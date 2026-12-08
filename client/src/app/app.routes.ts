@@ -46,7 +46,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
   },
-    {
+  {
     path: 'coordonator/actiune/noua',
     canActivate: [rolGuard('COORDONATOR')],
     title: 'Propune o acțiune – GreenLoot',
@@ -58,7 +58,15 @@ export const routes: Routes = [
     canActivate: [rolGuard('COORDONATOR')],
     title: 'Modifică acțiunea – GreenLoot',
     loadComponent: () =>
-      import('./features/coordonator/actiune-formular/actiune-formular').then(m => m.ActiuneFormularPagina)},
+      import('./features/coordonator/actiune-formular/actiune-formular').then(m => m.ActiuneFormularPagina)
+  },
+  {
+    path: 'coordonator/validare/:id',
+    canActivate: [rolGuard('COORDONATOR')],
+    title: 'Validare acțiune – GreenLoot',
+    loadComponent: () =>
+      import('./features/coordonator/validare/validare').then(m => m.ValidareActiune)
+  },
   {
     path: 'coordonator',
     canActivate: [rolGuard('COORDONATOR')],
