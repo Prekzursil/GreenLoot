@@ -382,43 +382,43 @@ Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile su
 ### Daria – propune și validează
 
 **W08 – Propune / modifică acțiune (CF-C02, CF-C03)**
-- [ ] `POST /api/actiuni` – acțiunea se creează cu status `PROPUSA`, doar de un coordonator **aprobat** (`status_cerere = APROBAT`)
-- [ ] `PUT /api/actiuni/{id}` – modificare doar de coordonatorul ei, după status:
+- [x] `POST /api/actiuni` – acțiunea se creează cu status `PROPUSA`, doar de un coordonator **aprobat** (`status_cerere = APROBAT`)
+- [x] `PUT /api/actiuni/{id}` – modificare doar de coordonatorul ei, după status:
   - `PROPUSA` → rămâne `PROPUSA`
   - `RESPINSA` → redevine `PROPUSA` (retrimisă la moderare)
   - `APROBATA` → rămâne `APROBATA`, fără reaprobare (notificarea înscrișilor vine în Sprint 3, cu notificările)
   - în orice alt status → eroare
-- [ ] La o acțiune `RESPINSA`, formularul afișează motivul respingerii (ultima intrare `RESPINGERE_ACTIUNE` din `jurnal_audit` pentru acțiunea respectivă)
-- [ ] Validări pe server: date în viitor, sfârșit după început, locuri > 0, oraș existent, cel puțin un material
-- [ ] Slug-ul se generează automat din titlu și oraș
-- [ ] Formularul Angular: titlu, oraș, dată, durată, locuri, materiale, echipament, ținută, instrucțiuni, punct de întâlnire
-- [ ] Erorile de la server apar sub câmpuri
+- [x] La o acțiune `RESPINSA`, formularul afișează motivul respingerii (ultima intrare `RESPINGERE_ACTIUNE` din `jurnal_audit` pentru acțiunea respectivă)
+- [x] Validări pe server: date în viitor, sfârșit după început, locuri > 0, oraș existent, cel puțin un material
+- [x] Slug-ul se generează automat din titlu și oraș
+- [x] Formularul Angular: titlu, oraș, dată, durată, locuri, materiale, echipament, ținută, instrucțiuni, punct de întâlnire
+- [x] Erorile de la server apar sub câmpuri
 
 **W09 – Validare (CF-C06, CF-C07)**
-- [ ] `GET /api/actiuni/{id}/inscrieri` – lista înscrișilor, pentru coordonatorul acțiunii (sau pentru admin, dacă e `NEVALIDATA`)
-- [ ] `POST /api/actiuni/{id}/validare` – prezent/absent, ore, cantități pe material
-- [ ] Validarea doar de coordonatorul acțiunii, cât e `DESFASURATA` (validarea de către admin: Sprint 3)
-- [ ] Fiecare înscriere primește o decizie: `VALIDAT` (cu ore > 0 și cel mult durata acțiunii) sau `ABSENT`
-- [ ] Cantitățile doar pentru materialele acțiunii, `kg >= 0`
-- [ ] Totul într-o singură tranzacție, în ordinea: înscrieri + cantități → `SaveChanges` → `AplicaValidareAsync` → acțiunea în `VALIDATA` + `ValidataLa` + jurnal (`ValidareActiune`) → `SaveChanges` → `Commit`. Două `SaveChanges`: dacă acțiunea trece în `VALIDATA` înaintea înscrierilor, triggerul refuză validarea.
-- [ ] Ecranul Angular: listă cu bifă „prezent”, ore, cantități, buton „Validează și publică”
+- [x] `GET /api/actiuni/{id}/inscrieri` – lista înscrișilor, pentru coordonatorul acțiunii (accesul adminului la acțiunile `NEVALIDATA`: Sprint 3)
+- [x] `POST /api/actiuni/{id}/validare` – prezent/absent, ore, cantități pe material
+- [x] Validarea doar de coordonatorul acțiunii, cât e `DESFASURATA` (validarea de către admin: Sprint 3)
+- [x] Fiecare înscriere primește o decizie: `VALIDAT` (cu ore > 0 și cel mult durata acțiunii) sau `ABSENT`
+- [x] Cantitățile doar pentru materialele acțiunii, `kg >= 0`
+- [x] Totul într-o singură tranzacție, în ordinea: înscrieri + cantități → `SaveChanges` → `AplicaValidareAsync` → acțiunea în `VALIDATA` + `ValidataLa` + jurnal (`ValidareActiune`) → `SaveChanges` → `Commit`. Două `SaveChanges`: dacă acțiunea trece în `VALIDATA` înaintea înscrierilor, triggerul refuză validarea.
+- [x] Ecranul Angular: listă cu bifă „prezent”, ore, cantități, buton „Validează și publică”
 
 **W06 – Statusurile noi**
-- [ ] „În așteptarea validării” = înscriere `INSCRIS` la o acțiune `DESFASURATA` sau `NEVALIDATA`
-- [ ] „Validat” și „Absent”, după statusul înscrierii
-- [ ] „Anulată”, dacă acțiunea e `ANULATA`
-- [ ] Statusul vine de la server, nu se calculează în client
+- [x] „În așteptarea validării” = înscriere `INSCRIS` la o acțiune `DESFASURATA` sau `NEVALIDATA`
+- [x] „Validat” și „Absent”, după statusul înscrierii
+- [x] „Anulată”, dacă acțiunea e `ANULATA`
+- [x] Statusul vine de la server, nu se calculează în client
 
 **Teste**
-- [ ] Un voluntar nu poate propune sau modifica acțiuni (403)
-- [ ] Un coordonator în așteptare sau respins nu poate propune acțiuni
-- [ ] Un coordonator nu poate modifica sau valida acțiunea altui coordonator (403)
-- [ ] O acțiune `RESPINSA` modificată redevine `PROPUSA`
-- [ ] O acțiune `DESFASURATA`, `VALIDATA` sau `ANULATA` nu mai poate fi modificată
-- [ ] Validarea unei acțiuni care nu e `DESFASURATA` dă eroare
-- [ ] Ore peste durata acțiunii dau eroare
-- [ ] Validarea a doua oară dă eroare, fără XP dublu
-- [ ] Dacă validarea pică la jumătate, nu rămâne nimic salvat (tranzacția se anulează)
+- [x] Un voluntar nu poate propune sau modifica acțiuni (403)
+- [x] Un coordonator în așteptare sau respins nu poate propune acțiuni
+- [x] Un coordonator nu poate modifica sau valida acțiunea altui coordonator (403)
+- [x] O acțiune `RESPINSA` modificată redevine `PROPUSA`
+- [x] O acțiune `DESFASURATA`, `VALIDATA` sau `ANULATA` nu mai poate fi modificată
+- [x] Validarea unei acțiunii care nu e `DESFASURATA` dă eroare
+- [x] Ore peste durata acțiunii dau eroare
+- [x] Validarea a doua oară dă eroare, fără XP dublu
+- [x] Dacă validarea pică la jumătate, nu rămâne nimic salvat (tranzacția se anulează)
 
 ---
 
@@ -528,7 +528,7 @@ Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile su
 
 **Review**
 - [x] PR-ul de server al lui Cezar (cerere de coordonator, moderare, job)
-- [ ] PR-urile de server ale Dariei
+- [x] PR-urile de server ale Dariei
 
 **Teste**
 - [x] `GET /api/eu/progres` fără login dă 401, ca coordonator 403
@@ -540,22 +540,18 @@ Orice altă trecere de stare e refuzată de server (raport, 6.4: tranzițiile su
 > După `git pull`: `npm install` în `client` (dependența nouă `matter-js`).
 ---
 
-### Primul care termină
-- [ ] Insignele
 
----
+
 
 ### Final de sprint (6–7 decembrie)
-- [ ] Toate PR-urile mergeuite în `main`
-- [ ] `tests/api-smoke.mjs` extins cu testele noi (inclusiv cele de 403) și trecut fără erori
-- [ ] Fluxul complet testat cu conturile demo: cerere de coordonator → aprobare → propunere → aprobare → înscriere → acțiunea se termină → validare → XP → sticlă nouă în container
-- [ ] Testat fluxul de respingere: propunere → respingere cu motiv → modificare → retrimitere → aprobare
-- [ ] Testat fluxul de anulare
-- [ ] Testat fluxul acțiunii nevalidate: 7 zile fără validare → `NEVALIDATA` → apare în tab-ul din W10
-- [ ] Nicio eroare în consola browserului sau a serverului pe parcursul testelor
-- [ ] README actualizat cu ce s-a adăugat
-
----
+- [x] Toate PR-urile mergeuite în `main`
+- [x] `tests/api-smoke.mjs` extins cu testele noi (inclusiv cele de 403) și trecut fără erori
+- [x] Fluxul complet testat cu conturile demo: cerere de coordonator → aprobare → propunere → aprobare → înscriere → acțiunea se termină → validare → XP → sticlă nouă în container
+- [x] Testat fluxul de respingere: propunere → respingere cu motiv → modificare → retrimitere → aprobare
+- [x] Testat fluxul de anulare
+- [x] Testat fluxul acțiunii nevalidate: 7 zile fără validare → `NEVALIDATA` → apare în tab-ul din W10
+- [x] Nicio eroare în consola browserului sau a serverului pe parcursul testelor
+- [x] README actualizat cu ce s-a adăugat
 
 ## Draft Sprint 3 (8–17 decembrie)
 
@@ -569,3 +565,134 @@ Ciornă, ca să nu se piardă ce a rămas din Sprintul 2. Se completează și se
 - [ ] Adminul poate valida o acțiune `NEVALIDATA` (raport, 8.4 și E11): buton în tab-ul „Acțiuni nevalidate” din W10, spre ecranul de validare (W09), care trebuie să-l accepte și pe admin. Se poate face împreună cu reamintirea către coordonator înainte de termenul de 7 zile.
 - [ ] E-mail către solicitant la decizia asupra cererii de coordonator: anunțul aprobării, respectiv respingerea cu motivul. Cât timp cererea nu e aprobată, contul nu se poate autentifica, deci e-mailul e singurul mod prin care solicitantul află rezultatul fără să încerce login-ul. Se face odată cu notificările pe e-mail din raport (CF-V10, CF-C08): o interfață de e-mail în Application, implementarea în Infrastructure și un server de e-mail de test în Docker (de exemplu Mailpit), ca e-mailurile să poată fi verificate fără să plece în realitate.
 - [ ] După ce există e-mailul: mesajul afișat după trimiterea cererii de coordonator anunță că rezultatul vine pe e-mail (înlocuiește mesajul provizoriu din Sprint 2).
+
+
+
+
+## Sprint 3 (8–15 decembrie)
+
+**Scop:** tot ce se arată la review-ul EPIC 1 din 16 decembrie: harta, insignele, clasamentul, butoiul pe regiune, boost-ul, feedback-ul, scorul și rangurile coordonatorului, istoricul și notificările. Orice funcție arătată trebuie să fie completă, nu parțială.
+
+**În afara Sprintului 3, pentru ianuarie:** check-in-ul cu QR (A8), suspendarea și ștergerea contului, Echipele Verzi.
+
+| Cine | Ce face |
+|---|---|
+| **Alexia** | migrarea și datele demo, insignele pe server, boost-ul în calculul XP, golirea containerului SGR, demo-ul cu Docker Compose (cu Mailpit), review-uri pe server |
+| **Daria** | adminul validează o acțiune `NEVALIDATA`, butonul de recunoaștere în W09, feedback-ul, istoricul, notificările în aplicație și pe e-mail |
+| **Cezar** | harta, cu butoiul pe regiune, clasamentul, scorul și rangurile coordonatorului |
+| **Primul care termină** | lista de utilizatori (CF-A03) |
+
+**Ordinea:**
+- 8–9 decembrie: Alexia face migrarea și datele demo. Ceilalți își încep între timp ecranele, cu date de test.
+- Până pe 13 decembrie: fiecare își termină partea și deschide PR-urile.
+- 14–15 decembrie: integrare, testarea scenariului de demo cap-coadă și corecturi. Nu mai intră nimic nou.
+
+---
+
+### Alexia
+
+**Migrarea și datele demo**
+- [ ] Coordonatele acțiunilor (latitudine, longitudine), pentru hartă
+- [ ] Se verifică dacă există tabelele `insigna`, `insigna_obtinuta`, `recunoastere`, `folosire_boost` și `feedback`, iar cele care lipsesc se adaugă după raport
+- [ ] Datele demo: coordonate pe toate acțiunile, câteva insigne obținute, un boost nefolosit, un feedback, acțiuni validate în mai multe regiuni (pentru butoaie și clasament)
+- [ ] PR separat, mergeuit primul, ca să-i deblocheze pe ceilalți
+
+**Insignele**
+- [ ] La validarea unei participări, se verifică pragurile și se acordă insignele noi, în aceeași tranzacție cu XP-ul
+- [ ] O insignă nu se acordă de două ori
+- [ ] Endpoint cu insignele voluntarului (obținute și neobținute)
+- [ ] Afișarea insignelor lângă containerul SGR
+
+**Boost-ul (CF-C12)**
+- [ ] La următoarea participare validată, voluntarul primește +10% XP, iar boost-ul se marchează ca folosit
+- [ ] Boost-ul e valabil 30 de zile; unul expirat nu se mai aplică
+- [ ] Folosirea se scrie în `folosire_boost`, în aceeași tranzacție cu XP-ul
+
+**Containerul SGR**
+- [ ] Când containerul se umple, se golește și începe din nou, iar voluntarul vede trecerea la nivelul următor
+
+**Docker Compose**
+- [ ] `docker compose up` pornește totul (MySQL, API, client, Mailpit), cu migrările și datele demo aplicate
+- [ ] Pașii de pornire în README
+- [ ] Testat pe laptopul de la prezentare
+
+**Review-uri**
+- [ ] Review pe server la PR-urile Dariei și ale lui Cezar
+
+---
+
+### Daria
+
+**Adminul validează o acțiune `NEVALIDATA` (raport, 8.4 și E11)**
+- [ ] Butonul „Validează” în tab-ul „Acțiuni nevalidate” din W10, spre W09
+- [ ] W09 acceptă și adminul, nu doar coordonatorul acțiunii
+- [ ] Coordonatorul nu mai poate valida după 7 zile; adminul poate
+- [ ] Validarea făcută de admin se scrie în jurnalul de audit, cu adminul ca autor
+
+**Recunoașterea (boost-ul) în W09**
+- [ ] La validare, coordonatorul poate acorda o recunoaștere unui voluntar prezent
+- [ ] Cel mult 3 recunoașteri pe acțiune
+- [ ] Voluntarul vede boost-ul primit (și până când e valabil)
+
+**Feedback-ul (CF-V21)**
+- [ ] Ecranul de feedback: nota și un comentariu opțional
+- [ ] Doar pentru o participare validată, în cel mult 14 zile de la validare, o singură dată pe acțiune
+- [ ] +5 XP pe server, o singură dată
+- [ ] Nota intră în scorul coordonatorului (F) — de verificat cu Cezar
+
+**Istoricul (CF-V17)**
+- [ ] Lista participărilor validate ale voluntarului: acțiunea, data, orele, XP-ul primit
+- [ ] Calculat din înscrierile validate
+
+**Notificările în aplicație (CF-V10, CF-C08)**
+- [ ] Serviciul de notificări: scrie notificarea în aplicație și, unde e cazul, trimite e-mailul
+- [ ] Notificări la: acțiune aprobată, respinsă, anulată sau validată; insignă nouă; boost primit
+- [ ] Clopoțelul din meniu, cu numărul de necitite, lista notificărilor și marcarea ca citite
+- [ ] Apelurile din codul lui Cezar (moderare, job) adăugate prin PR-ul tău; Cezar se uită peste el
+
+**Notificările pe e-mail (ultimele, nu se văd în demo)**
+- [ ] Interfața de e-mail în Application, implementarea în Infrastructure, configurată pe Mailpit
+- [ ] Reamintirea către voluntar cu 24 h înainte de acțiune
+- [ ] Reamintirile către coordonator la 3 și la 6 zile după acțiune
+- [ ] E-mail către solicitant la decizia asupra cererii de coordonator: aprobare, respectiv respingere cu motivul (propunere a echipei, nu apare în raport)
+- [ ] Mesajul de după trimiterea cererii de coordonator anunță că rezultatul vine pe e-mail
+
+---
+
+### Cezar
+
+**Harta (A8, fără check-in)**
+- [ ] Harta cu acțiunile aprobate, ca puncte (de exemplu, Leaflet)
+- [ ] Click pe o acțiune → titlu, dată și link spre detalii (W03)
+- [ ] Butoiul fiecărei regiuni pe hartă, cu procentul curățat
+- [ ] Link în meniu; merge și pe mobil
+
+**Butoiul pe regiune**
+- [ ] Endpoint care întoarce, pentru fiecare regiune, procentul curățat
+- [ ] Calculat doar din acțiunile validate
+
+**Clasamentul (CF-V11)**
+- [ ] Clasamentul voluntarilor după XP
+- [ ] Voluntarul logat își vede locul, chiar dacă nu e în primii afișați
+
+**Scorul și rangurile coordonatorului (raport, 3.5.9)**
+- [ ] Scorul după formula din raport (P, T, A, F)
+- [ ] Rangurile: Nou, Grădinar, Silvicultor, Păzitor al pădurii, după pragurile din raport
+- [ ] Rangul afișat în W07, în lista de acțiuni și în detaliile acțiunii
+- [ ] Lista de acțiuni se poate ordona după scorul coordonatorului
+
+---
+
+### Primul care termină
+
+**Lista de utilizatori (CF-A03)**
+- [ ] Tab în panoul adminului, cu toți utilizatorii: nume, e-mail, rol, status
+- [ ] Căutare după nume sau e-mail, filtru după rol
+
+---
+
+### Final de sprint (14–15 decembrie)
+- [ ] Toate PR-urile mergeuite în `main`
+- [ ] Scenariul de demo merge cap-coadă pe o bază resetată, cu `docker compose up`: voluntarul se înscrie → acțiunea se termină → coordonatorul validează și dă un boost → voluntarul primește XP, insignă și notificare, containerul se umple → feedback → clasamentul și butoiul regiunii se actualizează → acțiunea apare pe hartă → rangul coordonatorului crește
+- [ ] Fluxul acțiunii nevalidate: după 7 zile, o validează adminul
+- [ ] Nicio eroare în consola browserului sau a serverului; paginile noi arată ok și pe mobil
