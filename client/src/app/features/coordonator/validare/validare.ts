@@ -27,6 +27,11 @@ interface RandCantitate {
   kg: number | null;
 }
 
+// o zecimala, rotunjit in jos, ca sa nu depaseasca durata (serverul accepta o zecimala)
+function oreImplicite(durata: number): number {
+  return Math.floor(durata * 10) / 10;
+}
+
 @Component({
   selector: 'app-validare-actiune',
   imports: [
@@ -71,7 +76,7 @@ export class ValidareActiune implements OnInit {
               nume: `${i.nume} ${i.prenume}`,
               email: i.email,
               prezent: true,
-              ore: l.durataOre
+              ore: oreImplicite(l.durataOre)
             }))
           );
           this.cantitati.set(l.materiale.map(m => ({ materialId: m.id, denumire: m.denumire, kg: null })));
@@ -81,7 +86,8 @@ export class ValidareActiune implements OnInit {
   }
 
   protected toatiPrezenti(): void {
-    const durata = this.lista()?.durataOre ?? null;
+    const d = this.lista()?.durataOre;
+    const durata = d == null ? null : oreImplicite(d);
     this.randuri.update(rs => rs.map(r => ({ ...r, prezent: true, ore: r.ore ?? durata })));
   }
 

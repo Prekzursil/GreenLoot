@@ -34,7 +34,7 @@ public class ValidareService(
             return RezultatActiune<ListaValidareDto>.Interzis("Nu poți vedea înscrișii acțiunii altui coordonator.");
 
         var inscrieri = await db.Inscrieri.AsNoTracking()
-            .Where(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS)
+            .Where(i => i.ActiuneId == actiuneId && (i.Status == StatusInscriere.INSCRIS || i.Status == StatusInscriere.PREZENT_NEVALIDAT))
             .Select(i => new { i.Id, i.VoluntarId })
             .ToListAsync(ct);
 
@@ -100,7 +100,7 @@ public class ValidareService(
                     "Acțiunea poate fi validată doar după ce s-a desfășurat.");
 
             var inscrieri = await db.Inscrieri
-                .Where(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS)
+                .Where(i => i.ActiuneId == actiuneId && (i.Status == StatusInscriere.INSCRIS || i.Status == StatusInscriere.PREZENT_NEVALIDAT))
                 .ToListAsync(ct);
 
             var materialeActiune = await db.ActiuniMateriale
