@@ -43,7 +43,8 @@ public class ActiuneDetaliiDto : ActiuneSumarDto
     public string? Tinuta { get; set; }
     public decimal? Lat { get; set; }  
     public decimal? Lng { get; set; }
+    public string Status { get; set; } = "";
 
-   
+
     public string? StatusInscriereMea { get; set; }
 }

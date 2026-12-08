@@ -25,6 +25,7 @@ public class InscriereMeaDto : ActiuneSumarDto
 {
     public string Status { get; set; } = "";
     public string StatusActiune { get; set; } = "";
+    public string Eticheta { get; set; } = "";
     public DateTime InscrisLa { get; set; }
 }
 

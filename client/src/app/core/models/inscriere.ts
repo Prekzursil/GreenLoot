@@ -27,6 +27,7 @@ export interface InscriereMea {
   organizatie: string;
   status: StatusInscriere;
   statusActiune: string;
+  eticheta: string;
   inscrisLa: string;
 }
 

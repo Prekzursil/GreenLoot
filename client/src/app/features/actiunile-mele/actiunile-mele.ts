@@ -74,25 +74,4 @@ export class ActiunileMele implements OnInit {
           this.snackBar.open(mesajEroare(e), 'OK', { duration: 6000 })
       });
   }
-
-  protected eticheta(i: InscriereMea): string {
-    if (i.statusActiune === 'ANULATA') return 'Acțiune anulată';
-    if (i.status === 'INSCRIS' && ['DESFASURATA', 'NEVALIDATA'].includes(i.statusActiune)) {
-      return 'În așteptarea validării';
-    }
-    switch (i.status) {
-      case 'INSCRIS':
-        return 'Înscris';
-      case 'PREZENT_NEVALIDAT':
-        return 'Prezent, în așteptarea validării';
-      case 'VALIDAT':
-        return 'Validat';
-      case 'ABSENT':
-        return 'Absent';
-      case 'ANULAT':
-        return 'Anulat';
-      default:
-        return i.status;
-    }
-  }
 }
