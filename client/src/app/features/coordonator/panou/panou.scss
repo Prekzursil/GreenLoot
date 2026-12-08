@@ -1,0 +1,100 @@
+:host {
+  display: block;
+  --mat-sys-primary: var(--gl-culoare-principala);
+  --mat-sys-on-primary: #fff;
+}
+
+.pagina {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.antet {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+h2 {
+  margin: 24px 0 8px;
+  font-size: 1.1rem;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rand {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+h3 {
+  margin: 0 0 4px;
+}
+
+h3 a {
+  color: inherit;
+}
+
+.detalii {
+  margin: 2px 0;
+  color: #555;
+}
+
+.status {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  border: 1px solid currentColor;
+  color: #555;
+  white-space: nowrap;
+}
+
+.status-APROBATA,
+.status-VALIDATA {
+  color: var(--gl-culoare-principala);
+}
+
+.status-DESFASURATA,
+.status-PROPUSA {
+  color: #b26a00;
+}
+
+.status-RESPINSA,
+.status-NEVALIDATA,
+.status-ANULATA {
+  color: #b3261e;
+}
+
+.nota {
+  margin: 8px 0 0;
+  color: #555;
+}
+
+.nota.respinsa {
+  color: #b3261e;
+}
+
+.butoane {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.gol {
+  color: #555;
+}
+
+.eroare {
+  color: #b3261e;
+}

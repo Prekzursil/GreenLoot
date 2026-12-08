@@ -43,3 +43,9 @@ body {
 html {
   --gl-culoare-principala: #2e7d32;
 }
+
+// ascund 'ochiul' pentru vizualizarea parolei pentru Edge (care adauga inca unul by default)
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

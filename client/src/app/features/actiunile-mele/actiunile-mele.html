@@ -35,7 +35,7 @@
           <p class="detalii">
             {{ i.inceput | date: 'EEE, d MMM y, HH:mm' }} · {{ i.oras }} · {{ i.organizatie }}
           </p>
-          <p class="status" [class.anulata]="i.statusActiune === 'ANULATA'">{{ eticheta(i) }}</p>
+          <p class="status" [class.anulata]="i.statusActiune === 'ANULATA'">{{ i.eticheta }}</p>
         </div>
         <div class="butoane">
           <a mat-stroked-button [routerLink]="['/a', i.slug]">Detalii</a>

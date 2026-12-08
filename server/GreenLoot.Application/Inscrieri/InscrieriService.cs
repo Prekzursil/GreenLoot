@@ -163,7 +163,8 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
                 Organizatie = r.Organizatie,
                 Status = r.Status.ToString(),
                 StatusActiune = r.StatusActiune.ToString(),
-                InscrisLa = r.InscrisLa.LaUtc()
+                InscrisLa = r.InscrisLa.LaUtc(),
+                Eticheta = EtichetaPentru(r.Status, r.StatusActiune)
             };
 
             (dto.Sfarsit > acum ? rezultat.Viitoare : rezultat.Incheiate).Add(dto);
@@ -171,5 +172,25 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
 
         rezultat.Incheiate.Reverse();
         return rezultat;
+    }
+    // textul din „Acțiunile mele” se stabilește aici, nu în client
+    private static string EtichetaPentru(StatusInscriere inscriere, StatusActiune actiune)
+    {
+        if (actiune == StatusActiune.ANULATA)
+            return "Acțiune anulată";
+
+        if (inscriere == StatusInscriere.INSCRIS
+            && actiune is StatusActiune.DESFASURATA or StatusActiune.NEVALIDATA)
+            return "În așteptarea validării";
+
+        return inscriere switch
+        {
+            StatusInscriere.INSCRIS => "Înscris",
+            StatusInscriere.PREZENT_NEVALIDAT => "Prezent, în așteptarea validării",
+            StatusInscriere.VALIDAT => "Validat",
+            StatusInscriere.ABSENT => "Absent",
+            StatusInscriere.ANULAT => "Anulat",
+            _ => inscriere.ToString()
+        };
     }
 }
