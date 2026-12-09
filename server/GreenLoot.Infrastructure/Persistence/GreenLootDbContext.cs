@@ -1,5 +1,6 @@
 using GreenLoot.Application.Common;
 using GreenLoot.Domain.Entities;
+using GreenLoot.Domain.Entities.Vederi;
 using GreenLoot.Domain.Enums;
 using GreenLoot.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,17 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
     public DbSet<Nivel> Niveluri => Set<Nivel>();
     public DbSet<ParametruGamificare> ParametriGamificare => Set<ParametruGamificare>();
     public DbSet<TranzactiePuncte> TranzactiiPuncte => Set<TranzactiePuncte>();
+
+    public DbSet<Insigna> Insigne => Set<Insigna>();
+    public DbSet<InsignaObtinuta> InsigneObtinute => Set<InsignaObtinuta>();
+    public DbSet<Recunoastere> Recunoasteri => Set<Recunoastere>();
+    public DbSet<FolosireBoost> FolosiriBoost => Set<FolosireBoost>();
+    public DbSet<Feedback> Feedbackuri => Set<Feedback>();
+    public DbSet<Notificare> Notificari => Set<Notificare>();
+
+    public DbSet<BoostDisponibil> BoosturiDisponibile => Set<BoostDisponibil>();
+    public DbSet<ScorCoordonator> ScoruriCoordonatori => Set<ScorCoordonator>();
+    public DbSet<ClasamentRegiune> ClasamentRegiuni => Set<ClasamentRegiune>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -323,14 +335,157 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                 .OnDelete(DeleteBehavior.Restrict);
 
             e.HasIndex(x => new { x.UtilizatorId, x.Moneda });
+            // profil, plafonul zilnic și clasamente (raport, 6.6)
+            e.HasIndex(x => new { x.UtilizatorId, x.CreataLa });
+
+            // (id, inscriere_id, utilizator_id) unic: ținta cheii compuse din folosire_boost (raport, 6.1)
+            e.HasAlternateKey(x => new { x.Id, x.InscriereId, x.UtilizatorId });
+        });
+
+        // ---------- Sprint 3: insigne, recunoașteri, feedback, notificări (raport, 3.5.6, 6.1–6.6) ----------
+        b.Entity<Insigna>(e =>
+        {
+            e.ToTable("insigna", t =>
+            {
+                t.HasCheckConstraint("ck_insigna_rol", "rol_tinta IN ('VOLUNTAR','COORDONATOR')");
+                t.HasCheckConstraint("ck_insigna_epic", "epic IN (1, 2)");
+            });
+            e.Property(x => x.Cod).HasMaxLength(40).IsRequired();
+            e.HasIndex(x => x.Cod).IsUnique();
+            e.Property(x => x.Nume).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Descriere).HasColumnType("text").IsRequired();
+            e.Property(x => x.RolTinta).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.ElementCopac).HasMaxLength(40).IsRequired();
+
+            // catalogul din 3.5.6; „Specialist” câte una pe material (SPECIALIST_{id material})
+            e.HasData(
+                new Insigna { Id = 1, Cod = "PRIMUL_PAS", Nume = "Primul pas", Descriere = "Prima participare validată.", ElementCopac = "floare_alba", Epic = 1 },
+                new Insigna { Id = 2, Cod = "EXPLORATOR", Nume = "Explorator", Descriere = "Participări validate în 3 orașe diferite.", ElementCopac = "fluture", Epic = 1 },
+                new Insigna { Id = 3, Cod = "FIDEL", Nume = "Fidel", Descriere = "Seria lunară a ajuns la 3 luni.", ElementCopac = "cuib", Epic = 1 },
+                new Insigna { Id = 4, Cod = "NEOBOSIT", Nume = "Neobosit", Descriere = "50 de ore validate.", ElementCopac = "ramura_noua", Epic = 1 },
+                new Insigna { Id = 5, Cod = "APRECIAT", Nume = "Apreciat", Descriere = "3 recunoașteri de la coordonatori.", ElementCopac = "stea", Epic = 1 },
+                new Insigna { Id = 6, Cod = "DE_INCREDERE", Nume = "De încredere", Descriere = "Indicele de fiabilitate cel puțin 0,9 și cel puțin 5 participări validate.", ElementCopac = "bufnita", Epic = 1 },
+                new Insigna { Id = 7, Cod = "ZIUA_CURATENIEI", Nume = "Ziua Curățeniei", Descriere = "Participare validată în a treia sâmbătă din septembrie.", ElementCopac = "ghinda_aurie", Epic = 1 },
+                new Insigna { Id = 8, Cod = "SPECIALIST_1", Nume = "Specialist Plastic", Descriere = "5 participări validate cu plasticul ca material principal.", ElementCopac = "frunza_mare_1", Epic = 1 },
+                new Insigna { Id = 9, Cod = "SPECIALIST_2", Nume = "Specialist Hârtie și carton", Descriere = "5 participări validate cu hârtia și cartonul ca material principal.", ElementCopac = "frunza_mare_2", Epic = 1 },
+                new Insigna { Id = 10, Cod = "SPECIALIST_3", Nume = "Specialist Sticlă", Descriere = "5 participări validate cu sticla ca material principal.", ElementCopac = "frunza_mare_3", Epic = 1 },
+                new Insigna { Id = 11, Cod = "SPECIALIST_4", Nume = "Specialist Metal", Descriere = "5 participări validate cu metalul ca material principal.", ElementCopac = "frunza_mare_4", Epic = 1 },
+                new Insigna { Id = 12, Cod = "SPECIALIST_5", Nume = "Specialist Deșeuri mixte", Descriere = "5 participări validate cu deșeurile mixte ca material principal.", ElementCopac = "frunza_mare_5", Epic = 1 },
+                new Insigna { Id = 13, Cod = "COECHIPIER", Nume = "Coechipier", Descriere = "3 participări validate împreună cu Echipa Verde.", ElementCopac = "pereche_pasari", Epic = 2 },
+                new Insigna { Id = 14, Cod = "OCHI_DE_FOTOGRAF", Nume = "Ochi de fotograf", Descriere = "Fotografii acceptate la 5 acțiuni.", ElementCopac = "curcubeu", Epic = 2 });
+        });
+
+        b.Entity<InsignaObtinuta>(e =>
+        {
+            e.ToTable("insigna_obtinuta");
+            e.HasKey(x => new { x.UtilizatorId, x.InsignaId });
+
+            e.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.UtilizatorId)
+                .HasPrincipalKey(u => u.Id)
+                .OnDelete(DeleteBehavior.Cascade);
+            // o insignă din catalog nu se șterge cât timp a fost acordată (raport, 6.5)
+            e.HasOne(x => x.Insigna).WithMany()
+                .HasForeignKey(x => x.InsignaId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Recunoastere>(e =>
+        {
+            e.ToTable("recunoastere", t =>
+            {
+                t.HasCheckConstraint("ck_recunoastere_procent", "procent BETWEEN 1 AND 100");
+                t.HasCheckConstraint("ck_recunoastere_expira", "expira_la > acordata_la");
+            });
+            e.Property(x => x.Mesaj).HasMaxLength(200);
+
+            // o participare primește cel mult o recunoaștere
+            e.HasIndex(x => x.InscriereId).IsUnique();
+            // boost-urile disponibile ale unui voluntar (raport, 6.6)
+            e.HasIndex(x => new { x.VoluntarId, x.ExpiraLa });
+            // (id, voluntar_id) unic: ținta cheii compuse din folosire_boost
+            e.HasAlternateKey(x => new { x.Id, x.VoluntarId });
+
+            e.HasOne(x => x.Inscriere).WithMany()
+                .HasForeignKey(x => new { x.InscriereId, x.VoluntarId })
+                .HasPrincipalKey(i => new { i.Id, i.VoluntarId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<FolosireBoost>(e =>
+        {
+            e.ToTable("folosire_boost");
+            e.HasKey(x => new { x.RecunoastereId, x.VoluntarId });
+            e.HasIndex(x => x.TranzactieId).IsUnique();
+            // cel mult un boost pe participare
+            e.HasIndex(x => x.InscriereId).IsUnique();
+
+            e.HasOne(x => x.Recunoastere).WithOne()
+                .HasForeignKey<FolosireBoost>(x => new { x.RecunoastereId, x.VoluntarId })
+                .HasPrincipalKey<Recunoastere>(r => new { r.Id, r.VoluntarId })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.Tranzactie).WithMany()
+                .HasForeignKey(x => new { x.TranzactieId, x.InscriereId, x.VoluntarId })
+                .HasPrincipalKey(t => new { t.Id, t.InscriereId, t.UtilizatorId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Feedback>(e =>
+        {
+            e.ToTable("feedback", t => t.HasCheckConstraint("ck_feedback_nota", "nota BETWEEN 1 AND 5"));
+            e.Property(x => x.Comentariu).HasMaxLength(500);
+            e.HasIndex(x => x.InscriereId).IsUnique();
+
+            e.HasOne(x => x.Inscriere).WithMany()
+                .HasForeignKey(x => x.InscriereId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Notificare>(e =>
+        {
+            e.ToTable("notificare");
+            e.Property(x => x.Tip).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Mesaj).HasColumnType("text").IsRequired();
+            e.Property(x => x.Link).HasMaxLength(500);
+            // clopoțelul: ultimele notificări ale utilizatorului
+            e.HasIndex(x => new { x.UtilizatorId, x.Citita, x.CreataLa });
+
+            e.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.UtilizatorId)
+                .HasPrincipalKey(u => u.Id)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------- view-uri (raport, 6.6), create prin SQL în migrare; EF nu le generează ----------
+        b.Entity<BoostDisponibil>(e =>
+        {
+            e.HasNoKey();
+            e.ToView("v_boost_disponibil");
+        });
+
+        b.Entity<ScorCoordonator>(e =>
+        {
+            e.HasNoKey();
+            e.ToView("v_scor_coordonator");
+            e.Property(x => x.Rang).HasConversion<string>();
+        });
+
+        b.Entity<ClasamentRegiune>(e =>
+        {
+            e.HasNoKey();
+            e.ToView("v_clasament_regiuni");
+            e.Property(x => x.Xp30Zile).HasColumnName("xp_30_zile");
+            e.Property(x => x.Voluntari30Zile).HasColumnName("voluntari_30_zile");
         });
 
 
         b.Entity<Regiune>().HasData(
-            new Regiune { Id = 1, Nume = "Muntenia" },
-            new Regiune { Id = 2, Nume = "Oltenia" },
-            new Regiune { Id = 3, Nume = "Sudul Transilvaniei" },
-            new Regiune { Id = 4, Nume = "Dobrogea" }
+            // populația aproximativă (recensământul 2021), pentru clasamentul per capita (3.5.8)
+            new Regiune { Id = 1, Nume = "Muntenia", Populatie = 5_800_000 },
+            new Regiune { Id = 2, Nume = "Oltenia", Populatie = 1_870_000 },
+            new Regiune { Id = 3, Nume = "Sudul Transilvaniei", Populatie = 2_270_000 },
+            new Regiune { Id = 4, Nume = "Dobrogea", Populatie = 850_000 }
         );
 
         b.Entity<Oras>().HasData(

@@ -1,14 +1,18 @@
-﻿namespace GreenLoot.Application.Gamificare;
+namespace GreenLoot.Application.Gamificare;
 
-// Motorul de gamificare: calculează și scrie punctele pentru o acțiune validată.
-//
-// Contract (validarea Dariei + XP-ul Alexiei):
-// 1. Se apelează în tranzacția validării, DUPĂ ce înscrierile au fost marcate VALIDAT / ABSENT,
-//    cu orele completate și salvate (SaveChanges), și ÎNAINTE ca acțiunea să treacă în VALIDATA.
-// 2. Doar adaugă înregistrări în DbContext. NU apelează SaveChanges și NU deschide tranzacții:
-//    apelantul face SaveChanges + Commit, ca validarea și punctele să fie atomice.
-// 3. Se apelează o singură dată pe acțiune. Garanția vine de la apelant (doar din DESFASURATA).
+// Motorul de Gamificare (raport, 3.5 și 7). Nicio metodă nu apelează SaveChanges:
+// apelantul salvează, în aceeași tranzacție cu operația care a declanșat evenimentul.
 public interface IGamificareService
 {
+    // E7: XP, Frunze, boost-ul de recunoaștere, insignele și notificările pentru o acțiune validată.
+    // Se apelează după ce înscrierile sunt VALIDAT / ABSENT și salvate.
     Task AplicaValidareAsync(Guid actiuneId, CancellationToken ct = default);
+
+    // E10: XP-ul pentru feedback. Se apelează după ce feedback-ul a fost adăugat.
+    Task AplicaFeedbackAsync(Guid inscriereId, CancellationToken ct = default);
+
+    // Evaluează insignele EPIC 1 ale unui voluntar și adaugă doar insignele noi.
+    // De apelat după SaveChanges-ul operației (de ex. după acordarea unei recunoașteri, pentru „Apreciat”),
+    // apoi încă un SaveChanges, în aceeași tranzacție.
+    Task EvalueazaInsigneAsync(Guid voluntarId, CancellationToken ct = default);
 }
