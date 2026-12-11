@@ -10,16 +10,17 @@ public sealed record IntrareCalcul(
     bool PrimaParticipare,
     bool AltOras,              // acțiunea e în alt oraș decât cel de reședință
     decimal KgPeParticipant,
-    int XpDejaInZi);           // XP primit deja pentru alte acțiuni din aceeași zi
+    int XpDejaInZi,            // XP primit deja pentru alte acțiuni din aceeași zi
+    int? ProcentBoost = null); // boost-ul de recunoaștere disponibil (CelMaiVechiBoostDisponibil), dacă există
 
 public sealed record RezultatCalcul(IReadOnlyList<(MotivTranzactie Motiv, int Xp)> Xp, int Frunze)
 {
     public int TotalXp => Xp.Sum(t => t.Xp);
 }
 
-// Funcția ProceseazaParticipare din raport (3.5.4), forma simplă pentru Sprint 2.
+// Funcția ProceseazaParticipare din raport (3.5.4).
 // Funcție pură (fără bază de date), ca să poată fi verificată pe exemplul din 3.5.11.
-// Nu sunt incluse încă: boost-ul de recunoaștere, Echipele Verzi, fotografiile (Sprint 3 / EPIC 2).
+// Nu sunt incluse încă: Echipele Verzi și fotografiile (EPIC 2).
 public static class CalculXp
 {
     public static RezultatCalcul Calculeaza(IntrareCalcul x, Parametri p)
@@ -29,6 +30,16 @@ public static class CalculXp
         var baza = (int)Math.Floor((p.XpBaza + p.XpOra * ore) * multiplicator);
 
         var t = new List<(MotivTranzactie Motiv, int Xp)> { (MotivTranzactie.PARTICIPARE, baza) };
+
+        // boost-ul se aplică doar XP-ului de bază (3.5.4): ⌊baza · procent / 100⌋
+        if (x.ProcentBoost is > 0)
+        {
+            var boost = baza * x.ProcentBoost.Value / 100;
+            if (boost > 0)
+            {
+                t.Add((MotivTranzactie.BONUS_RECUNOASTERE, boost));
+            }
+        }
 
         if (x.PrimaParticipare)
         {

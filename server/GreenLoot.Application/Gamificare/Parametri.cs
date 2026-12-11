@@ -19,7 +19,10 @@ public sealed record Parametri(
     decimal KgSuspect,
     int PlafonZi,
     int RataFrunze,
-    int CapacitateContainer)
+    int CapacitateContainer,
+    int BoostProcent = 10,
+    int BoostZile = 30,
+    int BonusFeedback = 5)
 {
     public static async Task<Parametri> IncarcaAsync(IGreenLootDbContext db, CancellationToken ct = default)
     {
@@ -45,6 +48,9 @@ public sealed record Parametri(
             KgSuspect: D("KG_SUSPECT"),
             PlafonZi: I("PLAFON_ZI"),
             RataFrunze: I("RATA_FRUNZE"),
-            CapacitateContainer: I("CAPACITATE_CONTAINER"));
+            CapacitateContainer: I("CAPACITATE_CONTAINER"),
+            BoostProcent: I("BOOST_PROCENT"),
+            BoostZile: I("BOOST_ZILE"),
+            BonusFeedback: I("BONUS_FEEDBACK"));
     }
 }

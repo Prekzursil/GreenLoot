@@ -209,6 +209,84 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Feedback", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ascuns")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("ascuns");
+
+                    b.Property<string>("Comentariu")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("comentariu");
+
+                    b.Property<DateTime>("CreatLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("creat_la");
+
+                    b.Property<Guid>("InscriereId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("inscriere_id");
+
+                    b.Property<short>("Nota")
+                        .HasColumnType("smallint")
+                        .HasColumnName("nota");
+
+                    b.HasKey("Id")
+                        .HasName("pk_feedback");
+
+                    b.HasIndex("InscriereId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_feedback_inscriere_id");
+
+                    b.ToTable("feedback", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_feedback_nota", "nota BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.FolosireBoost", b =>
+                {
+                    b.Property<int>("RecunoastereId")
+                        .HasColumnType("int")
+                        .HasColumnName("recunoastere_id");
+
+                    b.Property<Guid>("VoluntarId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("voluntar_id");
+
+                    b.Property<Guid>("InscriereId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("inscriere_id");
+
+                    b.Property<long>("TranzactieId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tranzactie_id");
+
+                    b.HasKey("RecunoastereId", "VoluntarId")
+                        .HasName("pk_folosire_boost");
+
+                    b.HasIndex("InscriereId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_folosire_boost_inscriere_id");
+
+                    b.HasIndex("TranzactieId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_folosire_boost_tranzactie_id");
+
+                    b.HasIndex("TranzactieId", "InscriereId", "VoluntarId")
+                        .HasDatabaseName("ix_folosire_boost_tranzactie_id_inscriere_id_voluntar_id");
+
+                    b.ToTable("folosire_boost", (string)null);
+                });
+
             modelBuilder.Entity("GreenLoot.Domain.Entities.Inscriere", b =>
                 {
                     b.Property<Guid>("Id")
@@ -280,6 +358,232 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_inscriere_validat", "status <> 'VALIDAT' OR ore_validate IS NOT NULL");
                         });
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Insigna", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Cod")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("cod");
+
+                    b.Property<string>("Descriere")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("descriere");
+
+                    b.Property<string>("ElementCopac")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("element_copac");
+
+                    b.Property<short>("Epic")
+                        .HasColumnType("smallint")
+                        .HasColumnName("epic");
+
+                    b.Property<string>("Nume")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("nume");
+
+                    b.Property<string>("RolTinta")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("varchar(12)")
+                        .HasColumnName("rol_tinta");
+
+                    b.HasKey("Id")
+                        .HasName("pk_insigna");
+
+                    b.HasIndex("Cod")
+                        .IsUnique()
+                        .HasDatabaseName("ix_insigna_cod");
+
+                    b.ToTable("insigna", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_insigna_epic", "epic IN (1, 2)");
+
+                            t.HasCheckConstraint("ck_insigna_rol", "rol_tinta IN ('VOLUNTAR','COORDONATOR')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Cod = "PRIMUL_PAS",
+                            Descriere = "Prima participare validată.",
+                            ElementCopac = "floare_alba",
+                            Epic = (short)1,
+                            Nume = "Primul pas",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Cod = "EXPLORATOR",
+                            Descriere = "Participări validate în 3 orașe diferite.",
+                            ElementCopac = "fluture",
+                            Epic = (short)1,
+                            Nume = "Explorator",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Cod = "FIDEL",
+                            Descriere = "Seria lunară a ajuns la 3 luni.",
+                            ElementCopac = "cuib",
+                            Epic = (short)1,
+                            Nume = "Fidel",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Cod = "NEOBOSIT",
+                            Descriere = "50 de ore validate.",
+                            ElementCopac = "ramura_noua",
+                            Epic = (short)1,
+                            Nume = "Neobosit",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Cod = "APRECIAT",
+                            Descriere = "3 recunoașteri de la coordonatori.",
+                            ElementCopac = "stea",
+                            Epic = (short)1,
+                            Nume = "Apreciat",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Cod = "DE_INCREDERE",
+                            Descriere = "Indicele de fiabilitate cel puțin 0,9 și cel puțin 5 participări validate.",
+                            ElementCopac = "bufnita",
+                            Epic = (short)1,
+                            Nume = "De încredere",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Cod = "ZIUA_CURATENIEI",
+                            Descriere = "Participare validată în a treia sâmbătă din septembrie.",
+                            ElementCopac = "ghinda_aurie",
+                            Epic = (short)1,
+                            Nume = "Ziua Curățeniei",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Cod = "SPECIALIST_1",
+                            Descriere = "5 participări validate cu plasticul ca material principal.",
+                            ElementCopac = "frunza_mare_1",
+                            Epic = (short)1,
+                            Nume = "Specialist Plastic",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Cod = "SPECIALIST_2",
+                            Descriere = "5 participări validate cu hârtia și cartonul ca material principal.",
+                            ElementCopac = "frunza_mare_2",
+                            Epic = (short)1,
+                            Nume = "Specialist Hârtie și carton",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Cod = "SPECIALIST_3",
+                            Descriere = "5 participări validate cu sticla ca material principal.",
+                            ElementCopac = "frunza_mare_3",
+                            Epic = (short)1,
+                            Nume = "Specialist Sticlă",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Cod = "SPECIALIST_4",
+                            Descriere = "5 participări validate cu metalul ca material principal.",
+                            ElementCopac = "frunza_mare_4",
+                            Epic = (short)1,
+                            Nume = "Specialist Metal",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Cod = "SPECIALIST_5",
+                            Descriere = "5 participări validate cu deșeurile mixte ca material principal.",
+                            ElementCopac = "frunza_mare_5",
+                            Epic = (short)1,
+                            Nume = "Specialist Deșeuri mixte",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Cod = "COECHIPIER",
+                            Descriere = "3 participări validate împreună cu Echipa Verde.",
+                            ElementCopac = "pereche_pasari",
+                            Epic = (short)2,
+                            Nume = "Coechipier",
+                            RolTinta = "VOLUNTAR"
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Cod = "OCHI_DE_FOTOGRAF",
+                            Descriere = "Fotografii acceptate la 5 acțiuni.",
+                            ElementCopac = "curcubeu",
+                            Epic = (short)2,
+                            Nume = "Ochi de fotograf",
+                            RolTinta = "VOLUNTAR"
+                        });
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.InsignaObtinuta", b =>
+                {
+                    b.Property<Guid>("UtilizatorId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("utilizator_id");
+
+                    b.Property<int>("InsignaId")
+                        .HasColumnType("int")
+                        .HasColumnName("insigna_id");
+
+                    b.Property<DateTime>("ObtinutaLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("obtinuta_la");
+
+                    b.Property<bool>("Revocata")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("revocata");
+
+                    b.HasKey("UtilizatorId", "InsignaId")
+                        .HasName("pk_insigna_obtinuta");
+
+                    b.HasIndex("InsignaId")
+                        .HasDatabaseName("ix_insigna_obtinuta_insigna_id");
+
+                    b.ToTable("insigna_obtinuta", (string)null);
                 });
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Institutie", b =>
@@ -491,6 +795,52 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                             Nume = "Copac falnic",
                             XpMinim = 1000
                         });
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Notificare", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Citita")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("citita");
+
+                    b.Property<DateTime>("CreataLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("creata_la");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("link");
+
+                    b.Property<string>("Mesaj")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mesaj");
+
+                    b.Property<string>("Tip")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("tip");
+
+                    b.Property<Guid>("UtilizatorId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("utilizator_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notificare");
+
+                    b.HasIndex("UtilizatorId", "Citita", "CreataLa")
+                        .HasDatabaseName("ix_notificare_utilizator_id_citita_creata_la");
+
+                    b.ToTable("notificare", (string)null);
                 });
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Oras", b =>
@@ -813,6 +1163,68 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Recunoastere", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AcordataLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("acordata_la");
+
+                    b.Property<DateTime>("ExpiraLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("expira_la");
+
+                    b.Property<Guid>("InscriereId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("inscriere_id");
+
+                    b.Property<string>("Mesaj")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("mesaj");
+
+                    b.Property<short>("Procent")
+                        .HasColumnType("smallint")
+                        .HasColumnName("procent");
+
+                    b.Property<bool>("Revocata")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("revocata");
+
+                    b.Property<Guid>("VoluntarId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("voluntar_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recunoastere");
+
+                    b.HasAlternateKey("Id", "VoluntarId")
+                        .HasName("ak_recunoastere_id_voluntar_id");
+
+                    b.HasIndex("InscriereId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recunoastere_inscriere_id");
+
+                    b.HasIndex("InscriereId", "VoluntarId")
+                        .HasDatabaseName("ix_recunoastere_inscriere_id_voluntar_id");
+
+                    b.HasIndex("VoluntarId", "ExpiraLa")
+                        .HasDatabaseName("ix_recunoastere_voluntar_id_expira_la");
+
+                    b.ToTable("recunoastere", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recunoastere_expira", "expira_la > acordata_la");
+
+                            t.HasCheckConstraint("ck_recunoastere_procent", "procent BETWEEN 1 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("GreenLoot.Domain.Entities.Regiune", b =>
                 {
                     b.Property<int>("Id")
@@ -849,25 +1261,29 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         {
                             Id = 1,
                             Activa = true,
-                            Nume = "Muntenia"
+                            Nume = "Muntenia",
+                            Populatie = 5800000
                         },
                         new
                         {
                             Id = 2,
                             Activa = true,
-                            Nume = "Oltenia"
+                            Nume = "Oltenia",
+                            Populatie = 1870000
                         },
                         new
                         {
                             Id = 3,
                             Activa = true,
-                            Nume = "Sudul Transilvaniei"
+                            Nume = "Sudul Transilvaniei",
+                            Populatie = 2270000
                         },
                         new
                         {
                             Id = 4,
                             Activa = true,
-                            Nume = "Dobrogea"
+                            Nume = "Dobrogea",
+                            Populatie = 850000
                         });
                 });
 
@@ -911,8 +1327,14 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tranzactie_puncte");
 
+                    b.HasAlternateKey("Id", "InscriereId", "UtilizatorId")
+                        .HasName("ak_tranzactie_puncte_id_inscriere_id_utilizator_id");
+
                     b.HasIndex("InscriereId", "UtilizatorId")
                         .HasDatabaseName("ix_tranzactie_puncte_inscriere_id_utilizator_id");
+
+                    b.HasIndex("UtilizatorId", "CreataLa")
+                        .HasDatabaseName("ix_tranzactie_puncte_utilizator_id_creata_la");
 
                     b.HasIndex("UtilizatorId", "Moneda")
                         .HasDatabaseName("ix_tranzactie_puncte_utilizator_id_moneda");
@@ -925,6 +1347,125 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_tranzactie_valoare", "valoare <> 0 AND (valoare > 0 OR motiv = 'ANULARE')");
                         });
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Vederi.BoostDisponibil", b =>
+                {
+                    b.Property<DateTime>("AcordataLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("acordata_la");
+
+                    b.Property<DateTime>("ExpiraLa")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("expira_la");
+
+                    b.Property<Guid>("InscriereId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("inscriere_id");
+
+                    b.Property<short>("Procent")
+                        .HasColumnType("smallint")
+                        .HasColumnName("procent");
+
+                    b.Property<int>("RecunoastereId")
+                        .HasColumnType("int")
+                        .HasColumnName("recunoastere_id");
+
+                    b.Property<Guid>("VoluntarId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("voluntar_id");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("v_boost_disponibil", (string)null);
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Vederi.ClasamentRegiune", b =>
+                {
+                    b.Property<decimal>("KgTotal")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("kg_total");
+
+                    b.Property<string>("Nume")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("nume");
+
+                    b.Property<int?>("Populatie")
+                        .HasColumnType("int")
+                        .HasColumnName("populatie");
+
+                    b.Property<int>("RegiuneId")
+                        .HasColumnType("int")
+                        .HasColumnName("regiune_id");
+
+                    b.Property<decimal?>("Scor")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("scor");
+
+                    b.Property<long>("Voluntari30Zile")
+                        .HasColumnType("bigint")
+                        .HasColumnName("voluntari_30_zile");
+
+                    b.Property<long>("Xp30Zile")
+                        .HasColumnType("bigint")
+                        .HasColumnName("xp_30_zile");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("v_clasament_regiuni", (string)null);
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Vederi.ScorCoordonator", b =>
+                {
+                    b.Property<Guid>("CoordonatorId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("coordonator_id");
+
+                    b.Property<decimal>("Feedback")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("feedback");
+
+                    b.Property<decimal?>("NotaMedie")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("nota_medie");
+
+                    b.Property<long>("NrActiuniValidate")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nr_actiuni_validate");
+
+                    b.Property<long>("NrNote")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nr_note");
+
+                    b.Property<decimal>("Prezenta")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("prezenta");
+
+                    b.Property<decimal>("Promptitudine")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("promptitudine");
+
+                    b.Property<string>("Rang")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasColumnName("rang");
+
+                    b.Property<decimal>("Revenire")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("revenire");
+
+                    b.Property<long>("Scor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("scor");
+
+                    b.Property<decimal>("Volum")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("volum");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("v_scor_coordonator", (string)null);
                 });
 
             modelBuilder.Entity("GreenLoot.Infrastructure.Identity.ApplicationUser", b =>
@@ -1199,6 +1740,41 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.Navigation("Material");
                 });
 
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Feedback", b =>
+                {
+                    b.HasOne("GreenLoot.Domain.Entities.Inscriere", "Inscriere")
+                        .WithMany()
+                        .HasForeignKey("InscriereId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_inscriere_inscriere_id");
+
+                    b.Navigation("Inscriere");
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.FolosireBoost", b =>
+                {
+                    b.HasOne("GreenLoot.Domain.Entities.Recunoastere", "Recunoastere")
+                        .WithOne()
+                        .HasForeignKey("GreenLoot.Domain.Entities.FolosireBoost", "RecunoastereId", "VoluntarId")
+                        .HasPrincipalKey("GreenLoot.Domain.Entities.Recunoastere", "Id", "VoluntarId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_folosire_boost_recunoastere_recunoastere_id_voluntar_id");
+
+                    b.HasOne("GreenLoot.Domain.Entities.TranzactiePuncte", "Tranzactie")
+                        .WithMany()
+                        .HasForeignKey("TranzactieId", "InscriereId", "VoluntarId")
+                        .HasPrincipalKey("Id", "InscriereId", "UtilizatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_folosire_boost_tranzactie_puncte_tranzactie_id_inscriere_id_");
+
+                    b.Navigation("Recunoastere");
+
+                    b.Navigation("Tranzactie");
+                });
+
             modelBuilder.Entity("GreenLoot.Domain.Entities.Inscriere", b =>
                 {
                     b.HasOne("GreenLoot.Domain.Entities.Actiune", "Actiune")
@@ -1220,6 +1796,25 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.Navigation("Voluntar");
                 });
 
+            modelBuilder.Entity("GreenLoot.Domain.Entities.InsignaObtinuta", b =>
+                {
+                    b.HasOne("GreenLoot.Domain.Entities.Insigna", "Insigna")
+                        .WithMany()
+                        .HasForeignKey("InsignaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_insigna_obtinuta_insigna_insigna_id");
+
+                    b.HasOne("GreenLoot.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UtilizatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_insigna_obtinuta_utilizator_utilizator_id");
+
+                    b.Navigation("Insigna");
+                });
+
             modelBuilder.Entity("GreenLoot.Domain.Entities.JurnalAudit", b =>
                 {
                     b.HasOne("GreenLoot.Infrastructure.Identity.ApplicationUser", null)
@@ -1228,6 +1823,16 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_jurnal_audit_utilizator_actor_id");
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Notificare", b =>
+                {
+                    b.HasOne("GreenLoot.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UtilizatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notificare_utilizator_utilizator_id");
                 });
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Oras", b =>
@@ -1277,6 +1882,19 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_profil_voluntar_utilizator_utilizator_id_rol");
+                });
+
+            modelBuilder.Entity("GreenLoot.Domain.Entities.Recunoastere", b =>
+                {
+                    b.HasOne("GreenLoot.Domain.Entities.Inscriere", "Inscriere")
+                        .WithMany()
+                        .HasForeignKey("InscriereId", "VoluntarId")
+                        .HasPrincipalKey("Id", "VoluntarId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recunoastere_inscriere_inscriere_id_voluntar_id");
+
+                    b.Navigation("Inscriere");
                 });
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.TranzactiePuncte", b =>
