@@ -63,6 +63,7 @@ if (app.Environment.IsDevelopment())
         await DateDemo.InitializeazaAsync(scope.ServiceProvider);
         await DateDemo.AdaugaDateSprint2Async(scope.ServiceProvider);
         await DateDemoGamificare.InitializeazaAsync(scope.ServiceProvider);
+        await DateDemoSprint3.InitializeazaAsync(scope.ServiceProvider);
         await DateDemoGamificare.CompleteazaInsigneAsync(scope.ServiceProvider);
     }
 
