@@ -5,7 +5,9 @@
       [nume]="progres().nume"
       [sticle]="progres().sticleInContainer"
       [capacitate]="progres().capacitate"
-      [sticleNoi]="sticleNoi()" />
+      [sticleNoi]="sticleNoi()"
+      [golire]="golire()"
+      [inainte]="inainte()" />
   </mat-card>
 
   <!-- informațiile -->
@@ -16,6 +18,19 @@
     @if (stare() === 'eroare') {
       <mat-card appearance="outlined" class="eroare">
         <mat-card-content>{{ mesajEroare() }}</mat-card-content>
+      </mat-card>
+    }
+
+    @if (nivelNou()) {
+      <mat-card appearance="outlined" class="nivel-nou" role="status">
+        <mat-card-content>
+          <span class="nivel-nou-simbol" aria-hidden="true">🎉</span>
+          <div>
+            <strong>Ai urcat la nivelul {{ progres().nivel }}{{ progres().numeNivel ? ' · ' + progres().numeNivel : '' }}!</strong>
+            <p>Participările tale validate te-au dus mai sus. Continuă tot așa.</p>
+          </div>
+          <button mat-button type="button" (click)="ascundeNivelNou()">Închide</button>
+        </mat-card-content>
       </mat-card>
     }
 
@@ -31,13 +46,16 @@
           mai ai {{ sticleRamase() }} de sticle până la
           {{ progres().golitDe === 0 ? 'prima golire' : 'următoarea golire' }}
         </p>
-        <p class="mic">
+        <p class="mic nivel">
           <strong>Nivelul {{ progres().nivel }}{{ progres().numeNivel ? ' (' + progres().numeNivel + ')' : '' }}</strong>
           · {{ progres().xp | number }} XP
           @if (xpLipsa() !== null) {
             · încă {{ xpLipsa() | number }} XP până la nivelul {{ progres().nivel + 1 }}
+          } @else {
+            · nivelul maxim
           }
         </p>
+        <mat-progress-bar mode="determinate" [value]="procentNivel()" class="bara bara-nivel" />
       </mat-card-content>
     </mat-card>
 
@@ -122,15 +140,31 @@
 
     <mat-card appearance="outlined">
       <mat-card-content>
-        <h2>Insigne</h2>
-        @if (progres().insigne.length === 0) {
-          <p class="gol">Prima insignă, 'Primul pas', apare după prima participare validată.</p>
+        <h2>Insigne · {{ nrObtinute() }} din {{ insigne().length }}</h2>
+        @if (insigne().length === 0) {
+          <p class="gol">Prima insignă, „Primul pas”, apare după prima participare validată.</p>
         } @else {
-          <div class="insigne">
-            @for (i of progres().insigne; track i) {
-              <span class="insigna">{{ i }}</span>
+          <ul class="insigne">
+            @for (i of insigne(); track i.cod) {
+              <li class="insigna" [class.obtinuta]="i.obtinuta" [class.noua]="insigneNoi().has(i.cod)"
+                  [attr.aria-label]="i.nume + (i.obtinuta ? ', obținută' : ', neobținută') + ': ' + i.descriere">
+                <span class="simbol" aria-hidden="true" [style.background]="culoare(i)">{{ simbol(i) }}</span>
+                <span class="text">
+                  <strong>{{ i.nume }}</strong>
+                  @if (insigneNoi().has(i.cod)) {
+                    <span class="eticheta-noua">nou</span>
+                  }
+                  <small>
+                    @if (i.obtinuta && i.obtinutaLa) {
+                      obținută pe {{ i.obtinutaLa | date: 'dd.MM.yyyy' }}
+                    } @else {
+                      {{ i.descriere }}
+                    }
+                  </small>
+                </span>
+              </li>
             }
-          </div>
+          </ul>
         }
       </mat-card-content>
     </mat-card>

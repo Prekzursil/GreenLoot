@@ -1244,6 +1244,10 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(60)")
                         .HasColumnName("nume");
 
+                    b.Property<int?>("ObiectivKgAnual")
+                        .HasColumnType("int")
+                        .HasColumnName("obiectiv_kg_anual");
+
                     b.Property<int?>("Populatie")
                         .HasColumnType("int")
                         .HasColumnName("populatie");
@@ -1253,6 +1257,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.ToTable("regiune", null, t =>
                         {
+                            t.HasCheckConstraint("ck_regiune_obiectiv", "obiectiv_kg_anual IS NULL OR obiectiv_kg_anual > 0");
+
                             t.HasCheckConstraint("ck_regiune_populatie", "populatie IS NULL OR populatie > 0");
                         });
 
@@ -1382,18 +1388,30 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("GreenLoot.Domain.Entities.Vederi.ClasamentRegiune", b =>
                 {
-                    b.Property<decimal>("KgTotal")
+                    b.Property<long>("Actiuni12Luni")
+                        .HasColumnType("bigint")
+                        .HasColumnName("actiuni_12_luni");
+
+                    b.Property<decimal>("Kg12Luni")
                         .HasColumnType("decimal(65,30)")
-                        .HasColumnName("kg_total");
+                        .HasColumnName("kg_12_luni");
 
                     b.Property<string>("Nume")
                         .IsRequired()
                         .HasColumnType("longtext")
                         .HasColumnName("nume");
 
+                    b.Property<int?>("ObiectivKgAnual")
+                        .HasColumnType("int")
+                        .HasColumnName("obiectiv_kg_anual");
+
                     b.Property<int?>("Populatie")
                         .HasColumnType("int")
                         .HasColumnName("populatie");
+
+                    b.Property<decimal?>("Procent")
+                        .HasColumnType("decimal(65,30)")
+                        .HasColumnName("procent");
 
                     b.Property<int>("RegiuneId")
                         .HasColumnType("int")
@@ -1402,6 +1420,10 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("Scor")
                         .HasColumnType("decimal(65,30)")
                         .HasColumnName("scor");
+
+                    b.Property<long>("Voluntari12Luni")
+                        .HasColumnType("bigint")
+                        .HasColumnName("voluntari_12_luni");
 
                     b.Property<long>("Voluntari30Zile")
                         .HasColumnType("bigint")

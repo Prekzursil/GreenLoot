@@ -7,10 +7,31 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { ContainerSgr } from './container-sgr/container-sgr';
 import { PROGRES_INITIAL, ProgresVoluntar } from '../../core/models/progres';
+import { InsignaVoluntar } from '../../core/models/insigna';
 import { ProgresService } from '../../core/api/progres.service';
 
-// cheia sub care browserul ține minte câte sticle a văzut voluntarul la ultima vizită
+// ce a văzut voluntarul la ultima vizită, ținut minte în browser: sticlele, nivelul și insignele
 const CHEIE_STICLE_VAZUTE = 'greenloot.sticleVazute.';
+const CHEIE_NIVEL_VAZUT = 'greenloot.nivelVazut.';
+const CHEIE_INSIGNE_VAZUTE = 'greenloot.insigneVazute.';
+
+// simbolul fiecărei insigne; „Specialist” are culoarea materialului (3.5.5)
+const SIMBOLURI: Record<string, string> = {
+  PRIMUL_PAS: '🌱',
+  EXPLORATOR: '🧭',
+  FIDEL: '📅',
+  NEOBOSIT: '💪',
+  APRECIAT: '⭐',
+  DE_INCREDERE: '🦉',
+  ZIUA_CURATENIEI: '🌰'
+};
+const CULORI_MATERIAL: Record<string, string> = {
+  SPECIALIST_1: '#F2C94C',
+  SPECIALIST_2: '#2F80ED',
+  SPECIALIST_3: '#27AE60',
+  SPECIALIST_4: '#9E9E9E',
+  SPECIALIST_5: '#8D6E63'
+};
 
 @Component({
   selector: 'app-containerul-meu',
@@ -23,8 +44,15 @@ export class ContainerulMeu {
 
   readonly progres = signal<ProgresVoluntar>(PROGRES_INITIAL);
   readonly sticleNoi = signal(0);
+  readonly golire = signal(false);
+  readonly inainte = signal(0);
+  readonly nivelNou = signal(false);
   readonly stare = signal<'incarcare' | 'gata' | 'eroare'>('incarcare');
   readonly mesajEroare = signal('');
+
+  readonly insigne = signal<InsignaVoluntar[]>([]);
+  readonly insigneNoi = signal<ReadonlySet<string>>(new Set());
+  readonly nrObtinute = computed(() => this.insigne().filter(i => i.obtinuta).length);
 
   readonly procent = computed(() => {
     const p = this.progres();
@@ -42,6 +70,16 @@ export class ContainerulMeu {
     return p.xpNivelUrmator == null ? null : Math.max(0, p.xpNivelUrmator - p.xp);
   });
 
+  // progresul în nivelul curent, pentru bara de nivel
+  readonly procentNivel = computed(() => {
+    const p = this.progres();
+    if (p.xpNivelUrmator == null) {
+      return 100;
+    }
+    const start = p.xpNivelCurent ?? 0;
+    return Math.round((100 * (p.xp - start)) / Math.max(1, p.xpNivelUrmator - start));
+  });
+
   readonly etape = [
     { cod: 'umplere', text: 'se umple' },
     { cod: 'crapa', text: 'geamul crapă' },
@@ -53,9 +91,10 @@ export class ContainerulMeu {
   constructor() {
     this.api.progres().subscribe({
       next: p => {
-        this.sticleNoi.set(this.sticleDeLaUltimaVizita(p));
+        this.pregatesteAnimatia(p);
         this.progres.set(p);
         this.stare.set('gata');
+        this.incarcaInsigne(p.nume);
       },
       error: (e: HttpErrorResponse) => {
         this.stare.set('eroare');
@@ -67,20 +106,86 @@ export class ContainerulMeu {
     });
   }
 
-  // Sticlele primite de la ultima vizită cad animat; restul sunt deja în container.
+  simbol(i: InsignaVoluntar): string {
+    return SIMBOLURI[i.cod] ?? '♻️';
+  }
+
+  culoare(i: InsignaVoluntar): string | null {
+    return CULORI_MATERIAL[i.cod] ?? null;
+  }
+
+  ascundeNivelNou(): void {
+    this.nivelNou.set(false);
+  }
+
+  // Sticlele primite de la ultima vizită cad animat; dacă între timp containerul s-a umplut,
+  // se umple până sus, se golește și apoi cad sticlele de după golire.
   // La prima vizită cad sticlele de la ultima participare validată.
-  private sticleDeLaUltimaVizita(p: ProgresVoluntar): number {
-    try {
-      const cheie = CHEIE_STICLE_VAZUTE + p.nume;
-      const vazute = localStorage.getItem(cheie);
-      localStorage.setItem(cheie, String(p.sticleTotal));
-      const noi = vazute === null
-        ? (p.ultimeleSticle[0]?.sticle ?? 0)
-        : p.sticleTotal - Number(vazute);
-      return Math.max(0, Math.min(noi, p.sticleInContainer));
-    } catch {
+  private pregatesteAnimatia(p: ProgresVoluntar): void {
+    const vazute = this.citeste(CHEIE_STICLE_VAZUTE + p.nume);
+    this.scrie(CHEIE_STICLE_VAZUTE + p.nume, String(p.sticleTotal));
+
+    const nivelVazut = this.citeste(CHEIE_NIVEL_VAZUT + p.nume);
+    this.scrie(CHEIE_NIVEL_VAZUT + p.nume, String(p.nivel));
+    this.nivelNou.set(nivelVazut !== null && p.nivel > Number(nivelVazut));
+
+    if (vazute === undefined) {
       // browserul nu permite stocarea (de ex. mod privat): fără animație
-      return 0;
+      return;
+    }
+
+    const cap = Math.max(1, p.capacitate);
+    const totalInainte = vazute === null
+      ? p.sticleTotal - (p.ultimeleSticle[0]?.sticle ?? 0)
+      : Number(vazute);
+    const inainte = Math.min(Math.max(0, totalInainte), p.sticleTotal);
+
+    if (Math.floor(inainte / cap) < Math.floor(p.sticleTotal / cap)) {
+      this.golire.set(true);
+      this.inainte.set(inainte % cap);
+      this.sticleNoi.set(p.sticleInContainer);
+    } else {
+      this.sticleNoi.set(Math.min(p.sticleTotal - inainte, p.sticleInContainer));
+    }
+  }
+
+  private incarcaInsigne(nume: string): void {
+    this.api.insigne().subscribe({
+      next: lista => {
+        const obtinute = lista.filter(i => i.obtinuta).map(i => i.cod);
+        const vazute = this.citeste(CHEIE_INSIGNE_VAZUTE + nume);
+        this.scrie(CHEIE_INSIGNE_VAZUTE + nume, JSON.stringify(obtinute));
+
+        // la prima vizită nu marcăm nimic ca nou
+        if (vazute) {
+          try {
+            const vechi = new Set<string>(JSON.parse(vazute));
+            this.insigneNoi.set(new Set(obtinute.filter(c => !vechi.has(c))));
+          } catch {
+            // valoare stricată în browser: o ignorăm, data viitoare e rescrisă
+          }
+        }
+        this.insigne.set(lista);
+      },
+      // insignele sunt un plus: dacă nu se încarcă, restul paginii rămâne
+      error: () => this.insigne.set([])
+    });
+  }
+
+  // null = cheia nu există; undefined = browserul nu permite stocarea
+  private citeste(cheie: string): string | null | undefined {
+    try {
+      return localStorage.getItem(cheie);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private scrie(cheie: string, valoare: string): void {
+    try {
+      localStorage.setItem(cheie, valoare);
+    } catch {
+      // fără stocare: animațiile și marcajele „nou” nu mai apar, restul paginii merge
     }
   }
 }

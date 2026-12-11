@@ -1,6 +1,6 @@
 <div class="cadru">
   <svg viewBox="0 0 520 680" xmlns="http://www.w3.org/2000/svg" role="img"
-       [attr.aria-label]="eticheta() + ': ' + sticle() + ' din ' + capacitate() + ' sticle'">
+       [attr.aria-label]="eticheta() + ': ' + contor() + ' din ' + capacitate() + ' sticle'">
     <defs>
       <linearGradient id="sgrCorp" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="#2f8a55" />
@@ -35,7 +35,7 @@
     <rect x="62" y="116" width="336" height="408" rx="12" fill="#174f2f" />
     <rect x="66" y="120" width="328" height="400" rx="9" fill="url(#sgrGeam)" />
 
-    @if (sticle() === 0) {
+    @if (sticle() === 0 && !golire()) {
       <text x="230" y="318" class="gol" text-anchor="middle">Containerul e gol</text>
       <text x="230" y="346" class="gol-mic" text-anchor="middle">Prima sticlă apare după prima</text>
       <text x="230" y="368" class="gol-mic" text-anchor="middle">participare validată.</text>
@@ -43,7 +43,7 @@
 
     <!-- contorul -->
     <rect x="62" y="550" width="196" height="88" rx="10" fill="#0f2f1d" />
-    <text x="160" y="598" class="contor" text-anchor="middle">{{ sticle() }} / {{ capacitate() }}</text>
+    <text x="160" y="598" class="contor" text-anchor="middle">{{ contor() }} / {{ capacitate() }}</text>
     <text x="160" y="624" class="contor-text" text-anchor="middle">sticle în container</text>
 
     <!-- fanta pentru sticle -->
@@ -53,4 +53,9 @@
 
   <!-- sticlele cu fizică (matter.js), exact peste geam -->
   <canvas #geam class="geam" aria-hidden="true"></canvas>
+
+  <!-- mesajele golirii („Containerul e plin!”, „Gol, de la capăt”), deasupra geamului -->
+  @if (mesaj()) {
+    <div class="mesaj" role="status">{{ mesaj() }}</div>
+  }
 </div>

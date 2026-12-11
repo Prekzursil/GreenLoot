@@ -1,5 +1,5 @@
 import {
-  Component, ElementRef, NgZone, OnDestroy, afterNextRender, computed, effect, inject, input, untracked, viewChild
+  Component, ElementRef, NgZone, OnDestroy, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild
 } from '@angular/core';
 import * as Matter from 'matter-js';
 
@@ -23,6 +23,15 @@ const CULORI = [
 const PAS_MS = 1000 / 60;
 const PASI_ASEZARE = 360;        // sticlele existente se așază înainte de primul desen
 const INTERVAL_CADERE_MS = 380;  // între două sticle noi
+const INTERVAL_CADERE_RAPID_MS = 90; // la umplerea până la capacitate, ca golirea să nu se lase așteptată
+
+// Golirea, în etapele din pagina „Containerul meu”: geamul crapă → perdeaua → BOING! tubul → gol
+const GOLIRE_CRAPA_MS = 900;
+const GOLIRE_PERDEA_MS = 600;
+const GOLIRE_TUB_MS = 1400;
+const GOLIRE_RIDICARE_MS = 600;
+
+type Faza = 'normal' | 'crapa' | 'perdea' | 'tub' | 'ridicare';
 
 @Component({
   selector: 'app-container-sgr',
@@ -31,10 +40,18 @@ const INTERVAL_CADERE_MS = 380;  // între două sticle noi
 })
 export class ContainerSgr implements OnDestroy {
   readonly nume = input('');
+  // sticlele din container acum (după ultima golire)
   readonly sticle = input(0);
   readonly capacitate = input(100);
-  // câte dintre sticle cad acum, animat (cele primite de la ultima vizită)
+  // câte dintre `sticle` cad acum, animat (cele primite de la ultima vizită)
   readonly sticleNoi = input(0);
+  // containerul s-a umplut de la ultima vizită: se umple de la `inainte`, se golește, apoi cad `sticle`
+  readonly golire = input(false);
+  readonly inainte = input(0);
+
+  // contorul de pe container urmărește sticlele din geam, inclusiv în timpul animației
+  readonly contor = signal(0);
+  readonly mesaj = signal('');
 
   readonly eticheta = computed(() =>
     this.nume() ? `SGR · containerul ${this.nume()}` : 'SGR · containerul tău'
@@ -44,6 +61,7 @@ export class ContainerSgr implements OnDestroy {
   private readonly zone = inject(NgZone);
 
   private engine?: Matter.Engine;
+  private podea?: Matter.Body;
   private ctx?: CanvasRenderingContext2D;
   private readonly culoare = new Map<number, number>();
   private sticleFizice: Matter.Body[] = [];
@@ -53,16 +71,20 @@ export class ContainerSgr implements OnDestroy {
   private observator?: ResizeObserver;
   private scara = 1;
 
+  private faza: Faza = 'normal';
+  private inceputFaza = 0;
+
   constructor() {
     afterNextRender(() => this.zone.runOutsideAngular(() => this.porneste()));
 
     // datele vin de la API după prima afișare: la orice schimbare, containerul se reface
     effect(() => {
-      const total = Math.min(this.sticle(), this.capacitate());
-      const noi = Math.min(this.sticleNoi(), total);
+      const plan = this.plan();
       untracked(() => {
         if (this.engine) {
-          this.zone.runOutsideAngular(() => this.umple(total, noi));
+          this.zone.runOutsideAngular(() => this.umple(plan));
+        } else {
+          this.contor.set(plan.existente + plan.primaCadere + plan.aDouaCadere);
         }
       });
     });
@@ -78,6 +100,21 @@ export class ContainerSgr implements OnDestroy {
     }
   }
 
+  // ce se întâmplă în geam: câte sticle sunt deja, câte cad, dacă urmează o golire și câte cad după ea
+  private readonly plan = computed(() => {
+    const cap = Math.max(1, this.capacitate());
+    const dupa = Math.min(Math.max(0, this.sticle()), cap);
+    const faraMiscare = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+    if (this.golire() && !faraMiscare) {
+      const existente = Math.min(Math.max(0, this.inainte()), cap - 1);
+      return { existente, primaCadere: cap - existente, golire: true, aDouaCadere: dupa };
+    }
+
+    const noi = faraMiscare ? 0 : Math.min(Math.max(0, this.sticleNoi()), dupa);
+    return { existente: dupa - noi, primaCadere: noi, golire: false, aDouaCadere: 0 };
+  });
+
   private porneste(): void {
     const canvas = this.geam().nativeElement;
     const ctx = canvas.getContext('2d');
@@ -89,8 +126,9 @@ export class ContainerSgr implements OnDestroy {
     // sticlele care stau nemișcate „adorm” și nu mai consumă calcul
     this.engine = Matter.Engine.create({ enableSleeping: true });
     const perete = { isStatic: true, friction: 0.6 };
+    this.podea = Matter.Bodies.rectangle(LATIME / 2, INALTIME + 25, LATIME + 200, 50, perete);
     Matter.Composite.add(this.engine.world, [
-      Matter.Bodies.rectangle(LATIME / 2, INALTIME + 25, LATIME + 200, 50, perete),
+      this.podea,
       Matter.Bodies.rectangle(-25, 0, 50, INALTIME * 3, perete),
       Matter.Bodies.rectangle(LATIME + 25, 0, 50, INALTIME * 3, perete)
     ]);
@@ -99,51 +137,99 @@ export class ContainerSgr implements OnDestroy {
     this.observator.observe(canvas);
     this.redimensioneaza();
 
-    this.umple(Math.min(this.sticle(), this.capacitate()), Math.min(this.sticleNoi(), this.sticle()));
+    this.umple(this.plan());
   }
 
-  // pune în container `total` sticle; ultimele `noi` cad una câte una, restul sunt deja așezate
-  private umple(total: number, noi: number): void {
+  private umple(plan: { existente: number; primaCadere: number; golire: boolean; aDouaCadere: number }): void {
     const engine = this.engine!;
     cancelAnimationFrame(this.cadru);
     this.cadru = 0;
     this.timere.forEach(clearTimeout);
     this.timere = [];
     this.deCazut = 0;
-    Matter.Composite.remove(engine.world, this.sticleFizice);
-    this.sticleFizice = [];
-    this.culoare.clear();
-
-    // fără animații dacă utilizatorul le-a dezactivat din sistem
-    const faraMiscare = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const deAnimat = faraMiscare ? 0 : noi;
-    const existente = total - deAnimat;
+    this.seteazaFaza('normal');
+    this.arataMesaj('');
+    if (!Matter.Composite.get(engine.world, this.podea!.id, 'body')) {
+      Matter.Composite.add(engine.world, this.podea!);
+    }
+    this.golesteGeamul();
 
     // sticlele existente pornesc în rânduri de jos în sus, apoi se așază sub gravitație
     const peRand = Math.floor(LATIME / (STICLA_H + 4));
-    for (let i = 0; i < existente; i++) {
+    for (let i = 0; i < plan.existente; i++) {
       const rand = Math.floor(i / peRand);
       const coloana = i % peRand;
       const x = (coloana + 0.5) * (LATIME / peRand) + (Math.random() - 0.5) * 6;
       const y = INALTIME - 12 - rand * (STICLA_L + 3);
       this.adauga(x, y, Math.PI / 2 + (Math.random() - 0.5) * 0.5);
     }
-    for (let i = 0; i < PASI_ASEZARE && existente > 0; i++) {
+    for (let i = 0; i < PASI_ASEZARE && plan.existente > 0; i++) {
       Matter.Engine.update(engine, PAS_MS);
     }
-
+    this.actualizeazaContor();
     this.deseneaza();
 
-    this.deCazut = deAnimat;
-    for (let i = 0; i < deAnimat; i++) {
-      this.timere.push(setTimeout(() => {
+    if (!plan.golire) {
+      this.programeazaCaderi(plan.primaCadere, 450, INTERVAL_CADERE_MS);
+      return;
+    }
+
+    // se umple până la capacitate, se golește în etape, apoi cad sticlele de după golire
+    let t = this.programeazaCaderi(plan.primaCadere, 450, INTERVAL_CADERE_RAPID_MS);
+    t += 1200; // ultimele sticle se așază
+
+    this.la(t, () => {
+      this.seteazaFaza('crapa');
+      this.arataMesaj('Containerul e plin!');
+    });
+    t += GOLIRE_CRAPA_MS;
+
+    this.la(t, () => this.seteazaFaza('perdea'));
+    t += GOLIRE_PERDEA_MS;
+
+    // în spatele perdelei, podeaua se deschide și sticlele pleacă pe tub
+    this.la(t, () => {
+      this.seteazaFaza('tub');
+      this.arataMesaj('');
+      Matter.Composite.remove(engine.world, this.podea!);
+      this.sticleFizice.forEach(s => Matter.Sleeping.set(s, false));
+    });
+    t += GOLIRE_TUB_MS;
+
+    this.la(t, () => {
+      this.golesteGeamul();
+      Matter.Composite.add(engine.world, this.podea!);
+      this.actualizeazaContor();
+      this.seteazaFaza('ridicare');
+      this.arataMesaj('Gol, de la capăt');
+    });
+    t += GOLIRE_RIDICARE_MS;
+
+    this.la(t, () => this.seteazaFaza('normal'));
+    t = this.programeazaCaderi(plan.aDouaCadere, t + 200, INTERVAL_CADERE_MS);
+    this.la(t + 600, () => this.arataMesaj(''));
+  }
+
+  // programează `n` sticle care cad una câte una, începând de la `start`; întoarce momentul ultimei
+  private programeazaCaderi(n: number, start: number, interval: number): number {
+    this.deCazut += n;
+    for (let i = 0; i < n; i++) {
+      this.la(start + i * interval, () => {
         this.deCazut--;
         const x = STICLA_H / 2 + Math.random() * (LATIME - STICLA_H);
         const sticla = this.adauga(x, -STICLA_H, (Math.random() - 0.5) * 1.2);
         Matter.Body.setAngularVelocity(sticla, (Math.random() - 0.5) * 0.15);
-        this.ruleaza();
-      }, 450 + i * INTERVAL_CADERE_MS));
+        this.actualizeazaContor();
+      });
     }
+    return start + Math.max(0, n - 1) * interval;
+  }
+
+  private la(ms: number, f: () => void): void {
+    this.timere.push(setTimeout(() => {
+      f();
+      this.ruleaza();
+    }, ms));
   }
 
   private adauga(x: number, y: number, unghi: number): Matter.Body {
@@ -161,7 +247,27 @@ export class ContainerSgr implements OnDestroy {
     return sticla;
   }
 
-  // bucla de animație: se oprește singură când toate sticlele stau și nu mai cade nimic
+  private golesteGeamul(): void {
+    Matter.Composite.remove(this.engine!.world, this.sticleFizice);
+    this.sticleFizice = [];
+    this.culoare.clear();
+  }
+
+  private seteazaFaza(faza: Faza): void {
+    this.faza = faza;
+    this.inceputFaza = performance.now();
+  }
+
+  private actualizeazaContor(): void {
+    const n = this.sticleFizice.length;
+    this.zone.run(() => this.contor.set(n));
+  }
+
+  private arataMesaj(text: string): void {
+    this.zone.run(() => this.mesaj.set(text));
+  }
+
+  // bucla de animație: se oprește singură când toate sticlele stau, nu mai cade nimic și nu e în curs o golire
   private ruleaza(): void {
     if (this.cadru) {
       return;
@@ -169,7 +275,9 @@ export class ContainerSgr implements OnDestroy {
     const pas = () => {
       Matter.Engine.update(this.engine!, PAS_MS);
       this.deseneaza();
-      const inMiscare = this.deCazut > 0 || this.sticleFizice.some(s => !s.isSleeping);
+      const inMiscare = this.deCazut > 0
+        || this.faza !== 'normal'
+        || this.sticleFizice.some(s => !s.isSleeping);
       this.cadru = inMiscare ? requestAnimationFrame(pas) : 0;
     };
     this.cadru = requestAnimationFrame(pas);
@@ -238,5 +346,83 @@ export class ContainerSgr implements OnDestroy {
     ctx.moveTo(84, 0); ctx.lineTo(96, 0); ctx.lineTo(46, INALTIME); ctx.lineTo(34, INALTIME);
     ctx.closePath();
     ctx.fill();
+
+    this.deseneazaGolirea(ctx);
+  }
+
+  // etapele golirii, peste geam
+  private deseneazaGolirea(ctx: CanvasRenderingContext2D): void {
+    if (this.faza === 'normal') {
+      return;
+    }
+    const scurs = performance.now() - this.inceputFaza;
+
+    // crăpăturile: se desenează treptat în faza „crapa” și rămân sub perdea
+    if (this.faza === 'crapa' || this.faza === 'perdea') {
+      const p = this.faza === 'crapa' ? Math.min(1, scurs / (GOLIRE_CRAPA_MS * 0.6)) : 1;
+      ctx.strokeStyle = 'rgba(23, 79, 47, 0.9)';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      for (const linie of CRAPATURI) {
+        const n = Math.max(2, Math.ceil(linie.length * p));
+        ctx.beginPath();
+        ctx.moveTo(linie[0][0], linie[0][1]);
+        for (let i = 1; i < n; i++) {
+          ctx.lineTo(linie[i][0], linie[i][1]);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // perdeaua: coboară, stă cât se golește tubul, apoi se ridică
+    let acoperire = 0;
+    if (this.faza === 'perdea') {
+      acoperire = Math.min(1, scurs / GOLIRE_PERDEA_MS);
+    } else if (this.faza === 'tub') {
+      acoperire = 1;
+    } else if (this.faza === 'ridicare') {
+      acoperire = Math.max(0, 1 - scurs / GOLIRE_RIDICARE_MS);
+    }
+    if (acoperire > 0) {
+      const h = INALTIME * acoperire;
+      ctx.fillStyle = '#b8553a';
+      ctx.fillRect(0, 0, LATIME, h);
+      ctx.strokeStyle = '#93402a';
+      ctx.lineWidth = 3;
+      for (let x = 20; x < LATIME; x += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#6e2f1f';
+      ctx.fillRect(0, Math.max(0, h - 8), LATIME, 8);
+    }
+
+    // „BOING!” peste perdea, cât pleacă sticlele pe tub
+    if (this.faza === 'tub') {
+      const s = 1 + 0.12 * Math.sin(scurs / 70) * Math.max(0, 1 - scurs / 900);
+      ctx.save();
+      ctx.translate(LATIME / 2, INALTIME / 2);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#fff7e0';
+      ctx.strokeStyle = '#6e2f1f';
+      ctx.lineWidth = 6;
+      ctx.font = '700 54px Roboto, "Helvetica Neue", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeText('BOING!', 0, 0);
+      ctx.fillText('BOING!', 0, 0);
+      ctx.restore();
+    }
   }
 }
+
+// crăpăturile geamului, în coordonatele geamului (328 × 400)
+const CRAPATURI: [number, number][][] = [
+  [[164, 40], [150, 95], [176, 140], [158, 200], [184, 250], [168, 320], [190, 380]],
+  [[176, 140], [230, 160], [262, 205], [310, 222]],
+  [[158, 200], [110, 215], [70, 260], [22, 270]],
+  [[184, 250], [222, 290], [240, 345]],
+  [[150, 95], [98, 80], [60, 46]]
+];
