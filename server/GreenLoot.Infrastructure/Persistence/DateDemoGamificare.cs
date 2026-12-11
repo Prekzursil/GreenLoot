@@ -72,6 +72,28 @@ public static class DateDemoGamificare
         });
     }
 
+    // Insignele se acordă la validare (din Sprint 3). Participările validate înainte de Sprint 3
+    // (datele demo de mai sus, testele echipei) nu le-au primit: aici se acordă retroactiv.
+    // Rulează la fiecare pornire în Development; o insignă deja obținută nu se acordă din nou.
+    public static async Task CompleteazaInsigneAsync(IServiceProvider services)
+    {
+        var db = services.GetRequiredService<GreenLootDbContext>();
+        var gamificare = services.GetRequiredService<IGamificareService>();
+
+        var voluntari = await db.Inscrieri
+            .Where(i => i.Status == StatusInscriere.VALIDAT)
+            .Select(i => i.VoluntarId)
+            .Distinct()
+            .ToListAsync();
+
+        foreach (var voluntarId in voluntari)
+        {
+            await gamificare.EvalueazaInsigneAsync(voluntarId);
+        }
+
+        await db.SaveChangesAsync();
+    }
+
     // aceiași pași ca validarea din W09: înscrieri → SaveChanges → puncte → acțiunea VALIDATA → SaveChanges
     private static async Task ValideazaAsync(GreenLootDbContext db, IGamificareService gamificare,
         Actiune actiune, Inscriere inscriere, decimal ore)

@@ -81,7 +81,10 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
         b.Entity<Regiune>(e =>
         {
             e.ToTable("regiune", t =>
-                t.HasCheckConstraint("ck_regiune_populatie", "populatie IS NULL OR populatie > 0"));
+            {
+                t.HasCheckConstraint("ck_regiune_populatie", "populatie IS NULL OR populatie > 0");
+                t.HasCheckConstraint("ck_regiune_obiectiv", "obiectiv_kg_anual IS NULL OR obiectiv_kg_anual > 0");
+            });
             e.Property(r => r.Nume).HasMaxLength(60).IsRequired();
         });
 
@@ -477,6 +480,9 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
             e.ToView("v_clasament_regiuni");
             e.Property(x => x.Xp30Zile).HasColumnName("xp_30_zile");
             e.Property(x => x.Voluntari30Zile).HasColumnName("voluntari_30_zile");
+            e.Property(x => x.Kg12Luni).HasColumnName("kg_12_luni");
+            e.Property(x => x.Actiuni12Luni).HasColumnName("actiuni_12_luni");
+            e.Property(x => x.Voluntari12Luni).HasColumnName("voluntari_12_luni");
         });
 
 

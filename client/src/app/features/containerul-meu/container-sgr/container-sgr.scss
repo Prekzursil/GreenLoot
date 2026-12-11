@@ -66,3 +66,26 @@ svg {
   border-radius: 1.7% / 2.2%;
   pointer-events: none;
 }
+
+// mesajul golirii, în partea de sus a geamului
+.mesaj {
+  position: absolute;
+  left: 50%;
+  top: calc(132 / 680 * 100%);
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 16px;
+  background: #174f2f;
+  color: #fff;
+  font-weight: 700;
+  font-size: clamp(0.85rem, 2.6vw, 1.05rem);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  animation: apare 0.25s ease-out;
+  pointer-events: none;
+}
+
+@keyframes apare {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

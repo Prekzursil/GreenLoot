@@ -84,6 +84,13 @@ public class ProgresService(IGreenLootDbContext db, IConturiService conturi) : I
 
         var cont = (await conturi.DateConturiAsync([voluntarId], ct)).GetValueOrDefault(voluntarId);
 
+        var insigne = await db.InsigneObtinute
+            .AsNoTracking()
+            .Where(o => o.UtilizatorId == voluntarId && !o.Revocata)
+            .OrderBy(o => o.ObtinutaLa)
+            .Select(o => o.Insigna.Nume)
+            .ToListAsync(ct);
+
         return new ProgresDto
         {
             Nume = cont?.Prenume ?? "",
@@ -100,7 +107,37 @@ public class ProgresService(IGreenLootDbContext db, IConturiService conturi) : I
             SerieLuni = serie,
             Fiabilitate = Math.Round(fiabilitate, 3),
             UltimeleSticle = ultimele,
-            Insigne = new()
+            Insigne = insigne
         };
+    }
+
+    public async Task<IReadOnlyList<InsignaDto>> InsigneAsync(Guid voluntarId, CancellationToken ct = default)
+    {
+        var obtinute = await db.InsigneObtinute
+            .AsNoTracking()
+            .Where(o => o.UtilizatorId == voluntarId && !o.Revocata)
+            .ToDictionaryAsync(o => o.InsignaId, o => o.ObtinutaLa, ct);
+
+        // doar insignele care se pot obține acum (EPIC 1); cele din EPIC 2 apar odată cu funcțiile lor
+        var catalog = await db.Insigne
+            .AsNoTracking()
+            .Where(i => i.Epic == 1 && i.RolTinta == RolUtilizator.VOLUNTAR)
+            .OrderBy(i => i.Id)
+            .ToListAsync(ct);
+
+        return catalog
+            .Select(i => new InsignaDto
+            {
+                Cod = i.Cod,
+                Nume = i.Nume,
+                Descriere = i.Descriere,
+                Element = i.ElementCopac,
+                Obtinuta = obtinute.ContainsKey(i.Id),
+                ObtinutaLa = obtinute.TryGetValue(i.Id, out var la) ? la.LaUtc() : null
+            })
+            // obținutele primele, în ordinea obținerii; apoi restul, în ordinea din catalog
+            .OrderByDescending(i => i.Obtinuta)
+            .ThenBy(i => i.ObtinutaLa)
+            .ToList();
     }
 }
