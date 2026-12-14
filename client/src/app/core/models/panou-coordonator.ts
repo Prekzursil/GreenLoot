@@ -1,3 +1,5 @@
+import { RangCoordonator } from './actiune';
+
 export type StatusActiuneCoordonator =
   | 'PROPUSA'
   | 'APROBATA'
@@ -8,6 +10,24 @@ export type StatusActiuneCoordonator =
   | 'NEVALIDATA';
 
 export type MotivAnulare = 'METEO' | 'FORTA_MAJORA' | 'ALTUL';
+
+export interface ScorCoordonator {
+  scor: number;
+  rang: RangCoordonator;
+  nrActiuniValidate: number;
+  notaMedie: number | null;
+  nrNote: number;
+  componente: {
+    feedback: number;
+    prezenta: number;
+    promptitudine: number;
+    revenire: number;
+    volum: number;
+  };
+  rangUrmator: RangCoordonator | null;
+  puncteLipsa: number | null;
+  actiuniLipsa: number | null;
+}
 
 export interface ActiuneCoordonator {
   id: string;

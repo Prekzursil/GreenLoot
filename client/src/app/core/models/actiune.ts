@@ -13,6 +13,8 @@ export interface ActiuneSumar {
   locuriLibere: number;
   materiale: string[];
   organizatie: string;
+  // completat în lista de acțiuni și în detalii; lipsește în „Acțiunile mele”
+  scorCoordonator?: ScorCoordonatorScurt | null;
 }
 
 export interface ActiuneDetalii extends ActiuneSumar {
@@ -31,6 +33,7 @@ export interface FiltreActiuni {
   orasId?: number;
   dataDe?: string;
   dataPana?: string;
+  ordonare?: OrdonareActiuni;
   pagina: number;
   dimensiunePagina: number;
 }
@@ -59,4 +62,15 @@ export interface ActiunePeHarta {
 export interface ActiuniPeHarta {
   elemente: ActiunePeHarta[];
   total: number;
+}
+
+export type OrdonareActiuni = 'relevanta' | 'data' | 'apropiere' | 'scor';
+
+export type RangCoordonator = 'NOU' | 'GRADINAR' | 'SILVICULTOR' | 'PAZITOR';
+
+export interface ScorCoordonatorScurt {
+  rang: RangCoordonator;
+  scor: number;
+  notaMedie: number | null;
+  nrNote: number;
 }

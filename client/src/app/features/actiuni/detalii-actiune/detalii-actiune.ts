@@ -20,13 +20,14 @@ import { InscrieriService } from '../../../core/api/inscrieri.service';
 import { RaspunsInscriere } from '../../../core/models/inscriere';
 import { mesajEroare } from '../../../core/util/erori-api';
 import { mesajConfirmareRetragere } from '../../../core/util/retragere';
+import { InsignaRang } from '../../../shared/insigna-rang/insigna-rang';
 
 @Component({
   selector: 'app-detalii-actiune',
   imports: [
     DatePipe, RouterLink,
     MatCardModule, MatButtonModule, MatIconModule, MatDividerModule,
-    MatProgressBarModule, MatSnackBarModule
+    MatProgressBarModule, MatSnackBarModule, InsignaRang
   ],
   templateUrl: './detalii-actiune.html',
   styleUrl: './detalii-actiune.scss'

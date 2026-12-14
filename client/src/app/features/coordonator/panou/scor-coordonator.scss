@@ -1,0 +1,60 @@
+:host {
+  display: block;
+}
+
+h2 {
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #555;
+  margin: 0 0 8px;
+}
+
+.valoare {
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+
+.explicatie {
+  color: #555;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin: 8px 0 12px;
+}
+
+.componente {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.componente th,
+.componente td {
+  padding: 6px 4px;
+  border-top: 1px solid #e6e6e6;
+}
+
+.componente th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.componente td {
+  text-align: right;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+details {
+  margin-top: 12px;
+  color: #555;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--gl-culoare-principala);
+}

@@ -21,6 +21,32 @@ public class ActiuneCoordonatorDto
     public bool PoateValida { get; set; }
 }
 
+// scorul coordonatorului logat, pentru W07 (raport, 3.5.9)
+public class ScorCoordonatorDto
+{
+    public long Scor { get; set; }
+    public string Rang { get; set; } = "";
+    public long NrActiuniValidate { get; set; }
+    public decimal? NotaMedie { get; set; }
+    public long NrNote { get; set; }
+    public ComponenteScorDto Componente { get; set; } = new();
+    // null pentru „Nou” și pentru „Păzitor al pădurii”
+    public string? RangUrmator { get; set; }
+    public long? PuncteLipsa { get; set; }
+    // doar pentru „Nou”: câte acțiuni validate mai trebuie până la primul scor
+    public long? ActiuniLipsa { get; set; }
+}
+
+// componentele normalizate în [0, 1]
+public class ComponenteScorDto
+{
+    public decimal Feedback { get; set; }
+    public decimal Prezenta { get; set; }
+    public decimal Promptitudine { get; set; }
+    public decimal Revenire { get; set; }
+    public decimal Volum { get; set; }
+}
+
 public class AnulareRequest
 {
     [Required(ErrorMessage = "Alege motivul anulării.")]

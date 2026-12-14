@@ -1,4 +1,6 @@
-﻿namespace GreenLoot.Application.Actiuni;
+﻿using System.Text.Json.Serialization;
+
+namespace GreenLoot.Application.Actiuni;
 
 public class ActiuniFiltru
 {
@@ -6,6 +8,8 @@ public class ActiuniFiltru
     public int? OrasId { get; set; }
     public DateOnly? DataDe { get; set; }
     public DateOnly? DataPana { get; set; }
+    // relevanta (implicit), data, apropiere sau scor; vezi OrdonareActiuni
+    public string? Ordonare { get; set; }
     public int Pagina { get; set; } = 1;
     public int DimensiunePagina { get; set; } = 6;
 }
@@ -33,6 +37,20 @@ public class ActiuneSumarDto
     public int LocuriLibere { get; set; }
     public List<string> Materiale { get; set; } = new();
     public string Organizatie { get; set; } = "";
+    // completat doar în lista de acțiuni și în detalii
+    public ScorCoordonatorScurtDto? ScorCoordonator { get; set; }
+
+    [JsonIgnore]
+    public Guid CoordonatorId { get; set; }
+}
+
+// rangul, scorul și nota medie ale coordonatorului, pe card și pe pagina acțiunii (raport, 3.5.9)
+public class ScorCoordonatorScurtDto
+{
+    public string Rang { get; set; } = "NOU";
+    public long Scor { get; set; } = OrdonareActiuni.ScorNeutru;
+    public decimal? NotaMedie { get; set; }
+    public long NrNote { get; set; }
 }
 
 public class ActiuneDetaliiDto : ActiuneSumarDto

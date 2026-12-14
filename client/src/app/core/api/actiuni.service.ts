@@ -22,6 +22,7 @@ export class ActiuniService {
     if (filtre.orasId) params = params.set('orasId', filtre.orasId);
     if (filtre.dataDe) params = params.set('dataDe', filtre.dataDe);
     if (filtre.dataPana) params = params.set('dataPana', filtre.dataPana);
+    if (filtre.ordonare) params = params.set('ordonare', filtre.ordonare);
 
     return this.http.get<Pagina<ActiuneSumar>>('/api/actiuni', { params });
   }

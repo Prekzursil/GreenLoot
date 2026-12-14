@@ -20,7 +20,13 @@ public class ActiuniController(IActiuniService actiuni) : ControllerBase
         if (filtru.DataDe > filtru.DataPana)
             return Problem(detail: "Data de început nu poate fi după data de sfârșit.", statusCode: StatusCodes.Status400BadRequest);
 
-        return Ok(await actiuni.ListaAsync(filtru, ct));
+        filtru.Ordonare = string.IsNullOrWhiteSpace(filtru.Ordonare) ? null : filtru.Ordonare.Trim().ToLowerInvariant();
+        if (filtru.Ordonare is not null && !OrdonareActiuni.Toate.Contains(filtru.Ordonare))
+            return Problem(detail: "Ordonarea poate fi: relevanta, data, apropiere sau scor.", statusCode: StatusCodes.Status400BadRequest);
+
+        // apropierea se calculează față de orașul din contul utilizatorului logat, oricare ar fi rolul
+        Guid? utilizatorId = User.Identity?.IsAuthenticated == true ? User.UtilizatorId() : null;
+        return Ok(await actiuni.ListaAsync(filtru, utilizatorId, ct));
     }
 
     [HttpGet("{slug}")]

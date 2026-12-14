@@ -26,7 +26,7 @@
       <p class="organizatie">
         <mat-icon inline>apartment</mat-icon>
         {{ a.organizatie }}
-        <!-- rangul și nota coordonatorului: EPIC 2 (CF-C11) -->
+        <app-insigna-rang [scor]="a.scorCoordonator" varianta="detalii" />
       </p>
 
       <div class="materiale">
