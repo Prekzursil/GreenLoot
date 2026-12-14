@@ -41,3 +41,22 @@ export interface Pagina<T> {
   pagina: number;
   dimensiunePagina: number;
 }
+
+export interface ActiunePeHarta {
+  id: string;
+  slug: string;
+  titlu: string;
+  orasId: number;
+  oras: string;
+  regiuneId: number;
+  regiune: string;
+  inceput: string;
+  sfarsit: string;
+  lat: number;
+  lng: number;
+}
+
+export interface ActiuniPeHarta {
+  elemente: ActiunePeHarta[];
+  total: number;
+}

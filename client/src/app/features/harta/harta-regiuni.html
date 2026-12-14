@@ -1,0 +1,95 @@
+<div class="pagina">
+  <mat-card appearance="outlined" class="card-harta">
+    <mat-card-content>
+      <h1>Cât s-a curățat în fiecare regiune</h1>
+      <p class="subtitlu">Ultimele 12 luni · toate materialele</p>
+
+      @switch (stare()) {
+        @case ('incarcare') {
+          <mat-progress-bar mode="indeterminate" />
+        }
+        @case ('eroare') {
+          <div class="eroare" role="alert">
+            <p>{{ mesaj() }}</p>
+            <button mat-stroked-button type="button" (click)="incarca()">Încearcă din nou</button>
+          </div>
+        }
+        @case ('gata') {
+          <div #zonaHarta class="zona-harta">
+            <app-harta
+              fundal="simplu"
+              eticheta="Harta regiunilor, cu butoiul fiecărei regiuni"
+              [straturi]="straturi()"
+              [limite]="limite()"
+              [incadrareFixa]="true" />
+          </div>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <aside class="panouri">
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Cum se citește</h2>
+        <p class="text">
+          Fiecare regiune are un butoi. Butoiul se umple pe măsură ce în regiune se validează cantități
+          colectate la acțiunile de ecologizare, raportat la obiectivul anual al regiunii.
+        </p>
+        <p class="text mic">Se numără doar acțiunile validate de coordonatori în ultimele 12 luni.</p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Legendă</h2>
+        <ul class="legenda">
+          <li><span class="mostra" [style.background]="culori.verde"></span> cel puțin 60% curățat</li>
+          <li><span class="mostra" [style.background]="culori.galben"></span> 35–59%</li>
+          <li><span class="mostra" [style.background]="culori.rosu"></span> sub 35%</li>
+          @if (areFaraObiectiv()) {
+            <li><span class="mostra" [style.background]="culori.gri"></span> fără obiectiv anual stabilit</li>
+          }
+          @if (areRegiuniInCurand()) {
+            <li><span class="mostra zona-curand"></span> regiune disponibilă în curând</li>
+          }
+        </ul>
+      </mat-card-content>
+    </mat-card>
+
+    @if (stare() === 'gata') {
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <h2>Regiunile disponibile</h2>
+          @if (ordonate().length === 0) {
+            <p class="text">Nu există încă regiuni acoperite.</p>
+          } @else {
+            <ul class="regiuni">
+              @for (r of ordonate(); track r.regiuneId) {
+                <li>
+                  <button type="button" class="regiune" [disabled]="!cuButoi().has(r.regiuneId)"
+                          (click)="deschide(r.regiuneId)">
+                    <span class="rand">
+                      <span class="nume" [class.a-mea]="r.esteRegiuneaMea">
+                        {{ r.nume }}
+                        @if (r.esteRegiuneaMea) {
+                          <span class="eticheta-mea">regiunea ta</span>
+                        }
+                      </span>
+                      <span class="procent" [style.color]="r.procent === null ? null : culoare(r)">
+                        {{ textProcent(r.procent) }}
+                      </span>
+                    </span>
+                    <span class="bara" aria-hidden="true">
+                      <span class="umplere" [style.width.%]="latime(r)" [style.background]="culoare(r)"></span>
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+  </aside>
+</div>

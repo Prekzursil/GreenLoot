@@ -1,0 +1,143 @@
+.pagina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .pagina {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0 0 4px;
+}
+
+h2 {
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #555;
+  margin: 0 0 12px;
+}
+
+.subtitlu,
+.text {
+  color: #555;
+  line-height: 1.45;
+  margin: 0 0 12px;
+}
+
+.mic {
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+// proporția României pe hartă, ca pe telefon să nu rămână spațiu gol deasupra și dedesubt
+.zona-harta app-harta {
+  height: auto;
+  aspect-ratio: 3 / 2;
+  max-height: 560px;
+}
+
+.eroare {
+  padding: 16px 0;
+}
+
+.panouri {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.legenda,
+.regiuni {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.legenda li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.mostra {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.zona-curand {
+  background: #ececec;
+  border: 1px solid #c4c4c4;
+}
+
+.regiune {
+  display: block;
+  width: 100%;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.regiune:hover:not(:disabled) {
+  background: rgba(46, 125, 50, 0.06);
+}
+
+.regiune:focus-visible {
+  outline: 2px solid var(--gl-culoare-principala);
+}
+
+.regiune:disabled {
+  cursor: default;
+}
+
+.rand {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.a-mea {
+  font-weight: 600;
+}
+
+.eticheta-mea {
+  margin-left: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--gl-culoare-principala);
+}
+
+.procent {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bara {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #eceeec;
+  overflow: hidden;
+}
+
+.umplere {
+  display: block;
+  height: 100%;
+}

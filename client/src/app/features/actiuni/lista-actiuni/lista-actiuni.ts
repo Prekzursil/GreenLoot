@@ -12,17 +12,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { ActiuniService } from '../../../core/api/actiuni.service';
 import { RegiuniService } from '../../../core/api/regiuni.service';
 import { ActiuneSumar, FiltreActiuni, Pagina } from '../../../core/models/actiune';
 import { culoareMaterial, dataIso } from '../../../core/util/materiale';
+import { HartaActiuni } from '../harta-actiuni/harta-actiuni';
 
 @Component({
   selector: 'app-lista-actiuni',
   imports: [
     DatePipe, RouterLink, ReactiveFormsModule,
     MatCardModule, MatFormFieldModule, MatSelectModule, MatDatepickerModule, MatInputModule,
-    MatButtonModule, MatIconModule, MatPaginatorModule, MatProgressBarModule
+    MatButtonModule, MatIconModule, MatPaginatorModule, MatProgressBarModule,
+    MatButtonToggleModule, HartaActiuni
   ],
   templateUrl: './lista-actiuni.html',
   styleUrl: './lista-actiuni.scss'
@@ -38,6 +41,9 @@ export class ListaActiuni {
   readonly de = input<string>();
   readonly pana = input<string>();
   readonly pagina = input<string>();
+  readonly vedere = input<string>();
+
+  readonly peHarta = computed(() => this.vedere() === 'harta');
 
   readonly regiuni = toSignal(inject(RegiuniService).toate(), { initialValue: [] });
 
@@ -75,6 +81,10 @@ export class ListaActiuni {
   constructor() {
     effect(onCleanup => {
       const f = this.filtre();
+      if (this.peHarta()) {
+        this.seIncarca.set(false);
+        return;
+      }
       this.seIncarca.set(true);
       this.eroare.set(false);
       const sub = this.actiuniService.lista(f).subscribe({
@@ -120,8 +130,12 @@ export class ListaActiuni {
     this.navigheaza({ pagina: e.pageIndex + 1 });
   }
 
+  schimbaVederea(vedere: string): void {
+    this.navigheaza({ vedere: vedere === 'harta' ? 'harta' : null });
+  }
+
   reseteaza(): void {
-    this.router.navigate([], { queryParams: {} });
+    this.router.navigate([], { queryParams: this.peHarta() ? { vedere: 'harta' } : {} });
   }
 
   dataDin(iso?: string): Date | null {

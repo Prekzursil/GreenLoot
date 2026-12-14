@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, delay, of, throwError } from 'rxjs';
-import { ActiuneDetalii, ActiuneSumar, FiltreActiuni, Pagina } from '../models/actiune';
+import { ActiuneDetalii, ActiuneSumar, ActiuniPeHarta, FiltreActiuni, Pagina } from '../models/actiune';
 import { ACTIUNI_TEST } from './actiuni.mock';
 
 const FOLOSESTE_DATE_TEST = false;
@@ -24,6 +24,22 @@ export class ActiuniService {
     if (filtre.dataPana) params = params.set('dataPana', filtre.dataPana);
 
     return this.http.get<Pagina<ActiuneSumar>>('/api/actiuni', { params });
+  }
+
+  harta(filtre: FiltreActiuni): Observable<ActiuniPeHarta> {
+    if (FOLOSESTE_DATE_TEST) {
+      const toate = this.filtreazaLocal({ ...filtre, pagina: 1, dimensiunePagina: ACTIUNI_TEST.length });
+      const elemente = ACTIUNI_TEST.filter(a => toate.elemente.some(e => e.id === a.id));
+      return of({ elemente, total: elemente.length }).pipe(delay(200));
+    }
+
+    let params = new HttpParams();
+    if (filtre.regiuneId) params = params.set('regiuneId', filtre.regiuneId);
+    if (filtre.orasId) params = params.set('orasId', filtre.orasId);
+    if (filtre.dataDe) params = params.set('dataDe', filtre.dataDe);
+    if (filtre.dataPana) params = params.set('dataPana', filtre.dataPana);
+
+    return this.http.get<ActiuniPeHarta>('/api/harta/actiuni', { params });
   }
 
   detalii(slug: string): Observable<ActiuneDetalii> {

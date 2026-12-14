@@ -1,0 +1,23 @@
+@if (seIncarca()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (eroare()) {
+  <div class="mesaj" role="alert">
+    <p>Acțiunile nu au putut fi încărcate.</p>
+    <button mat-stroked-button type="button" (click)="reincearca()">Încearcă din nou</button>
+  </div>
+} @else if (gasite(); as total) {
+  <p class="total">{{ textGasite(total, afisate()) }}</p>
+} @else if (gasite() === 0) {
+  <p class="total">Nu există acțiuni pentru filtrele alese.</p>
+}
+
+<div class="zona-harta" [class.ascunsa]="eroare()">
+  <app-harta
+    fundal="osm"
+    eticheta="Harta acțiunilor"
+    [straturi]="straturi()"
+    [limite]="limite()"
+    [zoomMaxim]="zoomMaxim" />
+</div>
