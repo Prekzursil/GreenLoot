@@ -1,0 +1,101 @@
+<h1>Clasamente</h1>
+
+<div class="pagina">
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <div class="antet">
+        <h2>Regiuni – XP validat la 100.000 de locuitori</h2>
+        <span class="perioada">Ultimele 30 de zile</span>
+      </div>
+
+      @if (eroareRegiuni()) {
+        <p class="nota" role="alert">{{ eroareRegiuni() }}</p>
+        <button mat-stroked-button type="button" (click)="incarcaRegiunile()">Încearcă din nou</button>
+      } @else if (regiuni() === null) {
+        <mat-progress-bar mode="indeterminate" />
+      } @else if (randuriRegiuni().length === 0) {
+        <p class="nota">Nu există încă regiuni în clasament.</p>
+      } @else {
+        <table class="tabel">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Regiune</th>
+              <th scope="col" class="numar">XP / 100.000 loc.</th>
+              <th scope="col" class="numar">Acțiuni validate</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of randuriRegiuni(); track r.regiuneId) {
+              <tr [class.al-meu]="r.esteRegiuneaMea">
+                <td>{{ r.pozitie }}</td>
+                <td>
+                  {{ r.nume }}
+                  @if (r.esteRegiuneaMea) {
+                    (regiunea ta)
+                  }
+                </td>
+                <td class="numar">{{ (r.scor ?? 0) | number: '1.0-0' }}</td>
+                <td class="numar">{{ r.actiuni30Zile }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <p class="nota">Normalizarea per capita permite regiunilor mici să concureze cu cele mari.</p>
+      }
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card appearance="outlined" id="liga">
+    <mat-card-content>
+      @if (eroareLiga()) {
+        <h2>Liga nivelului meu</h2>
+        <p class="nota" role="alert">{{ eroareLiga() }}</p>
+        <button mat-stroked-button type="button" (click)="incarcaLiga()">Încearcă din nou</button>
+      } @else if (liga(); as l) {
+        <div class="antet">
+          <h2>Liga nivelului meu ({{ l.nivel }})</h2>
+          <span class="perioada">{{ luna() }}</span>
+        </div>
+
+        <table class="tabel">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Voluntar</th>
+              <th scope="col" class="numar">XP luna</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (loc of l.primii; track $index) {
+              <tr [class.al-meu]="loc.esteEu">
+                <td>{{ loc.pozitie }}</td>
+                <td>{{ loc.esteEu ? 'Tu' : loc.initiale }}</td>
+                <td class="numar">{{ loc.xp | number }}</td>
+              </tr>
+            }
+            @if (!euInPrimii()) {
+              <tr class="pauza" aria-hidden="true">
+                <td>…</td>
+                <td>…</td>
+                <td class="numar">…</td>
+              </tr>
+              <tr class="al-meu">
+                <td>{{ l.eu.pozitie }}</td>
+                <td>Tu</td>
+                <td class="numar">{{ l.eu.xp | number }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <p class="nota">
+          Ești pe locul {{ l.eu.pozitie }} din {{ cuNumar(l.nrVoluntari, 'voluntar', 'voluntari') }} de nivelul {{ l.nivel }}.
+          Liga se resetează la 1 ale lunii; afișează doar inițialele.
+        </p>
+      } @else {
+        <h2>Liga nivelului meu</h2>
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </mat-card-content>
+  </mat-card>
+</div>

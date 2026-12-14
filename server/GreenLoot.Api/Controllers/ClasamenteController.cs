@@ -14,4 +14,8 @@ public class ClasamenteController(IClasamenteService clasamente) : ControllerBas
     [HttpGet("regiuni")]
     public async Task<IActionResult> Regiuni(CancellationToken ct) =>
         Ok(await clasamente.RegiuniAsync(User.UtilizatorId(), ct));
+
+    [HttpGet("liga")]
+    public async Task<IActionResult> Liga(CancellationToken ct) =>
+        Ok(await clasamente.LigaAsync(User.UtilizatorId(), ct));
 }
