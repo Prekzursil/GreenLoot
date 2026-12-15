@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,6 +19,8 @@ interface Rand {
   email: string;
   prezent: boolean;
   ore: number | null;
+  recunoastere: boolean;
+  mesaj: string;
 }
 
 interface RandCantitate {
@@ -62,6 +64,10 @@ export class ValidareActiune implements OnInit {
   protected readonly seTrimite = signal(false);
   protected readonly erori = signal<string[]>([]);
 
+  // adminul se întoarce în tab-ul „Acțiuni nevalidate”, coordonatorul în panoul lui
+  protected readonly inapoi = computed(() => (this.lista()?.deAdministrator ? '/admin/moderare' : '/coordonator'));
+  protected readonly nrRecunoasteri = computed(() => this.randuri().filter(r => r.prezent && r.recunoastere).length);
+
   ngOnInit(): void {
     this.serviciu
       .lista(this.id())
@@ -76,7 +82,9 @@ export class ValidareActiune implements OnInit {
               nume: `${i.nume} ${i.prenume}`,
               email: i.email,
               prezent: true,
-              ore: oreImplicite(l.durataOre)
+              ore: oreImplicite(l.durataOre),
+              recunoastere: false,
+              mesaj: ''
             }))
           );
           this.cantitati.set(l.materiale.map(m => ({ materialId: m.id, denumire: m.denumire, kg: null })));
@@ -91,8 +99,25 @@ export class ValidareActiune implements OnInit {
     this.randuri.update(rs => rs.map(r => ({ ...r, prezent: true, ore: r.ore ?? durata })));
   }
 
+  // un absent nu poate primi recunoaștere
   protected seteazaPrezent(index: number, prezent: boolean): void {
-    this.randuri.update(rs => rs.map((r, i) => (i === index ? { ...r, prezent } : r)));
+    this.randuri.update(rs =>
+      rs.map((r, i) => (i === index ? { ...r, prezent, recunoastere: prezent && r.recunoastere } : r))
+    );
+  }
+
+  protected seteazaRecunoastere(index: number, recunoastere: boolean): void {
+    this.randuri.update(rs => rs.map((r, i) => (i === index ? { ...r, recunoastere } : r)));
+  }
+
+  protected seteazaMesaj(index: number, mesaj: string): void {
+    this.randuri.update(rs => rs.map((r, i) => (i === index ? { ...r, mesaj } : r)));
+  }
+
+  // bifa se blochează după a 3-a recunoaștere (serverul și triggerul verifică din nou)
+  protected recunoastereBlocata(r: Rand): boolean {
+    const l = this.lista();
+    return !r.prezent || (!r.recunoastere && !!l && this.nrRecunoasteri() >= l.maxRecunoasteri);
   }
 
   protected seteazaOre(index: number, valoare: string): void {
@@ -116,6 +141,9 @@ export class ValidareActiune implements OnInit {
       if (r.ore === null || r.ore <= 0) probleme.push(`${r.nume}: completează orele.`);
       else if (r.ore > l.durataOre) probleme.push(`${r.nume}: orele depășesc durata acțiunii (${l.durataOre} ore).`);
     }
+    if (this.nrRecunoasteri() > l.maxRecunoasteri) {
+      probleme.push(`Poți acorda cel mult ${l.maxRecunoasteri} recunoașteri.`);
+    }
     if (this.cantitati().some(c => c.kg !== null && c.kg < 0)) {
       probleme.push('Cantitățile nu pot fi negative.');
     }
@@ -134,15 +162,21 @@ export class ValidareActiune implements OnInit {
       })),
       cantitati: this.cantitati()
         .filter(c => c.kg !== null)
-        .map(c => ({ materialId: c.materialId, kg: c.kg! }))
+        .map(c => ({ materialId: c.materialId, kg: c.kg! })),
+      recunoasteri: l.poateRecunoaste
+        ? this.randuri()
+            .filter(r => r.prezent && r.recunoastere)
+            .map(r => ({ inscriereId: r.inscriereId, mesaj: r.mesaj.trim() || null }))
+        : []
     };
 
     this.seTrimite.set(true);
     this.erori.set([]);
     this.serviciu.valideaza(this.id(), cerere).subscribe({
-      next: () => {
-        this.snackBar.open('Acțiunea a fost validată.', 'OK', { duration: 5000 });
-        this.router.navigateByUrl('/coordonator');
+      next: r => {
+        const boost = r.recunoasteri > 0 ? ` Recunoașteri acordate: ${r.recunoasteri}.` : '';
+        this.snackBar.open(`Acțiunea a fost validată.${boost}`, 'OK', { duration: 5000 });
+        this.router.navigateByUrl(this.inapoi());
       },
       error: (e: HttpErrorResponse) => {
         this.seTrimite.set(false);

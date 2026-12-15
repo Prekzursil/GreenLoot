@@ -55,3 +55,27 @@
 .eroare {
   color: #b3261e;
 }
+.info {
+  padding: 8px 12px;
+  border-left: 3px solid var(--gl-culoare-principala, #2e7d32);
+  background: #f3f8f3;
+}
+
+.ajutor {
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.recunoastere {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+}
+
+.mesaj {
+  flex: 1 1 240px;
+  margin-top: 8px;
+}

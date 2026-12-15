@@ -62,7 +62,7 @@ export const routes: Routes = [
   },
   {
     path: 'coordonator/validare/:id',
-    canActivate: [rolGuard('COORDONATOR')],
+    canActivate: [rolGuard('COORDONATOR', 'ADMIN')],
     title: 'Validare acțiune – GreenLoot',
     loadComponent: () =>
       import('./features/coordonator/validare/validare').then(m => m.ValidareActiune)

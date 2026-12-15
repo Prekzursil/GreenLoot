@@ -20,6 +20,15 @@ public class ListaValidareDto
     public decimal DurataOre { get; set; }
     public List<MaterialDto> Materiale { get; set; } = new();
     public List<InscrisPentruValidareDto> Inscrisi { get; set; } = new();
+
+    // calculate pe server, ca clientul să nu repete regulile (8.4, E11)
+    public bool PoateValida { get; set; }
+    public string? MotivBlocare { get; set; }
+    public bool DeAdministrator { get; set; }
+
+    // recunoașterea o acordă doar coordonatorul acțiunii (CF-C12)
+    public bool PoateRecunoaste { get; set; }
+    public int MaxRecunoasteri { get; set; }
 }
 
 // decizia pentru un voluntar înscris: prezent (cu ore) sau absent
@@ -36,10 +45,18 @@ public class CantitateRequest
     public decimal Kg { get; set; }
 }
 
+// recunoașterea (boost-ul) acordată unui voluntar prezent, la validare
+public class RecunoastereRequest
+{
+    public Guid InscriereId { get; set; }
+    public string? Mesaj { get; set; }
+}
+
 public class ValidareRequest
 {
     public List<DecizieInscriere> Decizii { get; set; } = new();
     public List<CantitateRequest> Cantitati { get; set; } = new();
+    public List<RecunoastereRequest> Recunoasteri { get; set; } = new();
 }
 
 public class RaspunsValidare
@@ -48,6 +65,7 @@ public class RaspunsValidare
     public string Status { get; set; } = "";
     public int Prezenti { get; set; }
     public int Absenti { get; set; }
+    public int Recunoasteri { get; set; }
 }
 
 // datele de afișare ale unui voluntar; vin din tabela de conturi (Infrastructure)
