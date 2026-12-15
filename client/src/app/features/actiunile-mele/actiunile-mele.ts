@@ -3,6 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink } from '@angular/router';
@@ -11,6 +13,7 @@ import { InscrieriService } from '../../core/api/inscrieri.service';
 import { InscriereMea, InscrieriMele } from '../../core/models/inscriere';
 import { mesajEroare } from '../../core/util/erori-api';
 import { mesajConfirmareRetragere } from '../../core/util/retragere';
+import { DateEvaluare, EvaluareDialog, RezultatEvaluare } from './evaluare-dialog';
 
 @Component({
   selector: 'app-actiunile-mele',
@@ -20,6 +23,7 @@ import { mesajConfirmareRetragere } from '../../core/util/retragere';
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    MatIconModule,
     MatSnackBarModule,
     MatTabsModule
   ],
@@ -29,6 +33,9 @@ import { mesajConfirmareRetragere } from '../../core/util/retragere';
 export class ActiunileMele implements OnInit {
   private readonly inscrieri = inject(InscrieriService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+
+  protected readonly stele = [1, 2, 3, 4, 5];
 
   protected readonly date = signal<InscrieriMele | null>(null);
   protected readonly seIncarca = signal(true);
@@ -56,6 +63,32 @@ export class ActiunileMele implements OnInit {
       i.statusActiune === 'APROBATA' &&
       new Date(i.inceput).getTime() > Date.now()
     );
+  }
+
+  protected evalueaza(i: InscriereMea): void {
+    this.dialog
+      .open<EvaluareDialog, DateEvaluare, RezultatEvaluare>(EvaluareDialog, {
+        data: { actiuneId: i.id, titlu: i.titlu },
+        width: '520px',
+        maxWidth: '95vw',
+        autoFocus: 'first-tabbable'
+      })
+      .afterClosed()
+      .subscribe(rezultat => {
+        if (rezultat === 'reincarca') {
+          this.incarca();
+        } else if (rezultat) {
+          this.date.update(d => d && {
+            ...d,
+            incheiate: d.incheiate.map(x =>
+              x.id === i.id ? { ...x, notaMea: rezultat.nota, poateEvalua: false, evaluarePanaLa: null } : x)
+          });
+          const mesaj = rezultat.xp > 0
+            ? `Mulțumim pentru evaluare! Ai primit ${rezultat.xp} XP.`
+            : 'Mulțumim pentru evaluare!';
+          this.snackBar.open(mesaj, 'OK', { duration: 5000 });
+        }
+      });
   }
 
   protected retrage(i: InscriereMea): void {

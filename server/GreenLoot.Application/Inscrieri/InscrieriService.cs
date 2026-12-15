@@ -1,4 +1,5 @@
 ﻿using GreenLoot.Application.Common;
+using GreenLoot.Application.Evaluari;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -122,9 +123,11 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
             .OrderBy(i => i.Actiune.Inceput)
             .Select(i => new
             {
+                InscriereId = i.Id,
                 i.Status,
                 i.InscrisLa,
                 StatusActiune = i.Actiune.Status,
+                i.Actiune.ValidataLa,
                 i.Actiune.Id,
                 i.Actiune.Slug,
                 i.Actiune.Titlu,
@@ -140,6 +143,10 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
                 Organizatie = i.Actiune.Coordonator.Institutie.Denumire
             })
             .ToListAsync(ct);
+
+        var note = await db.Feedbackuri.AsNoTracking()
+            .Where(f => f.Inscriere.VoluntarId == voluntarId)
+            .ToDictionaryAsync(f => f.InscriereId, f => (int)f.Nota, ct);
 
         var acum = DateTime.UtcNow;
         var rezultat = new InscrieriMeleDto();
@@ -166,6 +173,11 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
                 InscrisLa = r.InscrisLa.LaUtc(),
                 Eticheta = EtichetaPentru(r.Status, r.StatusActiune)
             };
+
+            dto.NotaMea = note.TryGetValue(r.InscriereId, out var nota) ? (int?)nota : null;
+            var panaLa = EvaluariService.EvaluarePanaLa(r.Status, r.ValidataLa);
+            dto.PoateEvalua = dto.NotaMea is null && panaLa is not null && acum <= panaLa;
+            dto.EvaluarePanaLa = dto.PoateEvalua ? panaLa : null;
 
             (dto.Sfarsit > acum ? rezultat.Viitoare : rezultat.Incheiate).Add(dto);
         }

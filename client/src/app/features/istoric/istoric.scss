@@ -1,0 +1,177 @@
+:host {
+  display: block;
+  --mat-sys-primary: var(--gl-culoare-principala);
+  --mat-sys-on-primary: #fff;
+}
+
+.pagina {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.inapoi {
+  margin-left: -12px;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 4px 0 16px;
+}
+
+.sumar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+}
+
+.stat .eticheta {
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.stat .valoare {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.tabel th,
+.tabel td {
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #e6e6e6;
+}
+
+.tabel th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #555;
+}
+
+.tabel .nr,
+.tabel .data {
+  white-space: nowrap;
+}
+
+.tabel .nr {
+  text-align: right;
+}
+
+.actiune a {
+  color: var(--gl-culoare-principala);
+  font-weight: 500;
+}
+
+.valori {
+  display: block;
+}
+
+.mic {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8rem;
+  color: #666;
+  white-space: normal;
+}
+
+.stele span {
+  color: #bdbdbd;
+}
+
+.stele span.plina {
+  color: #f9a825;
+}
+
+.nota,
+.gol {
+  color: #555;
+  font-size: 0.875rem;
+}
+
+.eroare {
+  color: #b3261e;
+}
+
+.ascuns {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+// pe telefon, fiecare rând devine un card
+@media (max-width: 700px) {
+  .sumar {
+    gap: 8px;
+  }
+
+  .stat {
+    padding: 8px 10px;
+  }
+
+  .stat .eticheta {
+    font-size: 0.72rem;
+  }
+
+  .stat .valoare {
+    font-size: 1.2rem;
+  }
+
+  .tabel thead {
+    display: none;
+  }
+
+  .tabel tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid #e6e6e6;
+  }
+
+  .tabel td {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    border: 0;
+  }
+
+  .tabel td::before {
+    content: attr(data-eticheta);
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+    color: #555;
+  }
+
+  .tabel td.actiune {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .tabel td.actiune::before {
+    margin-bottom: 2px;
+  }
+
+  .tabel .nr {
+    text-align: right;
+  }
+
+  .valori {
+    text-align: right;
+  }
+}

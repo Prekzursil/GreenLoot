@@ -29,6 +29,9 @@ export interface InscriereMea {
   statusActiune: string;
   eticheta: string;
   inscrisLa: string;
+  notaMea: number | null;
+  poateEvalua: boolean;
+  evaluarePanaLa: string | null;
 }
 
 export interface InscrieriMele {

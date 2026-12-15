@@ -47,11 +47,32 @@ export const routes: Routes = [
       import('./features/actiunile-mele/actiunile-mele').then(m => m.ActiunileMele)
   },
   {
+    path: 'istoric',
+    canActivate: [rolGuard('VOLUNTAR')],
+    title: 'Istoricul meu – GreenLoot',
+    loadComponent: () =>
+      import('./features/istoric/istoric').then(m => m.Istoric)
+  },
+  {
     path: 'containerul-meu',
     canActivate: [rolGuard('VOLUNTAR')],
     title: 'Containerul meu – GreenLoot',
     loadComponent: () =>
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
+  },
+  {
+    path: 'harta',
+    canActivate: [rolGuard('VOLUNTAR')],
+    title: 'Harta – GreenLoot',
+    loadComponent: () =>
+      import('./features/harta/harta-regiuni').then(m => m.HartaRegiuni)
+  },
+  {
+    path: 'clasamente',
+    canActivate: [rolGuard('VOLUNTAR')],
+    title: 'Clasamente – GreenLoot',
+    loadComponent: () =>
+      import('./features/clasamente/clasamente').then(m => m.Clasamente)
   },
   {
     path: 'coordonator/actiune/noua',

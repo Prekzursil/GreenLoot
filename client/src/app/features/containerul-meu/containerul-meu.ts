@@ -6,6 +6,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { ContainerSgr } from './container-sgr/container-sgr';
+import { CasetaBoost } from './caseta-boost/caseta-boost';
 import { PROGRES_INITIAL, ProgresVoluntar } from '../../core/models/progres';
 import { InsignaVoluntar } from '../../core/models/insigna';
 import { ProgresService } from '../../core/api/progres.service';
@@ -35,7 +36,7 @@ const CULORI_MATERIAL: Record<string, string> = {
 
 @Component({
   selector: 'app-containerul-meu',
-  imports: [DatePipe, DecimalPipe, PercentPipe, RouterLink, MatCardModule, MatProgressBarModule, MatButtonModule, ContainerSgr],
+  imports: [DatePipe, DecimalPipe, PercentPipe, RouterLink, MatCardModule, MatProgressBarModule, MatButtonModule, ContainerSgr, CasetaBoost],
   templateUrl: './containerul-meu.html',
   styleUrl: './containerul-meu.scss'
 })
