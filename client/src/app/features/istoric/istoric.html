@@ -1,0 +1,86 @@
+<section class="pagina">
+  <a mat-button routerLink="/containerul-meu" class="inapoi">Containerul meu</a>
+  <h1>Istoricul meu</h1>
+
+  @if (eroare(); as mesaj) {
+    <p class="eroare" role="alert">{{ mesaj }}</p>
+    <button mat-stroked-button type="button" (click)="incarca()">Încearcă din nou</button>
+  } @else if (date(); as d) {
+    <div class="sumar">
+      <mat-card appearance="outlined" class="stat">
+        <span class="eticheta">Participări validate</span>
+        <span class="valoare">{{ d.nrParticipari }}</span>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat">
+        <span class="eticheta">Ore de voluntariat</span>
+        <span class="valoare">{{ d.oreTotal | number: '1.0-1' }}</span>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat">
+        <span class="eticheta">XP din participări</span>
+        <span class="valoare">{{ d.xpTotal | number }}</span>
+      </mat-card>
+    </div>
+
+    @if (d.participari.length === 0) {
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <p class="gol">
+            Încă nu ai participări validate. După ce coordonatorul îți validează prezența la o acțiune,
+            ea apare aici, cu orele și XP-ul primit.
+          </p>
+          <a mat-stroked-button routerLink="/">Caută o acțiune</a>
+        </mat-card-content>
+      </mat-card>
+    } @else {
+      <table class="tabel">
+        <caption class="ascuns">Participările validate, de la cea mai nouă</caption>
+        <thead>
+          <tr>
+            <th scope="col">Data</th>
+            <th scope="col">Acțiunea</th>
+            <th scope="col" class="nr">Ore</th>
+            <th scope="col" class="nr">XP</th>
+            <th scope="col">Evaluarea ta</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of d.participari; track p.actiuneId) {
+            <tr>
+              <td data-eticheta="Data" class="data">{{ p.inceput | date: 'd MMM y' }}</td>
+              <td data-eticheta="Acțiunea" class="actiune">
+                <a [routerLink]="['/a', p.slug]">{{ p.titlu }}</a>
+                <span class="mic">{{ p.oras }} · {{ p.organizatie }}</span>
+              </td>
+              <td data-eticheta="Ore" class="nr">{{ p.ore | number: '1.0-1' }}</td>
+              <td data-eticheta="XP" class="nr">
+                <span class="valori">
+                  <strong>{{ p.xp | number }}</strong>
+                  @if (p.detalii.length > 1) {
+                    <span class="mic">{{ detalii(p) }}</span>
+                  }
+                </span>
+              </td>
+              <td data-eticheta="Evaluarea ta">
+                @if (p.nota) {
+                  <span class="stele" role="img" [attr.aria-label]="p.nota + ' din 5'">
+                    @for (s of stele; track s) {
+                      <span aria-hidden="true" [class.plina]="s <= p.nota">★</span>
+                    }
+                  </span>
+                } @else {
+                  <span class="mic">nu ai evaluat</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="nota">
+        XP-ul include bonusurile (Primul pas, Explorator, Impact, boost-ul) și evaluarea.
+        Apar doar participările validate de coordonator.
+      </p>
+    }
+  } @else {
+    <mat-progress-bar mode="indeterminate" />
+  }
+</section>

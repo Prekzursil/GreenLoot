@@ -41,3 +41,36 @@ h3 {
 .eroare {
   color: #b3261e;
 }
+
+.evaluare,
+.termen {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.evaluare {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.evaluare span {
+  margin-right: 4px;
+}
+
+.evaluare mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #bdbdbd;
+}
+
+.evaluare mat-icon.plina {
+  color: #f9a825;
+}
+
+.evalueaza {
+  --mat-sys-primary: var(--gl-culoare-principala);
+  --mat-sys-on-primary: #fff;
+}

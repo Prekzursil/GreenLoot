@@ -36,9 +36,22 @@
             {{ i.inceput | date: 'EEE, d MMM y, HH:mm' }} · {{ i.oras }} · {{ i.organizatie }}
           </p>
           <p class="status" [class.anulata]="i.statusActiune === 'ANULATA'">{{ i.eticheta }}</p>
+          @if (i.notaMea) {
+            <p class="evaluare" role="img" [attr.aria-label]="'Evaluarea ta: ' + i.notaMea + ' din 5'">
+              <span aria-hidden="true">Evaluarea ta:</span>
+              @for (s of stele; track s) {
+                <mat-icon aria-hidden="true" [class.plina]="s <= i.notaMea">{{ s <= i.notaMea ? 'star' : 'star_border' }}</mat-icon>
+              }
+            </p>
+          } @else if (i.poateEvalua && i.evaluarePanaLa) {
+            <p class="termen">Poți evalua acțiunea până pe {{ i.evaluarePanaLa | date: 'd MMMM' }} și primești 5 XP.</p>
+          }
         </div>
         <div class="butoane">
           <a mat-stroked-button [routerLink]="['/a', i.slug]">Detalii</a>
+          @if (i.poateEvalua) {
+            <button mat-flat-button type="button" class="evalueaza" (click)="evalueaza(i)">Evaluează</button>
+          }
           @if (poateRetrage(i)) {
             <button mat-stroked-button [disabled]="seRetrage() === i.id" (click)="retrage(i)">
               Retrage-te

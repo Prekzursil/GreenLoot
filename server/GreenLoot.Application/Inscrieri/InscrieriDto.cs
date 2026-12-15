@@ -27,6 +27,11 @@ public class InscriereMeaDto : ActiuneSumarDto
     public string StatusActiune { get; set; } = "";
     public string Eticheta { get; set; } = "";
     public DateTime InscrisLa { get; set; }
+
+    // evaluarea (CF-V21): nota dată și termenul până la care se mai poate da
+    public int? NotaMea { get; set; }
+    public bool PoateEvalua { get; set; }
+    public DateTime? EvaluarePanaLa { get; set; }
 }
 
 public class InscrieriMeleDto
