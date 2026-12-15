@@ -11,10 +11,13 @@ public static class OperatiiAudit
     public const string ValidareActiune = "VALIDARE_ACTIUNE";
     public const string ActiuneDesfasurata = "ACTIUNE_DESFASURATA"; // jobul, autor SISTEM
     public const string ActiuneNevalidata = "ACTIUNE_NEVALIDATA";  // jobul, autor SISTEM
+    public const string ModificareOras = "MODIFICARE_ORAS";        // autorul e titularul contului
+    public const string SchimbareParola = "SCHIMBARE_PAROLA";
 }
 
 public static class EntitatiAudit
 {
     public const string Actiune = "actiune";
     public const string ProfilCoordonator = "profil_coordonator";
+    public const string Utilizator = "utilizator";
 }

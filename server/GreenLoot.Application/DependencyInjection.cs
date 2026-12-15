@@ -1,7 +1,7 @@
 using GreenLoot.Application.Actiuni;
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.CereriCoordonator;
-using GreenLoot.Application.Clasamente;
+using GreenLoot.Application.ContulMeu;
 using GreenLoot.Application.Gamificare;
 using GreenLoot.Application.Inscrieri;
 using GreenLoot.Application.Institutii;
@@ -31,7 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IModerareService, ModerareService>();
         services.AddScoped<IPanouCoordonatorService, PanouCoordonatorService>();
         services.AddScoped<IValidareService, ValidareService>();
-        services.AddScoped<IClasamenteService, ClasamenteService>();
+        services.AddScoped<IContulMeuService, ContulMeuService>();
         return services;
     }
 }
