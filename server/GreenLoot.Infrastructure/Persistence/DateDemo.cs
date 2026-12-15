@@ -24,15 +24,16 @@ namespace GreenLoot.Infrastructure.Persistence;
 // reguli ca în aplicație. Triggerele și CHECK-urile din baza de date verifică toate inserările.
 //
 // Starea la începutul demonstrației (verificată prin simulare):
-//   Ana (voluntar@)        202 XP, nivelul Răsad, București; participări validate în august (Primul pas),
-//                          pe 19 septembrie (Ziua Curățeniei) și în noiembrie la Brașov; fără boost.
+//   Ana (voluntar@)        202 XP și 20 de sticle, nivelul Răsad, București; participări validate în august
+//                          (1 h, Primul pas: 60 XP), pe 19 septembrie (Ziua Curățeniei, 5,5 h: 82 XP)
+//                          și în noiembrie la Brașov (2,5 h, Explorator: 60 XP); fără boost.
 //   Mihai (coordonator@)   o singură acțiune validată în ultimele 90 de zile → rangul „Nou”, scorul 50.
 //   A (Sibiu, încheiată acum 2 zile): Ana, Radu (voluntar2), Maria (voluntar3)      → scenariile 7 și 8
 //   B (București, încheiată ieri): Ana, Radu (cu un boost expirat)                  → scenariul 9
 //   C (plină), D (se suprapune cu acțiunea la care e înscrisă Ana), E (propusă, incompletă)
 //   După validarea lui A: Ana 293 XP (+91: 66 + 15 Explorator + 10 Impact), 9 sticle, insigna Explorator;
 //   Mihai iese din „Nou”. După B: Ana 353 XP (+60: 55 + 5 boost), nivelul Puiet.
-//   Sticle (Frunze): 19 → 28 → 34; containerul are 30 de sticle în demo, deci se golește la B.
+//   Sticle (Frunze): 20 → 29/30 după A → 35 după B: containerul (30 în demo) se golește, rămân 5.
 //   Ranguri: Andrei Păzitor, Sorin și Cristina Silvicultor, Gabriela Grădinar, ceilalți Nou.
 public static partial class DateDemo
 {
@@ -654,7 +655,7 @@ public static partial class DateDemo
 
         // „zc+7” = 7 zile după Ziua Curățeniei, „now-12” = acum 12 zile (ziua, la ora 00:00 UTC)
         // În demo containerul are 30 de sticle, ca golirea să coincidă cu trecerea Anei la nivelul 3 (scenariul 9):
-        // 19 sticle la început, 28 după A (+9), 34 după B (+6) → se golește, rămân 4. Valoarea din raport e 100.
+        // 20 de sticle la început, 29 după A (+9), 35 după B (+6) → se golește, rămân 5. Valoarea din raport e 100.
         private async Task CapacitateContainerAsync()
         {
             var parametru = await db.ParametriGamificare.SingleAsync(x => x.Cheie == "CAPACITATE_CONTAINER");
