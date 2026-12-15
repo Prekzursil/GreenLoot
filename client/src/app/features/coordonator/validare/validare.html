@@ -11,39 +11,78 @@
       {{ l.inceput | date: 'EEE, d MMM y, HH:mm' }} – {{ l.sfarsit | date: 'HH:mm' }} ({{ l.durataOre }} ore)
     </p>
 
-    @if (l.status !== 'DESFASURATA') {
-      <p class="eroare">Acțiunea nu poate fi validată în starea în care se află ({{ l.status }}).</p>
-    } @else if (randuri().length === 0) {
-      <p>Nu e niciun voluntar înscris. Poți valida acțiunea fără participanți.</p>
-    } @else {
-      <button mat-stroked-button type="button" (click)="toatiPrezenti()">Marchează toți ca prezenți</button>
-
-      <div class="tabel">
-        @for (r of randuri(); track r.inscriereId; let i = $index) {
-          <div class="linie">
-            <mat-checkbox [checked]="r.prezent" (change)="seteazaPrezent(i, $event.checked)">
-              <span class="nume">{{ r.nume }}</span>
-              <span class="email">{{ r.email }}</span>
-            </mat-checkbox>
-            <mat-form-field appearance="outline" class="ore">
-              <mat-label>Ore</mat-label>
-              <input
-                matInput
-                type="number"
-                step="0.5"
-                min="0"
-                [max]="l.durataOre"
-                [value]="r.ore ?? ''"
-                [disabled]="!r.prezent"
-                (input)="seteazaOre(i, $any($event.target).value)"
-              >
-            </mat-form-field>
-          </div>
-        }
-      </div>
+    @if (l.deAdministrator && l.poateValida) {
+      <p class="info">
+        Validezi ca administrator: coordonatorul nu a validat acțiunea în termenul de 7 zile.
+        Validarea apare în jurnalul de audit cu tine ca autor.
+      </p>
     }
 
-    @if (l.status === 'DESFASURATA') {
+    @if (!l.poateValida) {
+      <p class="eroare">{{ l.motivBlocare }}</p>
+      <a mat-stroked-button [routerLink]="inapoi()">Înapoi</a>
+    } @else {
+      @if (randuri().length === 0) {
+        <p>Nu e niciun voluntar înscris. Poți valida acțiunea fără participanți.</p>
+      } @else {
+        <button mat-stroked-button type="button" (click)="toatiPrezenti()">Marchează toți ca prezenți</button>
+
+        @if (l.poateRecunoaste) {
+          <p class="ajutor">
+            Poți acorda o recunoaștere (boost +10% XP la următoarea acțiune, valabil 30 de zile)
+            pentru cel mult {{ l.maxRecunoasteri }} voluntari prezenți.
+            Acordate: <strong>{{ nrRecunoasteri() }} / {{ l.maxRecunoasteri }}</strong>
+          </p>
+        }
+
+        <div class="tabel">
+          @for (r of randuri(); track r.inscriereId; let i = $index) {
+            <div class="linie">
+              <mat-checkbox [checked]="r.prezent" (change)="seteazaPrezent(i, $event.checked)">
+                <span class="nume">{{ r.nume }}</span>
+                <span class="email">{{ r.email }}</span>
+              </mat-checkbox>
+              <mat-form-field appearance="outline" class="ore">
+                <mat-label>Ore</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  [max]="l.durataOre"
+                  [value]="r.ore ?? ''"
+                  [disabled]="!r.prezent"
+                  (input)="seteazaOre(i, $any($event.target).value)"
+                >
+              </mat-form-field>
+
+              @if (l.poateRecunoaste) {
+                <div class="recunoastere">
+                  <mat-checkbox
+                    [checked]="r.recunoastere"
+                    [disabled]="recunoastereBlocata(r)"
+                    (change)="seteazaRecunoastere(i, $event.checked)"
+                  >
+                    Recunoaștere
+                  </mat-checkbox>
+                  @if (r.recunoastere) {
+                    <mat-form-field appearance="outline" class="mesaj">
+                      <mat-label>Mesaj (opțional)</mat-label>
+                      <input
+                        matInput
+                        maxlength="200"
+                        [value]="r.mesaj"
+                        (input)="seteazaMesaj(i, $any($event.target).value)"
+                      >
+                    </mat-form-field>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
       <h2>Cantități colectate (kg)</h2>
       <div class="cantitati">
         @for (c of cantitati(); track c.materialId; let i = $index) {
@@ -73,11 +112,11 @@
         <button mat-flat-button type="button" [disabled]="seTrimite()" (click)="valideaza()">
           Validează și publică
         </button>
-        <a mat-stroked-button routerLink="/coordonator">Renunță</a>
+        <a mat-stroked-button [routerLink]="inapoi()">Renunță</a>
       </div>
     }
   } @else if (erori().length > 0) {
     <p class="eroare">{{ erori()[0] }}</p>
-    <a mat-stroked-button routerLink="/coordonator">Înapoi</a>
+    <a mat-stroked-button routerLink="/">Înapoi</a>
   }
 </section>

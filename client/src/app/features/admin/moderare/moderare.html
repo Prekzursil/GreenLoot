@@ -107,6 +107,9 @@
                 <p class="detalii">{{ a.coordonator }} ({{ a.coordonatorEmail }}), {{ a.organizatie }}</p>
                 <p class="detalii">Participanți fără validare: {{ a.participanti }}</p>
               </mat-card-content>
+              <mat-card-actions align="end">
+                <a mat-flat-button [routerLink]="['/coordonator/validare', a.id]">Validează</a>
+              </mat-card-actions>
             </mat-card>
           } @empty {
             <p class="gol">Nu există acțiuni nevalidate.</p>
