@@ -24,6 +24,7 @@ public static class TipNotificare
     public const string ActiuneAprobata = "ACTIUNE_APROBATA";
     public const string ActiuneRespinsa = "ACTIUNE_RESPINSA";
     public const string ActiuneAnulata = "ACTIUNE_ANULATA";
+    public const string ActiuneValidata = "ACTIUNE_VALIDATA";
     public const string CerereAprobata = "CERERE_APROBATA";
     public const string RangSchimbat = "RANG_SCHIMBAT";
     public const string Anunt = "ANUNT";

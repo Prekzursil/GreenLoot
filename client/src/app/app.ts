@@ -11,6 +11,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { IstoricNavigare } from './core/util/istoric-navigare';
 import { AuthService } from './core/auth/auth.service';
 import { Rol } from './core/models/auth';
+import { NotificariService } from './core/api/notificari.service';
+import { Clopotel } from './features/notificari/clopotel/clopotel';
 
 interface LinkMeniu {
   eticheta: string;
@@ -29,7 +31,8 @@ interface LinkMeniu {
     MatSidenavModule,
     MatListModule,
     MatIconModule,
-    MatButtonModule
+    MatButtonModule,
+    Clopotel
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss'
@@ -40,6 +43,7 @@ export class App {
   private readonly router = inject(Router);
 
   private readonly istoric = inject(IstoricNavigare);
+  private readonly notificari = inject(NotificariService);
 
   protected readonly peTelefon = toSignal(
     this.breakpoints.observe('(max-width: 719.98px)').pipe(map(r => r.matches)),
@@ -65,6 +69,7 @@ export class App {
 
   protected iesire(): void {
     this.auth.iesire();
+    this.notificari.goleste();
     this.router.navigateByUrl('/');
   }
 }
