@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+using GreenLoot.Application.Common;
+using GreenLoot.Application.Gamificare;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using GreenLoot.Infrastructure.Identity;
@@ -9,10 +12,28 @@ using Microsoft.Extensions.Logging;
 
 namespace GreenLoot.Infrastructure.Persistence;
 
-// Date demonstrative pentru development (D1): conturi pentru fiecare rol, instituții și acțiuni.
-// Rulează la pornirea API-ului, doar în Development, și doar dacă baza de date nu are încă un ADMIN.
-// Toate conturile demo (în afară de SISTEM) au parola ParolaDemo.
-public static class DateDemo
+// Datele demonstrative pentru Review EPIC 1 (16 decembrie), potrivite cu documentul „Scenariile demonstrației”.
+// Rulează la pornirea API-ului, doar în Development și doar pe o bază goală (fără niciun ADMIN).
+// Toate conturile demo, în afară de SISTEM, au parola ParolaDemo.
+//
+// Istoricul se construiește ca în aplicație, eveniment cu eveniment, în ordine cronologică:
+// conturi → cereri de coordonator aprobate → acțiuni propuse → aprobate → înscrieri și retrageri →
+// reamintiri → încheiere (job) → validare (aceiași pași ca W09, cu IGamificareService) → evaluări.
+// Fiecare eveniment primește data lui (tranzacții, notificări, insigne, jurnal), așa că seria lunară,
+// „Primul pas”, boost-urile, liga lunii, clasamentul regiunilor și scorurile coordonatorilor ies din aceleași
+// reguli ca în aplicație. Triggerele și CHECK-urile din baza de date verifică toate inserările.
+//
+// Starea la începutul demonstrației (verificată prin simulare):
+//   Ana (voluntar@)        202 XP, nivelul Răsad, București; participări validate în august (Primul pas),
+//                          pe 19 septembrie (Ziua Curățeniei) și în noiembrie la Brașov; fără boost.
+//   Mihai (coordonator@)   o singură acțiune validată în ultimele 90 de zile → rangul „Nou”, scorul 50.
+//   A (Sibiu, încheiată acum 2 zile): Ana, Radu (voluntar2), Maria (voluntar3)      → scenariile 7 și 8
+//   B (București, încheiată ieri): Ana, Radu (cu un boost expirat)                  → scenariul 9
+//   C (plină), D (se suprapune cu acțiunea la care e înscrisă Ana), E (propusă, incompletă)
+//   După validarea lui A: Ana 293 XP (+91: 66 + 15 Explorator + 10 Impact), 9 sticle, insigna Explorator;
+//   Mihai iese din „Nou”. După B: Ana 353 XP (+60: 55 + 5 boost), nivelul Puiet.
+//   Ranguri: Andrei Păzitor, Sorin și Cristina Silvicultor, Gabriela Grădinar, ceilalți Nou.
+public static partial class DateDemo
 {
     public const string ParolaDemo = "Demo1234!";
 
@@ -20,6 +41,7 @@ public static class DateDemo
     {
         var db = services.GetRequiredService<GreenLootDbContext>();
         var useri = services.GetRequiredService<UserManager<ApplicationUser>>();
+        var gamificare = services.GetRequiredService<IGamificareService>();
         var log = services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(DateDemo));
 
         if (await db.Users.AnyAsync(u => u.Rol == RolUtilizator.ADMIN))
@@ -27,270 +49,630 @@ public static class DateDemo
             return;
         }
 
-        // cu EnableRetryOnFailure, o tranzacție proprie trebuie rulată prin strategia de reîncercare
+        // cu EnableRetryOnFailure, o tranzacție proprie trebuie rulată prin strategia de reîncercare;
+        // la o reîncercare totul pornește de la zero
         var strategie = db.Database.CreateExecutionStrategy();
         await strategie.ExecuteAsync(async () =>
         {
+            db.ChangeTracker.Clear();
             await using var tranzactie = await db.Database.BeginTransactionAsync();
-
-            // ---------- Conturi ----------
-            var admin = await CreeazaContAsync(useri, "admin@greenloot.test", "Admin", "GreenLoot",
-                RolUtilizator.ADMIN, orasId: 1, ParolaDemo);
-
-            // contul tehnic pentru operațiile automate (jurnal, joburi); nu are parolă, deci nu se poate autentifica
-            await CreeazaContAsync(useri, "sistem@greenloot.test", "Sistem", "GreenLoot",
-                RolUtilizator.SISTEM, orasId: 1, parola: null);
-
-            var coord1 = await CreeazaContAsync(useri, "coordonator@greenloot.test", "Mihai", "Ionescu",
-                RolUtilizator.COORDONATOR, orasId: 1, ParolaDemo);
-            var coord2 = await CreeazaContAsync(useri, "coordonator2@greenloot.test", "Elena", "Dumitrescu",
-                RolUtilizator.COORDONATOR, orasId: 4, ParolaDemo);
-            var coord3 = await CreeazaContAsync(useri, "coordonator3@greenloot.test", "Andrei", "Stan",
-                RolUtilizator.COORDONATOR, orasId: 6, ParolaDemo);
-
-            var voluntar = await CreeazaContAsync(useri, "voluntar@greenloot.test", "Ana", "Popescu",
-                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
-
-            // ---------- Instituții ----------
-            var verdeUrban = new Institutie
-            {
-                Denumire = "Asociația Verde Urban", Cui = "DEMO0000001", Acreditata = true,
-                EmailContact = "contact@verdeurban.test"
-            };
-            var olteniaCurata = new Institutie
-            {
-                Denumire = "Oltenia Curată", Cui = "DEMO0000002", Acreditata = true,
-                EmailContact = "contact@olteniacurata.test"
-            };
-            var sibiuVerde = new Institutie
-            {
-                Denumire = "Sibiu Verde", Cui = "DEMO0000003", Acreditata = false,
-                EmailContact = "contact@sibiuverde.test"
-            };
-            db.Institutii.AddRange(verdeUrban, olteniaCurata, sibiuVerde);
-            await db.SaveChangesAsync();
-
-            // ---------- Profiluri ----------
-            db.ProfiluriCoordonator.AddRange(
-                ProfilAprobat(coord1, verdeUrban, admin),
-                ProfilAprobat(coord2, olteniaCurata, admin),
-                ProfilAprobat(coord3, sibiuVerde, admin));
-            db.ProfiluriVoluntar.Add(new ProfilVoluntar { UtilizatorId = voluntar.Id });
-            await db.SaveChangesAsync();
-
-            // ---------- Acțiuni (datele sunt relative la azi, ca să rămână mereu în viitor) ----------
-            db.Actiuni.AddRange(
-                CreeazaActiune(coord1, orasId: 1, "Ecologizare în Parcul Tineretului", "ecologizare-parcul-tineretului",
-                    zile: 18, ora: 8, minute: 0, durataOre: 4, locuri: 30, lat: 44.405800m, lng: 26.109300m,
-                    descriere: "Strângem deșeurile din zona lacului și de pe aleile parcului.",
-                    instructiuni: "Ne întâlnim la intrarea dinspre Calea Văcărești.",
-                    echipament: "Mănuși și saci (asigurate de organizatori).",
-                    tinuta: "Haine comode, încălțăminte închisă.",
-                    materiale: [1, 2]),
-
-                CreeazaActiune(coord1, orasId: 2, "Colectare de sticlă în cartierul Nord", "colectare-sticla-ploiesti",
-                    zile: 25, ora: 9, minute: 0, durataOre: 4, locuri: 15, lat: 44.957100m, lng: 26.020800m,
-                    descriere: "Colectăm sticla din cartier și o predăm la centrul de reciclare.",
-                    instructiuni: null, echipament: "Mănuși groase.", tinuta: null,
-                    materiale: [3]),
-
-                CreeazaActiune(coord2, orasId: 4, "Curățenie pe malurile Jiului", "malurile-jiului-craiova",
-                    zile: 46, ora: 8, minute: 30, durataOre: 5, locuri: 40, lat: 44.383300m, lng: 23.733300m,
-                    descriere: "Acțiune de ecologizare pe malurile râului Jiu.",
-                    instructiuni: "Punct de întâlnire: podul de la Ișalnița.",
-                    echipament: "Cizme de cauciuc recomandate.", tinuta: "Haine de exterior.",
-                    materiale: [1, 4, 5]),
-
-                CreeazaActiune(coord3, orasId: 6, "Ecologizare în Pădurea Dumbrava", "padurea-dumbrava-sibiu",
-                    zile: 53, ora: 9, minute: 0, durataOre: 5, locuri: 25, lat: 45.760000m, lng: 24.110000m,
-                    descriere: "Curățăm traseele din Pădurea Dumbrava.",
-                    instructiuni: null, echipament: null, tinuta: "Încălțăminte de drumeție.",
-                    materiale: [1, 3]),
-
-                CreeazaActiune(coord3, orasId: 7, "Traseele de pe Tâmpa", "tampa-brasov",
-                    zile: 60, ora: 8, minute: 0, durataOre: 4, locuri: 20, lat: 45.636000m, lng: 25.590000m,
-                    descriere: "Colectăm deșeurile de pe traseele turistice de pe Tâmpa.",
-                    instructiuni: "Ne vedem la baza telecabinei.", echipament: null, tinuta: null,
-                    materiale: [5]),
-
-                CreeazaActiune(coord1, orasId: 8, "Curățenie pe plaja din Mamaia", "plaja-mamaia-constanta",
-                    zile: 67, ora: 9, minute: 0, durataOre: 3, locuri: 50, lat: 44.250000m, lng: 28.620000m,
-                    descriere: "Strângem deșeurile de pe plajă înainte de sezon.",
-                    instructiuni: null, echipament: "Saci și mănuși asigurate.", tinuta: null,
-                    materiale: [1, 4]),
-
-                // propusă, încă neaprobată: pentru moderarea din Sprint 2 (nu apare în lista publică)
-                CreeazaActiune(coord2, orasId: 5, "Ecologizare pe malul Oltului", "malul-oltului-valcea",
-                    zile: 32, ora: 9, minute: 0, durataOre: 4, locuri: 20, lat: 45.099700m, lng: 24.369300m,
-                    descriere: "Curățăm malul Oltului în zona Râmnicu Vâlcea.",
-                    instructiuni: null, echipament: null, tinuta: null,
-                    materiale: [1, 5], status: StatusActiune.PROPUSA)
-            );
-            await db.SaveChangesAsync();
-
+            await new Semanator(db, useri, gamificare, DateTime.UtcNow).RuleazaAsync();
             await tranzactie.CommitAsync();
         });
 
-        log.LogInformation("Date demo create: 6 conturi, 3 instituții, 7 acțiuni. Parola conturilor demo: {Parola}", ParolaDemo);
+        log.LogInformation("Date demo create: {Coordonatori} coordonatori, {Voluntari} voluntari, {Actiuni} acțiuni.",
+            Coordonatori.Length, Voluntari.Length, Actiuni.Length);
     }
 
-    private static async Task<ApplicationUser> CreeazaContAsync(
-        UserManager<ApplicationUser> useri, string email, string prenume, string nume,
-        RolUtilizator rol, int orasId, string? parola)
+    // ---------- forma datelor (valorile sunt în DateDemo.Date.cs) ----------
+
+    private enum TipActiune { Trecuta, Incheiata, Viitoare, Alta }
+
+    private sealed record Inst(string K, string Denumire, string Cui, bool Acreditata, string Email);
+
+    private sealed record Coord(string K, string Email, string Prenume, string Nume, int Oras, string Inst,
+        StatusCerereCoordonator Status, int ZileCont);
+
+    private sealed record Vol(string K, string Email, string Prenume, string Nume, int Oras, int ZileCont);
+
+    // Decizie: P = prezent (cu Ore), A = absent, R = retras cu mai mult de 24 h înainte,
+    // T = retras în ultimele 24 h, I = înscris (acțiune nevalidată încă sau viitoare)
+    private sealed record Part(string Vol, decimal? Ore, char Decizie);
+
+    // Cand: „zc±N” = față de Ziua Curățeniei (a treia sâmbătă din septembrie), „now±N” = față de azi.
+    // Pentru Trecuta e ziua începutului, pentru Incheiata ziua sfârșitului; Ora e ora de început, în UTC.
+    private sealed record Act(string K, TipActiune Tip, string Coord, int Oras, string Titlu, string Slug,
+        decimal Lat, decimal Lng, int[] Materiale, int Locuri,
+        string Descriere, string? Echipament, string? Tinuta, string? Instructiuni,
+        string Cand, int Ora, int Ore, Part[] Participanti,
+        (int Material, decimal Kg)[]? Kg = null, double ZileValidare = 1, bool DeAdmin = false,
+        (string Vol, string? Mesaj)[]? Recunoasteri = null,
+        (string Vol, short Nota, string? Comentariu)[]? Feedback = null,
+        StatusActiune Status = StatusActiune.VALIDATA, string? Motiv = null, MotivAnulare? MotivAnulare = null);
+
+    private sealed class Semanator(
+        GreenLootDbContext db,
+        UserManager<ApplicationUser> useri,
+        IGamificareService gamificare,
+        DateTime acum)
     {
-        var cont = new ApplicationUser
-        {
-            Id = Guid.NewGuid(),
-            UserName = email,
-            Email = email,
-            EmailConfirmed = true,
-            Prenume = prenume,
-            Nume = nume,
-            Rol = rol,
-            OrasId = orasId,
-            ConsimtamantLa = DateTime.UtcNow
-        };
+        private DateTime? _ziuaCurateniei;
+        private readonly Dictionary<string, Guid> _conturi = new();
+        private readonly Dictionary<string, int> _institutii = new();
+        private readonly Dictionary<string, Actiune> _actiuni = new();
+        private readonly Dictionary<(string Actiune, string Vol), Inscriere> _inscrieri = new();
+        private readonly List<(DateTime La, int Ordine, bool Necitit, Func<Task> Fa)> _evenimente = new();
+        private Guid _admin;
+        private Guid _sistem;
+        private Parametri _p = null!;
 
-        var rezultat = parola is null
-            ? await useri.CreateAsync(cont)
-            : await useri.CreateAsync(cont, parola);
-
-        if (!rezultat.Succeeded)
+        public async Task RuleazaAsync()
         {
-            var erori = string.Join("; ", rezultat.Errors.Select(e => e.Description));
-            throw new InvalidOperationException($"Contul demo {email} nu a putut fi creat: {erori}");
+            _p = await Parametri.IncarcaAsync(db);
+
+            // ---------- momentele fiecărei acțiuni și ale fiecărei înscrieri ----------
+            var momente = Actiuni.ToDictionary(a => a.K, Momente);
+            var inscrieri = Actiuni
+                .SelectMany(a => a.Participanti.Select((p, j) => (Act: a, Part: p, La: MomentInscriere(momente[a.K], j, a.Participanti.Length))))
+                .ToList();
+
+            // un cont există înainte de prima lui folosire (acțiune creată, înscriere)
+            DateTime CreareCoordonator(Coord c)
+            {
+                var prima = Actiuni.Where(a => a.Coord == c.K).Select(a => momente[a.K].Creata).DefaultIfEmpty(acum).Min();
+                return Min(acum.AddDays(-c.ZileCont), prima.AddDays(-3));
+            }
+            DateTime CreareVoluntar(Vol v)
+            {
+                var prima = inscrieri.Where(i => i.Part.Vol == v.K).Select(i => i.La).DefaultIfEmpty(acum).Min();
+                return Min(acum.AddDays(-v.ZileCont), prima.AddDays(-2));
+            }
+
+            // ---------- conturile de bază și instituțiile ----------
+            var inceput = acum.AddDays(-250);
+            _admin = (await ContAsync("admin@greenloot.test", "Admin", "GreenLoot", RolUtilizator.ADMIN, 1, inceput, ParolaDemo)).Id;
+            // contul tehnic pentru operațiile automate (jurnal, joburi); fără parolă, deci nu se poate autentifica
+            _sistem = (await ContAsync("sistem@greenloot.test", "Sistem", "GreenLoot", RolUtilizator.SISTEM, 1, inceput, null)).Id;
+
+            foreach (var i in Institutii)
+            {
+                var institutie = new Institutie { Denumire = i.Denumire, Cui = i.Cui, Acreditata = i.Acreditata, EmailContact = i.Email };
+                db.Institutii.Add(institutie);
+                await db.SaveChangesAsync();
+                _institutii[i.K] = institutie.Id;
+            }
+
+            // ---------- evenimentele ----------
+            foreach (var c in Coordonatori)
+            {
+                var la = CreareCoordonator(c);
+                Planifica(la, () => CoordonatorAsync(c, la));
+                if (c.Status != StatusCerereCoordonator.IN_ASTEPTARE)
+                {
+                    Planifica(la.AddDays(1), () => DecizieCerereAsync(c));
+                }
+            }
+
+            foreach (var v in Voluntari)
+            {
+                var la = CreareVoluntar(v);
+                Planifica(la, () => VoluntarAsync(v, la));
+            }
+
+            foreach (var a in Actiuni)
+            {
+                PlanificaActiunea(a, momente[a.K]);
+            }
+
+            foreach (var (a, p, la) in inscrieri)
+            {
+                Planifica(la, () => InscrieAsync(a, p));
+                if (p.Decizie is 'R' or 'T')
+                {
+                    var m = momente[a.K];
+                    var retras = p.Decizie == 'T' ? m.Inceput.AddHours(-10) : Min(m.Inceput.AddDays(-3), acum.AddHours(-2));
+                    if (retras <= la)
+                    {
+                        retras = la.AddHours(1);
+                    }
+                    Planifica(retras, () => RetrageAsync(a, p, retras));
+                }
+            }
+
+            // în ordinea în care s-ar fi întâmplat în aplicație
+            foreach (var (la, _, necitit, fa) in _evenimente.OrderBy(e => e.La).ThenBy(e => e.Ordine).ToList())
+            {
+                await fa();
+                await SalveazaAsync(la, necitit);
+            }
+
+            await ObiectiveRegiuniAsync();
         }
 
-        return cont;
-    }
+        // ---------- planificarea ----------
 
-    private static ProfilCoordonator ProfilAprobat(ApplicationUser cont, Institutie institutie, ApplicationUser admin) => new()
-    {
-        UtilizatorId = cont.Id,
-        InstitutieId = institutie.Id,
-        StatusCerere = StatusCerereCoordonator.APROBAT,
-        AprobatDeId = admin.Id
-    };
+        private sealed record MomenteActiune(DateTime Creata, DateTime? Aprobata, DateTime Inceput, DateTime Sfarsit, DateTime? Validata);
 
-    // Date pentru Sprint 2. Separat de cele inițiale, ca să apară și în bazele de date deja create.
-    public static async Task AdaugaDateSprint2Async(IServiceProvider services)
-    {
-        var db = services.GetRequiredService<GreenLootDbContext>();
-        var useri = services.GetRequiredService<UserManager<ApplicationUser>>();
-
-        if (await db.Users.AnyAsync(u => u.Email == "coordonator.nou@greenloot.test"))
+        private MomenteActiune Momente(Act a)
         {
-            return;
+            DateTime inceput, sfarsit;
+            if (a.Tip == TipActiune.Incheiata)
+            {
+                sfarsit = Zi(a.Cand).AddHours(a.Ora + a.Ore);
+                inceput = sfarsit.AddHours(-a.Ore);
+            }
+            else
+            {
+                inceput = Zi(a.Cand).AddHours(a.Ora);
+                sfarsit = inceput.AddHours(a.Ore);
+            }
+
+            var creata = a.Tip is TipActiune.Trecuta or TipActiune.Incheiata
+                ? inceput.AddDays(-21)
+                : Min(inceput.AddDays(-21), acum.AddDays(-3));
+
+            // propunerile care așteaptă moderarea sunt trimise de curând
+            if (a.Status == StatusActiune.PROPUSA)
+            {
+                creata = acum.AddDays(a.Coord == "mihai" ? -2 : -1).AddHours(-3);
+            }
+            else if (a.Status == StatusActiune.RESPINSA)
+            {
+                creata = acum.AddDays(-6);
+            }
+
+            var aprobata = a.Status is StatusActiune.PROPUSA or StatusActiune.RESPINSA ? (DateTime?)null : creata.AddDays(1);
+            var validata = a.Tip == TipActiune.Trecuta ? sfarsit.AddDays(a.ZileValidare) : (DateTime?)null;
+            return new MomenteActiune(creata, aprobata, inceput, sfarsit, validata);
         }
 
-        var strategie = db.Database.CreateExecutionStrategy();
-        await strategie.ExecuteAsync(async () =>
+        // înscrierile vin după aprobare, câte una la câteva ore, și se termină cu o zi înainte de acțiune
+        private DateTime MomentInscriere(MomenteActiune m, int j, int n)
         {
-            await using var tranzactie = await db.Database.BeginTransactionAsync();
+            var la = (m.Aprobata ?? m.Creata).AddHours(10 + 17 * j);
+            var limita = Min(m.Inceput.AddDays(-1), acum.AddHours(-2));
+            return la <= limita ? la : limita.AddHours(-(n - j));
+        }
 
-            var coord1 = await db.Users.SingleAsync(u => u.Email == "coordonator@greenloot.test");
-            var voluntar = await db.Users.SingleAsync(u => u.Email == "voluntar@greenloot.test");
-            var institutie = await db.Institutii.OrderBy(i => i.Id).FirstAsync();
-            var materiale = await db.Materiale.OrderBy(m => m.Id).Select(m => m.Id).Take(2).ToArrayAsync();
+        private void PlanificaActiunea(Act a, MomenteActiune m)
+        {
+            Planifica(m.Creata, () => CreeazaActiuneaAsync(a, m));
 
-            // cerere de cont de coordonator în așteptare (W10, tab-ul „Cereri coordonator”)
-            var coordNou = await CreeazaContAsync(useri, "coordonator.nou@greenloot.test", "Ioana", "Marin",
-                RolUtilizator.COORDONATOR, orasId: 1, ParolaDemo);
+            if (a.Status == StatusActiune.RESPINSA)
+            {
+                Planifica(m.Creata.AddDays(1), () => RespingeAsync(a));
+                return;
+            }
+            if (m.Aprobata is not { } aprobata)
+            {
+                return;
+            }
+            Planifica(aprobata, () => AprobaAsync(a));
+
+            if (a.Status == StatusActiune.ANULATA)
+            {
+                var la = acum.AddDays(-1);
+                Planifica(la, () => AnuleazaAsync(a, m, la));
+                return;
+            }
+            if (a.Tip == TipActiune.Viitoare)
+            {
+                return;
+            }
+
+            // jobul de statusuri: reamintirea cu 24 h înainte, încheierea, reamintirile de validare, NEVALIDATA
+            Planifica(m.Inceput.AddHours(-23), () => ReamintesteInscrisilorAsync(a));
+            var pendinte = a.Tip == TipActiune.Incheiata && a.Status == StatusActiune.DESFASURATA;
+            Planifica(m.Sfarsit.AddMinutes(2), () => IncheieAsync(a), necitit: pendinte);
+
+            var pana = m.Validata ?? acum;
+            if (pana > m.Sfarsit.AddDays(3))
+            {
+                Planifica(m.Sfarsit.AddDays(3).AddMinutes(2), () => ReamintesteValidareaAsync(a, aDoua: false));
+            }
+            if (pana > m.Sfarsit.AddDays(6))
+            {
+                Planifica(m.Sfarsit.AddDays(6).AddMinutes(2), () => ReamintesteValidareaAsync(a, aDoua: true));
+            }
+            if (pana > m.Sfarsit.AddDays(7))
+            {
+                Planifica(m.Sfarsit.AddDays(7).AddMinutes(2), () => NevalidataAsync(a), necitit: a.Tip == TipActiune.Incheiata);
+            }
+
+            if (m.Validata is { } validata)
+            {
+                Planifica(validata, () => ValideazaAsync(a, validata));
+                var j = 0;
+                foreach (var f in a.Feedback ?? Array.Empty<(string Vol, short Nota, string? Comentariu)>())
+                {
+                    var la = validata.AddDays(1).AddHours(4 * j++);
+                    Planifica(la, () => EvalueazaAsync(a, f.Vol, f.Nota, f.Comentariu, la));
+                }
+            }
+        }
+
+        private void Planifica(DateTime la, Func<Task> fa, bool necitit = false) =>
+            _evenimente.Add((la, _evenimente.Count, necitit, fa));
+
+        // ---------- evenimentele ----------
+
+        private async Task CoordonatorAsync(Coord c, DateTime la)
+        {
+            var cont = await ContAsync(c.Email, c.Prenume, c.Nume, RolUtilizator.COORDONATOR, c.Oras, la, ParolaDemo);
+            _conturi[c.K] = cont.Id;
             db.ProfiluriCoordonator.Add(new ProfilCoordonator
             {
-                UtilizatorId = coordNou.Id,
-                InstitutieId = institutie.Id,
+                UtilizatorId = cont.Id,
+                InstitutieId = _institutii[c.Inst],
                 StatusCerere = StatusCerereCoordonator.IN_ASTEPTARE
             });
-
-            // încă doi voluntari, ca validarea să aibă pe cine bifa
-            var vol2 = await CreeazaContAsync(useri, "voluntar2@greenloot.test", "Radu", "Georgescu",
-                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
-            var vol3 = await CreeazaContAsync(useri, "voluntar3@greenloot.test", "Maria", "Stoica",
-                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
-            db.ProfiluriVoluntar.AddRange(
-                new ProfilVoluntar { UtilizatorId = vol2.Id },
-                new ProfilVoluntar { UtilizatorId = vol3.Id });
-
-            // DESFASURATA de 2 zile, de validat (W09, Daria)
-            var deValidat = CreeazaActiune(coord1, 1, "Ecologizare în Parcul Herăstrău", "ecologizare-herastrau",
-                zile: -2, ora: 7, minute: 0, durataOre: 3, locuri: 10, lat: 44.4720m, lng: 26.0830m,
-                "Strângem deșeurile de pe malul lacului.", null, "Mănuși, saci", null,
-                materiale, StatusActiune.DESFASURATA);
-
-            // APROBATA, terminată ieri: jobul o trece în DESFASURATA (Cezar)
-            var pentruJob = CreeazaActiune(coord1, 1, "Curățenie pe Valea Cascadelor", "curatenie-valea-cascadelor",
-                zile: -1, ora: 8, minute: 0, durataOre: 2, locuri: 8, lat: 44.4310m, lng: 26.0330m,
-                "Igienizarea aleilor din cartier.", null, null, null,
-                materiale, StatusActiune.APROBATA);
-
-            // DESFASURATA de 9 zile, nevalidată: jobul o trece în NEVALIDATA (Cezar)
-            var expirata = CreeazaActiune(coord1, 1, "Colectare selectivă în Titan", "colectare-titan",
-                zile: -9, ora: 7, minute: 0, durataOre: 3, locuri: 6, lat: 44.4180m, lng: 26.1690m,
-                "Sortarea deșeurilor din Parcul IOR.", null, null, null,
-                materiale, StatusActiune.DESFASURATA);
-
-            db.Actiuni.AddRange(deValidat, pentruJob, expirata);
-
-            foreach (var v in new[] { voluntar, vol2, vol3 })
-            {
-                db.Inscrieri.Add(new Inscriere
-                {
-                    ActiuneId = deValidat.Id,
-                    VoluntarId = v.Id,
-                    InscrisLa = deValidat.Inceput.AddDays(-3)
-                });
-            }
-            db.Inscrieri.Add(new Inscriere
-            {
-                ActiuneId = pentruJob.Id,
-                VoluntarId = vol2.Id,
-                InscrisLa = pentruJob.Inceput.AddDays(-3)
-            });
-            db.Inscrieri.Add(new Inscriere
-            {
-                ActiuneId = expirata.Id,
-                VoluntarId = vol3.Id,
-                InscrisLa = expirata.Inceput.AddDays(-3)
-            });
-
-            await db.SaveChangesAsync();
-            await tranzactie.CommitAsync();
-        });
-    }
-    private static Actiune CreeazaActiune(
-        ApplicationUser coordonator, int orasId, string titlu, string slugBaza,
-        int zile, int ora, int minute, int durataOre, int locuri, decimal lat, decimal lng,
-        string descriere, string? instructiuni, string? echipament, string? tinuta,
-        int[] materiale, StatusActiune status = StatusActiune.APROBATA)
-    {
-        // ora este în UTC (în România: +2 iarna)
-        var inceput = DateTime.UtcNow.Date.AddDays(zile).AddHours(ora).AddMinutes(minute);
-
-        var actiune = new Actiune
-        {
-            CoordonatorId = coordonator.Id,
-            OrasId = orasId,
-            Titlu = titlu,
-            Descriere = descriere,
-            Instructiuni = instructiuni,
-            Echipament = echipament,
-            Tinuta = tinuta,
-            Lat = lat,
-            Lng = lng,
-            Inceput = inceput,
-            Sfarsit = inceput.AddHours(durataOre),
-            NrLocuri = locuri,
-            Status = status,
-            Slug = $"{slugBaza}-{inceput:ddMM}",
-            SecretQr = Convert.ToHexString(RandomNumberGenerator.GetBytes(32))
-        };
-
-        foreach (var materialId in materiale)
-        {
-            actiune.Materiale.Add(new ActiuneMaterial { MaterialId = materialId });
         }
 
-        return actiune;
+        private async Task DecizieCerereAsync(Coord c)
+        {
+            var id = _conturi[c.K];
+            var profil = await db.ProfiluriCoordonator.SingleAsync(p => p.UtilizatorId == id);
+            if (c.Status == StatusCerereCoordonator.APROBAT)
+            {
+                profil.StatusCerere = StatusCerereCoordonator.APROBAT;
+                profil.AprobatDeId = _admin;
+                db.Jurnalizeaza(_admin, OperatiiAudit.AprobareCoordonator, EntitatiAudit.ProfilCoordonator, id);
+                Notifica(id, TipNotificare.CerereAprobata,
+                    "Cererea ta de cont de coordonator a fost aprobată. Te poți autentifica și poți propune acțiuni.",
+                    "/coordonator");
+            }
+            else
+            {
+                profil.StatusCerere = StatusCerereCoordonator.RESPINS;
+                db.Jurnalizeaza(_admin, OperatiiAudit.RespingereCoordonator, EntitatiAudit.ProfilCoordonator, id,
+                    new { motiv = MotivCerereRespinsa });
+                Notifica(id, TipNotificare.CerereRespinsa,
+                    $"Cererea ta de cont de coordonator a fost respinsă. Motiv: {MotivCerereRespinsa}. " +
+                    "Poți trimite o cerere nouă.", null);
+            }
+        }
+
+        private async Task VoluntarAsync(Vol v, DateTime la)
+        {
+            var cont = await ContAsync(v.Email, v.Prenume, v.Nume, RolUtilizator.VOLUNTAR, v.Oras, la, ParolaDemo);
+            _conturi[v.K] = cont.Id;
+            db.ProfiluriVoluntar.Add(new ProfilVoluntar { UtilizatorId = cont.Id });
+        }
+
+        private Task CreeazaActiuneaAsync(Act a, MomenteActiune m)
+        {
+            var actiune = new Actiune
+            {
+                CoordonatorId = _conturi[a.Coord],
+                OrasId = a.Oras,
+                Titlu = a.Titlu,
+                Descriere = a.Descriere,
+                Instructiuni = a.Instructiuni,
+                Echipament = a.Echipament,
+                Tinuta = a.Tinuta,
+                Lat = a.Lat,
+                Lng = a.Lng,
+                Inceput = m.Inceput,
+                Sfarsit = m.Sfarsit,
+                NrLocuri = a.Locuri,
+                Status = StatusActiune.PROPUSA,
+                Slug = $"{a.Slug}-{m.Inceput:ddMM}",
+                SecretQr = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
+                CreataLa = m.Creata
+            };
+            foreach (var material in a.Materiale)
+            {
+                actiune.Materiale.Add(new ActiuneMaterial { MaterialId = material });
+            }
+            db.Actiuni.Add(actiune);
+            _actiuni[a.K] = actiune;
+            return Task.CompletedTask;
+        }
+
+        private Task AprobaAsync(Act a)
+        {
+            var actiune = _actiuni[a.K];
+            actiune.Status = StatusActiune.APROBATA;
+            db.Jurnalizeaza(_admin, OperatiiAudit.AprobareActiune, EntitatiAudit.Actiune, actiune.Id);
+            Notifica(actiune.CoordonatorId, TipNotificare.ActiuneAprobata,
+                $"Acțiunea „{actiune.Titlu}” a fost aprobată și apare în lista publică.", $"/a/{actiune.Slug}");
+            return Task.CompletedTask;
+        }
+
+        private Task RespingeAsync(Act a)
+        {
+            var actiune = _actiuni[a.K];
+            actiune.Status = StatusActiune.RESPINSA;
+            db.Jurnalizeaza(_admin, OperatiiAudit.RespingereActiune, EntitatiAudit.Actiune, actiune.Id, new { motiv = a.Motiv });
+            Notifica(actiune.CoordonatorId, TipNotificare.ActiuneRespinsa,
+                $"Acțiunea „{actiune.Titlu}” a fost respinsă. Motiv: {a.Motiv}. O poți modifica și retrimite.",
+                $"/coordonator/actiune/{actiune.Id}/modifica");
+            return Task.CompletedTask;
+        }
+
+        private Task InscrieAsync(Act a, Part p)
+        {
+            var actiune = _actiuni[a.K];
+            var inscriere = new Inscriere { ActiuneId = actiune.Id, VoluntarId = _conturi[p.Vol] };
+            db.Inscrieri.Add(inscriere);
+            _inscrieri[(a.K, p.Vol)] = inscriere;
+            Notifica(inscriere.VoluntarId, TipNotificare.InscriereConfirmata,
+                $"Te-ai înscris la „{actiune.Titlu}”. Primești o reamintire cu o zi înainte.", $"/a/{actiune.Slug}");
+            return Task.CompletedTask;
+        }
+
+        private Task RetrageAsync(Act a, Part p, DateTime la)
+        {
+            var inscriere = _inscrieri[(a.K, p.Vol)];
+            inscriere.Status = StatusInscriere.RETRAS;
+            inscriere.RetrasLa = la;
+            return Task.CompletedTask;
+        }
+
+        private async Task ReamintesteInscrisilorAsync(Act a)
+        {
+            var actiune = _actiuni[a.K];
+            var inscrisi = _inscrieri.Where(i => i.Key.Actiune == a.K && i.Value.Status == StatusInscriere.INSCRIS)
+                .Select(i => i.Value.VoluntarId).ToList();
+            if (inscrisi.Count == 0)
+            {
+                return;
+            }
+
+            var oras = (await db.Orase.SingleAsync(o => o.Id == actiune.OrasId)).Nume;
+            foreach (var voluntarId in inscrisi)
+            {
+                Notifica(voluntarId, TipNotificare.ReamintireActiune,
+                    $"Reamintire: „{actiune.Titlu}” ({oras}) începe în mai puțin de 24 de ore. " +
+                    "Verifică ora și punctul de întâlnire.", $"/a/{actiune.Slug}");
+            }
+            db.Jurnalizeaza(_sistem, OperatiiAudit.ReamintireInscrisi, EntitatiAudit.Actiune, actiune.Id,
+                new { inscrisi = inscrisi.Count });
+        }
+
+        private Task IncheieAsync(Act a)
+        {
+            var actiune = _actiuni[a.K];
+            actiune.Status = StatusActiune.DESFASURATA;
+            db.Jurnalizeaza(_sistem, OperatiiAudit.ActiuneDesfasurata, EntitatiAudit.Actiune, actiune.Id,
+                new { sfarsit = actiune.Sfarsit.LaUtc() });
+            Notifica(actiune.CoordonatorId, TipNotificare.ActiuneIncheiata,
+                $"Acțiunea „{actiune.Titlu}” s-a încheiat. Valideaz-o în cel mult 7 zile, " +
+                "ca voluntarii să-și primească punctele.", $"/coordonator/validare/{actiune.Id}");
+            return Task.CompletedTask;
+        }
+
+        private Task ReamintesteValidareaAsync(Act a, bool aDoua)
+        {
+            var actiune = _actiuni[a.K];
+            var mesaj = aDoua
+                ? $"Termenul de validare pentru „{actiune.Titlu}” expiră în mai puțin de o zi. " +
+                  "După aceea, acțiunea o validează administratorul."
+                : $"Au trecut 3 zile de la „{actiune.Titlu}”. Mai ai 4 zile să validezi participarea voluntarilor.";
+            Notifica(actiune.CoordonatorId, TipNotificare.ReamintireValidare, mesaj, $"/coordonator/validare/{actiune.Id}");
+            db.Jurnalizeaza(_sistem, aDoua ? OperatiiAudit.ReamintireValidare6 : OperatiiAudit.ReamintireValidare3,
+                EntitatiAudit.Actiune, actiune.Id);
+            return Task.CompletedTask;
+        }
+
+        private Task NevalidataAsync(Act a)
+        {
+            var actiune = _actiuni[a.K];
+            actiune.Status = StatusActiune.NEVALIDATA;
+            db.Jurnalizeaza(_sistem, OperatiiAudit.ActiuneNevalidata, EntitatiAudit.Actiune, actiune.Id,
+                new { sfarsit = actiune.Sfarsit.LaUtc(), termenZile = 7 });
+            Notifica(actiune.CoordonatorId, TipNotificare.ActiuneNevalidata,
+                $"Termenul de validare pentru „{actiune.Titlu}” a trecut. Acțiunea o validează acum administratorul.",
+                "/coordonator");
+            Notifica(_admin, TipNotificare.ActiuneNevalidata,
+                $"Acțiunea „{actiune.Titlu}” nu a fost validată în 7 zile și așteaptă validarea ta.", "/admin/moderare");
+            return Task.CompletedTask;
+        }
+
+        // aceiași pași ca ValidareService (W09): decizii → SaveChanges → recunoașteri → SaveChanges →
+        // motorul de gamificare → acțiunea VALIDATA + jurnal → SaveChanges
+        private async Task ValideazaAsync(Act a, DateTime la)
+        {
+            var actiune = _actiuni[a.K];
+            var prezenti = 0;
+            var absenti = 0;
+            foreach (var p in a.Participanti)
+            {
+                var inscriere = _inscrieri[(a.K, p.Vol)];
+                if (p.Decizie == 'P')
+                {
+                    inscriere.Status = StatusInscriere.VALIDAT;
+                    inscriere.OreValidate = p.Ore;
+                    prezenti++;
+                }
+                else if (p.Decizie == 'A')
+                {
+                    inscriere.Status = StatusInscriere.ABSENT;
+                    absenti++;
+                }
+            }
+            foreach (var (material, kg) in a.Kg ?? Array.Empty<(int Material, decimal Kg)>())
+            {
+                db.Cantitati.Add(new Cantitate { ActiuneId = actiune.Id, MaterialId = material, Kg = kg });
+            }
+            await SalveazaAsync(la);
+
+            var recunoasteri = a.Recunoasteri ?? Array.Empty<(string Vol, string? Mesaj)>();
+            foreach (var (vol, mesaj) in recunoasteri)
+            {
+                var inscriere = _inscrieri[(a.K, vol)];
+                var expira = la.AddDays(_p.BoostZile);
+                db.Recunoasteri.Add(new Recunoastere
+                {
+                    InscriereId = inscriere.Id,
+                    VoluntarId = inscriere.VoluntarId,
+                    Mesaj = mesaj,
+                    Procent = (short)_p.BoostProcent,
+                    AcordataLa = la,
+                    ExpiraLa = expira
+                });
+                Notifica(inscriere.VoluntarId, TipNotificare.RecunoasterePrimita,
+                    $"Ai primit o recunoaștere pentru „{actiune.Titlu}”: boost +{_p.BoostProcent}% XP " +
+                    $"la următoarea acțiune, valabil până pe {expira:dd.MM.yyyy}.", "/containerul-meu");
+            }
+            if (recunoasteri.Length > 0)
+            {
+                await SalveazaAsync(la);
+            }
+
+            await gamificare.AplicaValidareAsync(actiune.Id);
+
+            var statusAnterior = actiune.Status;
+            actiune.Status = StatusActiune.VALIDATA;
+            actiune.ValidataLa = la;
+            var autor = a.DeAdmin ? _admin : actiune.CoordonatorId;
+            db.Jurnalizeaza(autor, a.DeAdmin ? OperatiiAudit.ValidareActiuneAdmin : OperatiiAudit.ValidareActiune,
+                EntitatiAudit.Actiune, actiune.Id,
+                new { prezenti, absenti, recunoasteri = recunoasteri.Length, statusAnterior = statusAnterior.ToString() });
+            if (a.DeAdmin)
+            {
+                Notifica(actiune.CoordonatorId, TipNotificare.ActiuneValidata,
+                    $"Administratorul a validat acțiunea „{actiune.Titlu}”.", "/coordonator");
+            }
+        }
+
+        // ca EvaluariService: evaluarea și XP-ul (+BONUS_FEEDBACK) la același SaveChanges
+        private async Task EvalueazaAsync(Act a, string vol, short nota, string? comentariu, DateTime la)
+        {
+            var inscriere = _inscrieri[(a.K, vol)];
+            db.Feedbackuri.Add(new Feedback { InscriereId = inscriere.Id, Nota = nota, Comentariu = comentariu, CreatLa = la });
+            await gamificare.AplicaFeedbackAsync(inscriere.Id);
+        }
+
+        private Task AnuleazaAsync(Act a, MomenteActiune m, DateTime la)
+        {
+            var actiune = _actiuni[a.K];
+            var motiv = a.MotivAnulare ?? MotivAnulare.ALTUL;
+            actiune.Status = StatusActiune.ANULATA;
+            actiune.AnulataLa = la;
+            actiune.MotivAnulare = motiv;
+            db.Jurnalizeaza(actiune.CoordonatorId, OperatiiAudit.AnulareActiune, EntitatiAudit.Actiune, actiune.Id,
+                new { motiv = motiv.ToString(), oreInainte = (int)Math.Floor((m.Inceput - la).TotalHours) });
+
+            var eticheta = motiv switch
+            {
+                MotivAnulare.METEO => "condiții meteo",
+                MotivAnulare.FORTA_MAJORA => "forță majoră",
+                _ => "alt motiv"
+            };
+            foreach (var inscriere in _inscrieri.Where(i => i.Key.Actiune == a.K && i.Value.Status == StatusInscriere.INSCRIS))
+            {
+                Notifica(inscriere.Value.VoluntarId, TipNotificare.ActiuneAnulata,
+                    $"Acțiunea „{actiune.Titlu}”, la care erai înscris, a fost anulată de organizator. Motiv: {eticheta}.",
+                    "/actiunile-mele");
+            }
+            return Task.CompletedTask;
+        }
+
+        // ---------- utilitare ----------
+
+        private void Notifica(Guid utilizatorId, string tip, string mesaj, string? link) =>
+            db.Notificari.Add(new Notificare { UtilizatorId = utilizatorId, Tip = tip, Mesaj = mesaj, Link = link });
+
+        // Tot ce s-a adăugat în eveniment primește momentul lui: tranzacții, notificări, insigne, jurnal.
+        // Notificările mai vechi de 36 de ore sunt citite, cu excepția celor care așteaptă o acțiune (necitit).
+        private async Task SalveazaAsync(DateTime la, bool necitit = false)
+        {
+            foreach (var intrare in db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added))
+            {
+                switch (intrare.Entity)
+                {
+                    case TranzactiePuncte t:
+                        t.CreataLa = la;
+                        break;
+                    case Notificare n:
+                        n.CreataLa = la;
+                        n.Citita = !necitit && la < acum.AddHours(-36);
+                        break;
+                    case InsignaObtinuta o:
+                        o.ObtinutaLa = la;
+                        break;
+                    case JurnalAudit j:
+                        j.La = la;
+                        break;
+                    case Inscriere i:
+                        i.InscrisLa = la;
+                        break;
+                }
+            }
+            await db.SaveChangesAsync();
+        }
+
+        private async Task<ApplicationUser> ContAsync(string email, string prenume, string nume, RolUtilizator rol,
+            int orasId, DateTime la, string? parola)
+        {
+            var cont = new ApplicationUser
+            {
+                Id = Guid.NewGuid(),
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true,
+                Prenume = prenume,
+                Nume = nume,
+                Rol = rol,
+                OrasId = orasId,
+                ConsimtamantLa = la,
+                CreatLa = la
+            };
+            var rezultat = parola is null ? await useri.CreateAsync(cont) : await useri.CreateAsync(cont, parola);
+            if (!rezultat.Succeeded)
+            {
+                var erori = string.Join("; ", rezultat.Errors.Select(e => e.Description));
+                throw new InvalidOperationException($"Contul demo {email} nu a putut fi creat: {erori}");
+            }
+            return cont;
+        }
+
+        // obiectivul anual = kg validate în ultimele 12 luni / procentul dorit pe hartă, rotunjit în sus la 5 kg.
+        // Sudul Transilvaniei pornește de la ~58%, ca butoiul să crească vizibil după validarea acțiunii A.
+        private async Task ObiectiveRegiuniAsync()
+        {
+            var procente = new Dictionary<int, decimal> { [1] = 0.64m, [2] = 0.41m, [3] = 0.58m, [4] = 0.27m };
+            var deLa = acum.AddMonths(-12);
+            var kg = await db.Cantitati
+                .Where(c => c.Actiune.Status == StatusActiune.VALIDATA && c.Actiune.Inceput >= deLa)
+                .GroupBy(c => c.Actiune.Oras.RegiuneId)
+                .Select(g => new { RegiuneId = g.Key, Kg = g.Sum(c => c.Kg) })
+                .ToDictionaryAsync(x => x.RegiuneId, x => x.Kg);
+
+            foreach (var r in await db.Regiuni.ToListAsync())
+            {
+                if (procente.TryGetValue(r.Id, out var procent) && kg.TryGetValue(r.Id, out var total) && total > 0)
+                {
+                    r.ObiectivKgAnual = (int)(Math.Ceiling(total / procent / 5m) * 5m);
+                }
+            }
+            await db.SaveChangesAsync();
+        }
+
+        // „zc+7” = 7 zile după Ziua Curățeniei, „now-12” = acum 12 zile (ziua, la ora 00:00 UTC)
+        private DateTime Zi(string cand) => cand.StartsWith("zc")
+            ? (_ziuaCurateniei ??= ZiuaCurateniei(acum)).AddDays(int.Parse(cand[2..]))
+            : acum.Date.AddDays(int.Parse(cand[3..]));
+
+        // a treia sâmbătă din septembrie (Ziua de Curățenie Națională), cea mai recentă dinainte de azi
+        private static DateTime ZiuaCurateniei(DateTime acum)
+        {
+            for (var an = acum.Year; ; an--)
+            {
+                var ziua = new DateTime(an, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+                while (ziua.DayOfWeek != DayOfWeek.Saturday)
+                {
+                    ziua = ziua.AddDays(1);
+                }
+                ziua = ziua.AddDays(14);
+                if (ziua < acum.Date)
+                {
+                    return ziua;
+                }
+            }
+        }
+
+        private static DateTime Min(DateTime a, DateTime b) => a < b ? a : b;
     }
 }
