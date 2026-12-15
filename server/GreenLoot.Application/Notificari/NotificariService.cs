@@ -25,8 +25,11 @@ public interface INotificariService
 {
     // Doar adaugă notificarea în DbContext, ca Jurnalizeaza: se salvează la același SaveChanges
     // cu decizia care a produs-o (aprobare, respingere, anulare...), deci amândouă sau niciuna.
-    // Dacă trimiteEmail e true, e-mailul pleacă după commit (se leagă după demo, cu IEmailSender).
+    // Dacă trimiteEmail e true, e-mailul pleacă abia la TrimiteEmailurile(), apelat după commit.
     void Adauga(Guid utilizatorId, string tip, string mesaj, string? link = null, bool trimiteEmail = false);
+
+    // Se apelează după commit: pune în coadă e-mailurile cerute la Adauga. Nu aruncă excepții.
+    void TrimiteEmailurile();
 
     Task<ListaNotificariDto> ListaAsync(Guid utilizatorId, int max, CancellationToken ct = default);
     Task<int> NecititeAsync(Guid utilizatorId, CancellationToken ct = default);
@@ -34,8 +37,10 @@ public interface INotificariService
     Task<int> MarcheazaToateCititeAsync(Guid utilizatorId, CancellationToken ct = default);
 }
 
-public class NotificariService(IGreenLootDbContext db) : INotificariService
+public class NotificariService(IGreenLootDbContext db, ICoadaEmailuri coada) : INotificariService
 {
+    private readonly List<EmailNotificare> _emailuri = new();
+
     public void Adauga(Guid utilizatorId, string tip, string mesaj, string? link = null, bool trimiteEmail = false)
     {
         db.Notificari.Add(new Notificare
@@ -48,7 +53,17 @@ public class NotificariService(IGreenLootDbContext db) : INotificariService
             CreataLa = DateTime.UtcNow
         });
 
-        // TODO (Cezar, după demo): dacă trimiteEmail, pune e-mailul într-o coadă trimisă după SaveChanges
+        if (trimiteEmail)
+            _emailuri.Add(new EmailNotificare(utilizatorId, tip, mesaj, link));
+    }
+
+    public void TrimiteEmailurile()
+    {
+        // o reîncercare a strategiei de execuție poate adăuga aceeași notificare de două ori
+        foreach (var email in _emailuri.Distinct())
+            coada.Pune(email);
+
+        _emailuri.Clear();
     }
 
     public async Task<ListaNotificariDto> ListaAsync(Guid utilizatorId, int max, CancellationToken ct = default)

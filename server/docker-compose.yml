@@ -7,9 +7,14 @@ services:
     environment:
       # în rețeaua Docker, baza de date se găsește după numele serviciului: db
       - ConnectionStrings__DefaultConnection=Server=db;Port=3306;Database=greenloot;User=greenloot;Password=greenloot_dev
+      # e-mailurile de notificare ajung în Mailpit (citite la http://localhost:8025), nu pleacă în realitate
+      - Email__Host=mailpit
+      - Email__Port=1025
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   db:
     image: mysql:8.4
@@ -29,6 +34,13 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      # 8025: interfața web cu e-mailurile primite; 1025: serverul SMTP
+      - "8025:8025"
+      - "1025:1025"
 
 volumes:
   mysqldata:

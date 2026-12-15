@@ -1,4 +1,5 @@
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.PanouCoordonator;
 
-public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonatorService
+public class PanouCoordonatorService(IGreenLootDbContext db, INotificariService notificari) : IPanouCoordonatorService
 {
     public async Task<IReadOnlyList<ActiuneCoordonatorDto>> ActiunileAsync(Guid coordonatorId, CancellationToken ct = default)
     {
@@ -75,7 +76,7 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
         var motivAnulare = Enum.Parse<MotivAnulare>(motiv);
 
         var strategie = db.Database.CreateExecutionStrategy();
-        return await strategie.ExecuteAsync(async () =>
+        var rezultatAnulare = await strategie.ExecuteAsync(async () =>
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
 
@@ -101,11 +102,40 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
             db.Jurnalizeaza(coordonatorId, OperatiiAudit.AnulareActiune, EntitatiAudit.Actiune, actiuneId,
                 new { motiv, oreInainte });
 
+            // înscrișii află de anulare și pe e-mail, pentru că pot fi deja pe drum (raport, E12 și E13)
+            var inscrisi = await db.Inscrieri
+                .Where(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS)
+                .Select(i => i.VoluntarId)
+                .ToListAsync(ct);
+            foreach (var voluntarId in inscrisi)
+            {
+                notificari.Adauga(voluntarId, TipNotificare.ActiuneAnulata,
+                    $"Acțiunea „{actiune.Titlu}”, la care erai înscris, a fost anulată de organizator. " +
+                    $"Motiv: {EtichetaMotiv(motivAnulare)}.",
+                    "/actiunile-mele", trimiteEmail: true);
+            }
+
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return RezultatAnulare.Ok();
         });
+
+        // e-mailurile pleacă doar după commit
+        if (rezultatAnulare.Tip == TipRezultatAnulare.Ok)
+        {
+            notificari.TrimiteEmailurile();
+        }
+
+        return rezultatAnulare;
     }
+
+    // etichetele din client (features/coordonator/panou/etichete.ts), scrise cu literă mică
+    private static string EtichetaMotiv(MotivAnulare motiv) => motiv switch
+    {
+        MotivAnulare.METEO => "condiții meteo",
+        MotivAnulare.FORTA_MAJORA => "forță majoră",
+        _ => "alt motiv"
+    };
 
     // pragurile rangurilor (raport, 3.5.9), aceleași ca în v_scor_coordonator
     private const int PragSilvicultor = 60;

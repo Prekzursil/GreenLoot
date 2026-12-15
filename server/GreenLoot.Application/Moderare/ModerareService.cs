@@ -1,5 +1,6 @@
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.Moderare;
 
-public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : IModerareService
+public class ModerareService(IGreenLootDbContext db, IConturiService conturi, INotificariService notificari) : IModerareService
 {
     public async Task<IReadOnlyList<CerereCoordonatorDto>> CereriCoordonatorAsync(CancellationToken ct = default)
     {
@@ -68,6 +69,11 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             profil.AprobatDeId = adminId;
             db.Jurnalizeaza(adminId, OperatiiAudit.AprobareCoordonator, EntitatiAudit.ProfilCoordonator, utilizatorId);
 
+            // până la aprobare contul nu se poate autentifica, deci rezultatul vine și pe e-mail
+            notificari.Adauga(utilizatorId, TipNotificare.CerereAprobata,
+                "Cererea ta de cont de coordonator a fost aprobată. Te poți autentifica și poți propune acțiuni.",
+                "/coordonator", trimiteEmail: true);
+
             return RezultatModerare.Ok("Cererea a fost aprobată. Coordonatorul se poate autentifica.");
         }, ct);
 
@@ -86,6 +92,12 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             profil.AprobatDeId = null;
             db.Jurnalizeaza(adminId, OperatiiAudit.RespingereCoordonator, EntitatiAudit.ProfilCoordonator, utilizatorId,
                 new { motiv = motiv.Trim() });
+
+            // solicitantul respins nu se poate autentifica: află rezultatul doar pe e-mail
+            notificari.Adauga(utilizatorId, TipNotificare.CerereRespinsa,
+                $"Cererea ta de cont de coordonator a fost respinsă. Motiv: {CuPunct(motiv)} " +
+                "Poți trimite o cerere nouă cu același e-mail și aceeași parolă.",
+                "/cerere-coordonator", trimiteEmail: true);
 
             return RezultatModerare.Ok("Cererea a fost respinsă.");
         }, ct);
@@ -153,6 +165,10 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             actiune.Status = StatusActiune.APROBATA;
             db.Jurnalizeaza(adminId, OperatiiAudit.AprobareActiune, EntitatiAudit.Actiune, actiuneId);
 
+            notificari.Adauga(actiune.CoordonatorId, TipNotificare.ActiuneAprobata,
+                $"Acțiunea „{actiune.Titlu}” a fost aprobată și apare în lista publică.",
+                $"/a/{actiune.Slug}");
+
             return RezultatModerare.Ok("Acțiunea a fost aprobată și apare în lista publică.");
         }, ct);
 
@@ -170,6 +186,10 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             actiune!.Status = StatusActiune.RESPINSA;
             db.Jurnalizeaza(adminId, OperatiiAudit.RespingereActiune, EntitatiAudit.Actiune, actiuneId,
                 new { motiv = motiv.Trim() });
+
+            notificari.Adauga(actiune.CoordonatorId, TipNotificare.ActiuneRespinsa,
+                $"Acțiunea „{actiune.Titlu}” a fost respinsă. Motiv: {CuPunct(motiv)} O poți modifica și retrimite.",
+                $"/coordonator/actiune/{actiune.Id}/modifica");
 
             return RezultatModerare.Ok("Acțiunea a fost respinsă.");
         }, ct);
@@ -239,11 +259,18 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
         _ => RezultatModerare.Conflict("Acțiunea nu mai așteaptă moderarea.")
     };
 
-    // salvează decizia și intrarea din jurnal împreună, doar dacă decizia a fost acceptată
-    private Task<RezultatModerare> InTranzactieAsync(Func<Task<RezultatModerare>> decizie, CancellationToken ct)
+    // motivul scris de admin devine o propoziție în mesajul notificării
+    private static string CuPunct(string text)
+    {
+        var t = text.Trim();
+        return t.EndsWith('.') || t.EndsWith('!') || t.EndsWith('?') ? t : t + ".";
+    }
+
+    // salvează decizia, intrarea din jurnal și notificarea împreună, doar dacă decizia a fost acceptată
+    private async Task<RezultatModerare> InTranzactieAsync(Func<Task<RezultatModerare>> decizie, CancellationToken ct)
     {
         var strategie = db.Database.CreateExecutionStrategy();
-        return strategie.ExecuteAsync(async () =>
+        var salvat = await strategie.ExecuteAsync(async () =>
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
 
@@ -256,5 +283,13 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
 
             return rezultat;
         });
+
+        // e-mailurile pleacă doar după commit
+        if (salvat.Tip == TipRezultatModerare.Ok)
+        {
+            notificari.TrimiteEmailurile();
+        }
+
+        return salvat;
     }
 }

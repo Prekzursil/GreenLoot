@@ -1,5 +1,7 @@
 ﻿using GreenLoot.Application.Common;
 using GreenLoot.Application.Evaluari;
+using GreenLoot.Application.Joburi;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +15,7 @@ public interface IInscrieriService
     Task<InscrieriMeleDto> ActiunileMeleAsync(Guid voluntarId, CancellationToken ct);
 }
 
-public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
+public class InscrieriService(IGreenLootDbContext db, INotificariService notificari) : IInscrieriService
 {
     public async Task<RezultatInscriere> InscrieAsync(Guid actiuneId, Guid voluntarId, CancellationToken ct)
     {
@@ -77,10 +79,15 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
                 db.Inscrieri.Add(new Inscriere { ActiuneId = actiuneId, VoluntarId = voluntarId });
             }
 
+            // confirmarea înscrierii (E2); reamintirea cu 24 h înainte o trimite jobul de statusuri
+            notificari.Adauga(voluntarId, TipNotificare.InscriereConfirmata,
+                actiune.Inceput - DateTime.UtcNow > ActualizareStatusuri.ReamintireInainte
+                    ? $"Te-ai înscris la „{actiune.Titlu}”. Primești o reamintire cu o zi înainte."
+                    : $"Te-ai înscris la „{actiune.Titlu}”. Acțiunea începe în mai puțin de 24 de ore.",
+                $"/a/{actiune.Slug}");
+
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-
-            // TODO Sprint 3: notificare de confirmare + reamintire cu 24 h înainte (CF-V10)
 
             return RezultatInscriere.Ok("INSCRIS", actiune.NrLocuri - ocupate - 1);
         });

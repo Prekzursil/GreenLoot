@@ -1,5 +1,7 @@
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Notificari;
+using GreenLoot.Infrastructure.Emailuri;
 using GreenLoot.Infrastructure.Identity;
 using GreenLoot.Infrastructure.Joburi;
 using GreenLoot.Infrastructure.Persistence;
@@ -39,6 +41,12 @@ public static class DependencyInjection
         // schimbările de status care depind doar de timp (APROBATA în DESFASURATA, DESFASURATA în NEVALIDATA)
         services.AddOptions<JoburiOptions>().BindConfiguration(JoburiOptions.Sectiune);
         services.AddHostedService<JobStatusuriActiuni>();
+
+        // e-mailurile de notificare: se pun în coadă după commit și se trimit în fundal, pe SMTP (Mailpit în Docker)
+        services.AddOptions<EmailOptions>().BindConfiguration(EmailOptions.Sectiune);
+        services.AddSingleton<CoadaEmailuri>();
+        services.AddSingleton<ICoadaEmailuri>(sp => sp.GetRequiredService<CoadaEmailuri>());
+        services.AddHostedService<TrimitereEmailuri>();
 
         return services;
     }

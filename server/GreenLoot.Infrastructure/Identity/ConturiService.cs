@@ -79,6 +79,12 @@ public class ConturiService : IConturiService
         return id ?? throw new InvalidOperationException("Lipsește contul SISTEM (rolul SISTEM în tabela utilizator)");
     }
 
+    public async Task<IReadOnlyList<Guid>> IduriAdminiActiviAsync(CancellationToken ct = default) =>
+        await _useri.Users
+            .Where(u => u.Rol == RolUtilizator.ADMIN && u.Status == StatusUtilizator.ACTIV)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyDictionary<Guid, DateCont>> DateConturiAsync(
         IReadOnlyCollection<Guid> iduri, CancellationToken ct = default)
     {

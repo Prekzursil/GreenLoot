@@ -49,3 +49,9 @@ input::-ms-reveal,
 input::-ms-clear {
   display: none;
 }
+
+// panoul clopoțelului se deschide în overlay, deci lățimea se setează aici (implicit are cel mult 280px)
+.mat-mdc-menu-panel.meniu-notificari {
+  width: 400px;
+  max-width: calc(100vw - 24px);
+}

@@ -10,8 +10,7 @@
         <mat-icon>hourglass_top</mat-icon>
         <p>{{ mesaj }}</p>
       </div>
-      <!-- notificarea pe e-mail vine în Sprint 3 -->
-      <p class="informare">Răspunsul îl afli când te autentifici. Anunțul pe e-mail va fi disponibil în curând.</p>
+      <p class="informare">Când un administrator decide, primești rezultatul pe e-mail, la adresa din cerere.</p>
       <a mat-flat-button routerLink="/autentificare" class="lat">Înapoi la autentificare</a>
     } @else {
       <form [formGroup]="formular" (ngSubmit)="trimite()" class="formular">

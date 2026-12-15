@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
@@ -19,7 +20,7 @@ public interface IActiuniCoordonatorService
     Task<List<MaterialDto>> MaterialeAsync(CancellationToken ct);
 }
 
-public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordonatorService
+public class ActiuniCoordonatorService(IGreenLootDbContext db, INotificariService notificari) : IActiuniCoordonatorService
 {
     // retrimiterea unei acțiuni respinse; constanta o mut în OperatiiAudit după ce intră W10
     private const string RetrimitereActiune = "RETRIMITERE_ACTIUNE";
@@ -97,6 +98,10 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
 
         var oras = await db.Orase.SingleAsync(o => o.Id == cerere.OrasId, ct);
 
+        var eraAprobata = actiune.Status == StatusActiune.APROBATA;
+        var inceputVechi = actiune.Inceput;
+        var sfarsitVechi = actiune.Sfarsit;
+
         actiune.Titlu = cerere.Titlu;
         actiune.OrasId = oras.Id;
         actiune.Descriere = cerere.Descriere ?? "";
@@ -124,7 +129,26 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
             db.Jurnalizeaza(coordonatorId, RetrimitereActiune, EntitatiAudit.Actiune, actiune.Id);
         }
 
+        // înscrișii află că acțiunea aprobată s-a schimbat; pe e-mail doar dacă s-a mutat data sau ora
+        if (eraAprobata)
+        {
+            var oraSchimbata = actiune.Inceput != inceputVechi || actiune.Sfarsit != sfarsitVechi;
+            var inscrisi = await db.Inscrieri
+                .Where(i => i.ActiuneId == actiune.Id && i.Status == StatusInscriere.INSCRIS)
+                .Select(i => i.VoluntarId)
+                .ToListAsync(ct);
+            foreach (var voluntarId in inscrisi)
+            {
+                notificari.Adauga(voluntarId, TipNotificare.ActiuneModificata,
+                    oraSchimbata
+                        ? $"Organizatorul a schimbat data sau ora acțiunii „{actiune.Titlu}”. Verifică noile detalii."
+                        : $"Organizatorul a actualizat detaliile acțiunii „{actiune.Titlu}”.",
+                    $"/a/{actiune.Slug}", trimiteEmail: oraSchimbata);
+            }
+        }
+
         await db.SaveChangesAsync(ct);
+        notificari.TrimiteEmailurile();
 
         return RezultatActiune<RaspunsActiune>.Ok(Raspuns(actiune));
     }
