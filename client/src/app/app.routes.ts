@@ -33,6 +33,13 @@ export const routes: Routes = [
       import('./features/auth/cerere-coordonator/cerere-coordonator').then(m => m.CerereCoordonator)
   },
   {
+    path: 'cont',
+    canActivate: [rolGuard('VOLUNTAR', 'COORDONATOR', 'ADMIN')],
+    title: 'Contul meu – GreenLoot',
+    loadComponent: () =>
+      import('./features/contul-meu/contul-meu').then(m => m.ContulMeu)
+  },
+  {
     path: 'actiunile-mele',
     canActivate: [rolGuard('VOLUNTAR')],
     title: 'Acțiunile mele – GreenLoot',
@@ -45,20 +52,6 @@ export const routes: Routes = [
     title: 'Containerul meu – GreenLoot',
     loadComponent: () =>
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
-  },
-  {
-    path: 'harta',
-    canActivate: [rolGuard('VOLUNTAR')],
-    title: 'Harta – GreenLoot',
-    loadComponent: () =>
-      import('./features/harta/harta-regiuni').then(m => m.HartaRegiuni)
-  },
-  {
-    path: 'clasamente',
-    canActivate: [rolGuard('VOLUNTAR')],
-    title: 'Clasamente – GreenLoot',
-    loadComponent: () =>
-      import('./features/clasamente/clasamente').then(m => m.Clasamente)
   },
   {
     path: 'coordonator/actiune/noua',

@@ -1,0 +1,193 @@
+<h1>Contul meu</h1>
+
+@if (eroareIncarcare()) {
+  <p class="eroare" role="alert">{{ eroareIncarcare() }}</p>
+  <button mat-stroked-button type="button" (click)="incarca()">Încearcă din nou</button>
+} @else if (date(); as d) {
+  <div class="pagina">
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Datele contului</h2>
+
+        <form [formGroup]="formularDate" (ngSubmit)="salveazaDatele()" class="formular" novalidate>
+          <div class="rand">
+            <mat-form-field appearance="outline">
+              <mat-label>Prenume</mat-label>
+              <input matInput formControlName="prenume" autocomplete="given-name">
+              @if (formularDate.controls.prenume.hasError('required')) {
+                <mat-error>Prenumele este obligatoriu.</mat-error>
+              } @else if (formularDate.controls.prenume.hasError('maxlength')) {
+                <mat-error>Prenumele poate avea cel mult 60 de caractere.</mat-error>
+              } @else if (formularDate.controls.prenume.hasError('server')) {
+                <mat-error>{{ formularDate.controls.prenume.getError('server') }}</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Nume</mat-label>
+              <input matInput formControlName="nume" autocomplete="family-name">
+              @if (formularDate.controls.nume.hasError('required')) {
+                <mat-error>Numele este obligatoriu.</mat-error>
+              } @else if (formularDate.controls.nume.hasError('maxlength')) {
+                <mat-error>Numele poate avea cel mult 60 de caractere.</mat-error>
+              } @else if (formularDate.controls.nume.hasError('server')) {
+                <mat-error>{{ formularDate.controls.nume.getError('server') }}</mat-error>
+              }
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Orașul de reședință</mat-label>
+            <mat-select formControlName="orasId">
+              @for (regiune of regiuni(); track regiune.id) {
+                <mat-optgroup [label]="regiune.nume">
+                  @for (oras of regiune.orase; track oras.id) {
+                    <mat-option [value]="oras.id">{{ oras.nume }}</mat-option>
+                  }
+                </mat-optgroup>
+              }
+              @if (regiuni().length === 0) {
+                <mat-option [value]="d.orasId">{{ d.oras }}</mat-option>
+              }
+            </mat-select>
+            @if (orasBlocat()) {
+              <mat-hint>Orașul se poate schimba o dată la 30 de zile. Următoarea schimbare e posibilă din {{ d.orasModificabilDin | date: 'd MMMM y, HH:mm' }}.</mat-hint>
+            } @else if (d.rol === 'VOLUNTAR') {
+              <mat-hint>Contează la bonusul Explorator și la „regiunea ta” din clasament. Se poate schimba o dată la 30 de zile.</mat-hint>
+            } @else {
+              <mat-hint>Se poate schimba o dată la 30 de zile.</mat-hint>
+            }
+            @if (formularDate.controls.orasId.hasError('required')) {
+              <mat-error>Alege orașul de reședință.</mat-error>
+            } @else if (formularDate.controls.orasId.hasError('server')) {
+              <mat-error>{{ formularDate.controls.orasId.getError('server') }}</mat-error>
+            }
+          </mat-form-field>
+
+          @if (eroareDate()) {
+            <p class="eroare" role="alert">{{ eroareDate() }}</p>
+            @if (conflictDate()) {
+              <button mat-stroked-button type="button" (click)="incarca()">Reîncarcă datele</button>
+            }
+          }
+
+          <button mat-flat-button type="submit" class="trimite" [disabled]="seSalveaza() || !areModificari()">
+            Salvează
+          </button>
+          @if (seSalveaza()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+        </form>
+
+        <dl class="detalii">
+          <dt>E-mail</dt>
+          <dd>
+            {{ d.email }}
+            <span class="nota">Folosit la autentificare; nu se poate modifica.</span>
+          </dd>
+
+          <dt>Rol</dt>
+          <dd>{{ eticheta(d.rol) }}</dd>
+
+          @if (d.institutie) {
+            <dt>Instituție</dt>
+            <dd>
+              {{ d.institutie }}
+              <span class="nota">Verificată la aprobarea contului; nu se poate modifica.</span>
+            </dd>
+          }
+
+          <dt>Regiune</dt>
+          <dd>{{ d.regiune }}</dd>
+
+          <dt>Cont creat</dt>
+          <dd>{{ d.creatLa | date: 'd MMMM y' }}</dd>
+
+          @if (d.consimtamantLa) {
+            <dt>Consimțământ GDPR</dt>
+            <dd>acordat pe {{ d.consimtamantLa | date: 'd MMMM y' }}</dd>
+          }
+        </dl>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <h2>Schimbă parola</h2>
+
+        <form [formGroup]="formularParola" #formParola="ngForm" (ngSubmit)="schimbaParola(formParola)"
+              class="formular" novalidate>
+          <input type="text" name="username" autocomplete="username" [value]="d.email" hidden>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Parola curentă</mat-label>
+            <input matInput [type]="parolaCurentaVizibila() ? 'text' : 'password'" formControlName="parolaCurenta"
+                   autocomplete="current-password">
+            <button mat-icon-button matIconSuffix type="button"
+                    (click)="parolaCurentaVizibila.set(!parolaCurentaVizibila())"
+                    [attr.aria-label]="parolaCurentaVizibila() ? 'Ascunde parola' : 'Arată parola'">
+              <mat-icon>{{ parolaCurentaVizibila() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+            @if (formularParola.controls.parolaCurenta.hasError('required')) {
+              <mat-error>Introdu parola curentă.</mat-error>
+            } @else if (formularParola.controls.parolaCurenta.hasError('server')) {
+              <mat-error>{{ formularParola.controls.parolaCurenta.getError('server') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Parola nouă</mat-label>
+            <input matInput [type]="parolaNouaVizibila() ? 'text' : 'password'" formControlName="parolaNoua"
+                   autocomplete="new-password">
+            <button mat-icon-button matIconSuffix type="button"
+                    (click)="parolaNouaVizibila.set(!parolaNouaVizibila())"
+                    [attr.aria-label]="parolaNouaVizibila() ? 'Ascunde parola' : 'Arată parola'">
+              <mat-icon>{{ parolaNouaVizibila() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+            @if (formularParola.controls.parolaNoua.hasError('required')) {
+              <mat-error>Parola nouă este obligatorie.</mat-error>
+            } @else if (formularParola.controls.parolaNoua.hasError('reguliParola')) {
+              <mat-error>Parola nu respectă toate regulile de mai jos.</mat-error>
+            } @else if (formularParola.controls.parolaNoua.hasError('server')) {
+              <mat-error>{{ formularParola.controls.parolaNoua.getError('server') }}</mat-error>
+            }
+          </mat-form-field>
+
+          <ul class="reguli" aria-label="Regulile parolei">
+            @for (regula of reguli(); track regula.text) {
+              <li [class.ok]="regula.ok">
+                <mat-icon>{{ regula.ok ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+                {{ regula.text }}
+              </li>
+            }
+          </ul>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Confirmă parola nouă</mat-label>
+            <input matInput [type]="parolaNouaVizibila() ? 'text' : 'password'" formControlName="confirmare"
+                   autocomplete="new-password">
+            @if (formularParola.controls.confirmare.hasError('required')) {
+              <mat-error>Confirmă parola nouă.</mat-error>
+            } @else if (formularParola.controls.confirmare.hasError('diferite')) {
+              <mat-error>Parolele nu coincid.</mat-error>
+            }
+          </mat-form-field>
+
+          @if (eroareParola()) {
+            <p class="eroare" role="alert">{{ eroareParola() }}</p>
+          }
+
+          <button mat-flat-button type="submit" class="trimite" [disabled]="seSchimbaParola()">
+            Schimbă parola
+          </button>
+          @if (seSchimbaParola()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+          <p class="nota">Rămâi autentificat pe acest dispozitiv. Pe celelalte, sesiunea deschisă expiră în cel mult 8 ore.</p>
+        </form>
+      </mat-card-content>
+    </mat-card>
+  </div>
+} @else {
+  <mat-progress-bar mode="indeterminate" />
+}

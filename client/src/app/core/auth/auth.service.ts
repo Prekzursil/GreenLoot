@@ -49,6 +49,19 @@ export class AuthService {
     }
   }
 
+  // după modificarea numelui în Contul meu, fără o nouă autentificare
+  actualizeazaNumele(nume: string, prenume: string): void {
+    const sesiune = this.sesiune();
+    if (!sesiune) return;
+
+    const actualizata = { ...sesiune, utilizator: { ...sesiune.utilizator, nume, prenume } };
+    this.sesiune.set(actualizata);
+    try {
+      localStorage.setItem(CHEIE_SESIUNE, JSON.stringify(actualizata));
+    } catch {
+    }
+  }
+
   token(): string | null {
     return this.sesiune()?.token ?? null;
   }

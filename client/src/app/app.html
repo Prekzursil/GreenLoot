@@ -14,6 +14,10 @@
       }
       @if (utilizator(); as u) {
         <div mat-subheader>{{ u.prenume }} {{ u.nume }}</div>
+        <a mat-list-item routerLink="/cont" routerLinkActive="activ" (click)="meniu.close()">
+          <mat-icon matListItemIcon>manage_accounts</mat-icon>
+          <span matListItemTitle>Contul meu</span>
+        </a>
         <button mat-list-item (click)="iesire(); meniu.close()">
           <mat-icon matListItemIcon>logout</mat-icon>
           <span matListItemTitle>Ieșire</span>
@@ -53,7 +57,10 @@
           </a>
         }
         @if (utilizator(); as u) {
-          <span class="nume-utilizator">{{ u.prenume }} {{ u.nume }}</span>
+          <a mat-button routerLink="/cont" routerLinkActive="activ" class="nume-utilizator" title="Contul meu">
+            <mat-icon>account_circle</mat-icon>
+            {{ u.prenume }} {{ u.nume }}
+          </a>
           <button mat-stroked-button class="buton-cont" (click)="iesire()">Ieșire</button>
         } @else {
           <a mat-stroked-button routerLink="/autentificare" class="buton-cont">Autentificare</a>

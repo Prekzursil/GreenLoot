@@ -96,6 +96,64 @@ public class ConturiService : IConturiService
             .ToDictionaryAsync(c => c.Id, ct);
     }
 
+    public async Task<ProfilCont?> ProfilContAsync(Guid id, CancellationToken ct = default) =>
+        await _useri.Users
+            .AsNoTracking()
+            .Where(u => u.Id == id)
+            .Select(u => new ProfilCont(u.Id, u.Email ?? "", u.Nume, u.Prenume, u.Rol, u.Status,
+                u.OrasId, u.ConsimtamantLa, u.CreatLa))
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<RezultatModificareCont> ModificaDateleAsync(Guid id, string nume, string prenume, int orasId)
+    {
+        var user = await _useri.FindByIdAsync(id.ToString());
+        if (user is null)
+        {
+            return new RezultatModificareCont(EroareModificareCont.ContInexistent, []);
+        }
+
+        user.Nume = nume;
+        user.Prenume = prenume;
+        user.OrasId = orasId;
+        return CaRezultat(await _useri.UpdateAsync(user));
+    }
+
+    public async Task<RezultatModificareCont> SchimbaParolaAsync(Guid id, string parolaCurenta, string parolaNoua)
+    {
+        var user = await _useri.FindByIdAsync(id.ToString());
+        if (user is null)
+        {
+            return new RezultatModificareCont(EroareModificareCont.ContInexistent, []);
+        }
+
+        return CaRezultat(await _useri.ChangePasswordAsync(user, parolaCurenta, parolaNoua));
+    }
+
+    private static RezultatModificareCont CaRezultat(IdentityResult rezultat)
+    {
+        if (rezultat.Succeeded)
+        {
+            return new RezultatModificareCont(null, []);
+        }
+
+        var erori = rezultat.Errors.ToList();
+        bool Are(string cod) => erori.Any(e => e.Code == cod);
+        static bool DeParola(IdentityError e) => e.Code.StartsWith("Password", StringComparison.Ordinal);
+
+        // PasswordMismatch începe tot cu Password, deci se verifică înaintea regulilor de parolă
+        var tip = Are(nameof(IdentityErrorDescriber.PasswordMismatch)) ? EroareModificareCont.ParolaCurentaGresita
+            : Are(nameof(IdentityErrorDescriber.ConcurrencyFailure)) ? EroareModificareCont.Conflict
+            : erori.Any(DeParola) ? EroareModificareCont.ParolaInvalida
+            : EroareModificareCont.Altele;
+
+        var mesaje = erori
+            .Where(e => tip != EroareModificareCont.ParolaInvalida || DeParola(e))
+            .Select(e => e.Description)
+            .ToList();
+
+        return new RezultatModificareCont(tip, mesaje);
+    }
+
     private static ContUtilizator CaCont(ApplicationUser user) =>
         new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status);
 }

@@ -14,6 +14,13 @@ public interface IConturiService
     Task<Guid> IdContSistemAsync(CancellationToken ct = default);
 
     Task<IReadOnlyDictionary<Guid, DateCont>> DateConturiAsync(IReadOnlyCollection<Guid> iduri, CancellationToken ct = default);
+
+    // pagina Contul meu
+    Task<ProfilCont?> ProfilContAsync(Guid id, CancellationToken ct = default);
+
+    Task<RezultatModificareCont> ModificaDateleAsync(Guid id, string nume, string prenume, int orasId);
+
+    Task<RezultatModificareCont> SchimbaParolaAsync(Guid id, string parolaCurenta, string parolaNoua);
 }
 
 
@@ -48,3 +55,28 @@ public record RezultatCreareCont(
     bool EmailFolosit,
     IReadOnlyList<string> EroriParola,
     IReadOnlyList<string> EroriEmail);
+
+public record ProfilCont(
+    Guid Id,
+    string Email,
+    string Nume,
+    string Prenume,
+    RolUtilizator Rol,
+    StatusUtilizator Status,
+    int OrasId,
+    DateTime? ConsimtamantLa,
+    DateTime CreatLa);
+
+public enum EroareModificareCont
+{
+    ContInexistent,
+    ParolaCurentaGresita,
+    ParolaInvalida,
+    Conflict,
+    Altele
+}
+
+public record RezultatModificareCont(EroareModificareCont? Eroare, IReadOnlyList<string> Mesaje)
+{
+    public bool Reusit => Eroare is null;
+}
