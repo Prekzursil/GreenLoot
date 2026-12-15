@@ -19,6 +19,11 @@ export interface ListaValidare {
   durataOre: number;
   materiale: MaterialValidare[];
   inscrisi: InscrisPentruValidare[];
+  poateValida: boolean;
+  motivBlocare: string | null;
+  deAdministrator: boolean;
+  poateRecunoaste: boolean;
+  maxRecunoasteri: number;
 }
 
 export interface DecizieInscriere {
@@ -32,9 +37,15 @@ export interface CantitateRequest {
   kg: number;
 }
 
+export interface RecunoastereRequest {
+  inscriereId: string;
+  mesaj: string | null;
+}
+
 export interface ValidareRequest {
   decizii: DecizieInscriere[];
   cantitati: CantitateRequest[];
+  recunoasteri: RecunoastereRequest[];
 }
 
 export interface RaspunsValidare {
@@ -42,4 +53,5 @@ export interface RaspunsValidare {
   status: string;
   prezenti: number;
   absenti: number;
+  recunoasteri: number;
 }

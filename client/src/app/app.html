@@ -42,6 +42,11 @@
       <a routerLink="/" class="logo">GreenLoot</a>
       <span class="spatiu"></span>
 
+      <!-- clopoțelul apare și pe telefon, nu doar în bara de pe desktop -->
+      @if (utilizator()) {
+        <app-clopotel />
+      }
+
       @if (!peTelefon()) {
         @for (link of linkuri(); track link.ruta) {
           <a mat-button
