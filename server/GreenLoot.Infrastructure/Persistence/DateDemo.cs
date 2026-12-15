@@ -32,6 +32,7 @@ namespace GreenLoot.Infrastructure.Persistence;
 //   C (plină), D (se suprapune cu acțiunea la care e înscrisă Ana), E (propusă, incompletă)
 //   După validarea lui A: Ana 293 XP (+91: 66 + 15 Explorator + 10 Impact), 9 sticle, insigna Explorator;
 //   Mihai iese din „Nou”. După B: Ana 353 XP (+60: 55 + 5 boost), nivelul Puiet.
+//   Sticle (Frunze): 19 → 28 → 34; containerul are 30 de sticle în demo, deci se golește la B.
 //   Ranguri: Andrei Păzitor, Sorin și Cristina Silvicultor, Gabriela Grădinar, ceilalți Nou.
 public static partial class DateDemo
 {
@@ -187,6 +188,7 @@ public static partial class DateDemo
             }
 
             await ObiectiveRegiuniAsync();
+            await CapacitateContainerAsync();
         }
 
         // ---------- planificarea ----------
@@ -651,6 +653,15 @@ public static partial class DateDemo
         }
 
         // „zc+7” = 7 zile după Ziua Curățeniei, „now-12” = acum 12 zile (ziua, la ora 00:00 UTC)
+        // În demo containerul are 30 de sticle, ca golirea să coincidă cu trecerea Anei la nivelul 3 (scenariul 9):
+        // 19 sticle la început, 28 după A (+9), 34 după B (+6) → se golește, rămân 4. Valoarea din raport e 100.
+        private async Task CapacitateContainerAsync()
+        {
+            var parametru = await db.ParametriGamificare.SingleAsync(x => x.Cheie == "CAPACITATE_CONTAINER");
+            parametru.Valoare = 30m;
+            await db.SaveChangesAsync();
+        }
+
         private DateTime Zi(string cand) => cand.StartsWith("zc")
             ? (_ziuaCurateniei ??= ZiuaCurateniei(acum)).AddDays(int.Parse(cand[2..]))
             : acum.Date.AddDays(int.Parse(cand[3..]));
