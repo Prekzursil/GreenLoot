@@ -146,8 +146,10 @@ async function main() {
   sectiune('Moderarea acțiunilor');
   const materiale = (await cerere('GET', '/api/materiale')).json ?? [];
   const marca = Date.now();
-  // la 40 de zile, la o oră fără alte acțiuni, ca înscrierea Anei să nu se suprapună cu datele demo
-  const inceput = new Date(Math.floor((Date.now() + 40 * ZI) / ORA) * ORA + 3 * ORA);
+  // la peste 40 de zile, în alt interval la fiecare rulare: înscrierea Anei la acțiunea anulată
+  // într-o rulare anterioară rămâne activă și ar bloca o înscriere suprapusă
+  const slot = Math.floor(Date.now() / 60000) % 2000;
+  const inceput = new Date(Math.floor((Date.now() + 40 * ZI) / ORA) * ORA + slot * 5 * ORA);
   const actiuneNoua = (titlu, start = inceput) => ({
     titlu, orasId: 1, descriere: 'Acțiune creată de testul de notificări.',
     inceput: start.toISOString(), sfarsit: new Date(start.getTime() + 3 * ORA).toISOString(),
