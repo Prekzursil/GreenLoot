@@ -13,4 +13,8 @@ public class CoordonatorController(IPanouCoordonatorService panou) : ControllerB
     [HttpGet("actiuni")]
     public async Task<IActionResult> Actiuni(CancellationToken ct) =>
         Ok(await panou.ActiunileAsync(User.UtilizatorId(), ct));
+
+    [HttpGet("scor")]
+    public async Task<IActionResult> Scor(CancellationToken ct) =>
+        Ok(await panou.ScorAsync(User.UtilizatorId(), ct));
 }

@@ -7,76 +7,82 @@
     </a>
   </div>
 
-  @if (seIncarca()) {
-    <mat-progress-bar mode="indeterminate" />
-  } @else if (eroare(); as mesaj) {
-    <p class="eroare" role="alert">{{ mesaj }}</p>
-    <button mat-stroked-button (click)="incarca()">Încearcă din nou</button>
-  } @else {
-    @for (sectiune of sectiuni(); track sectiune.titlu) {
-      <h2>{{ sectiune.titlu }}</h2>
-      <div class="lista">
-        @for (a of sectiune.actiuni; track a.id) {
-          <mat-card appearance="outlined" [attr.data-status]="a.status">
-            <mat-card-content>
-              <div class="rand">
-                <div>
-                  <h3>
-                    @if (a.status === 'APROBATA') {
-                      <a [routerLink]="['/a', a.slug]">{{ a.titlu }}</a>
-                    } @else {
-                      {{ a.titlu }}
-                    }
-                  </h3>
-                  <p class="detalii">
-                    {{ a.inceput | date: 'EEE, d MMM y, HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }} · {{ a.oras }}
-                  </p>
-                  <p class="detalii">Înscriși: {{ a.nrInscrisi }} / {{ a.nrLocuri }}</p>
-                </div>
-                <span [class]="'status status-' + a.status">{{ etichetaStatus[a.status] }}</span>
-              </div>
+  <div class="continut">
+    <div class="coloana-actiuni">
+      @if (seIncarca()) {
+        <mat-progress-bar mode="indeterminate" />
+      } @else if (eroare(); as mesaj) {
+        <p class="eroare" role="alert">{{ mesaj }}</p>
+        <button mat-stroked-button (click)="incarca()">Încearcă din nou</button>
+      } @else {
+        @for (sectiune of sectiuni(); track sectiune.titlu) {
+          <h2>{{ sectiune.titlu }}</h2>
+          <div class="lista">
+            @for (a of sectiune.actiuni; track a.id) {
+              <mat-card appearance="outlined" [attr.data-status]="a.status">
+                <mat-card-content>
+                  <div class="rand">
+                    <div>
+                      <h3>
+                        @if (a.status === 'APROBATA') {
+                          <a [routerLink]="['/a', a.slug]">{{ a.titlu }}</a>
+                        } @else {
+                          {{ a.titlu }}
+                        }
+                      </h3>
+                      <p class="detalii">
+                        {{ a.inceput | date: 'EEE, d MMM y, HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }} · {{ a.oras }}
+                      </p>
+                      <p class="detalii">Înscriși: {{ a.nrInscrisi }} / {{ a.nrLocuri }}</p>
+                    </div>
+                    <span [class]="'status status-' + a.status">{{ etichetaStatus[a.status] }}</span>
+                  </div>
 
-              @if (a.status === 'RESPINSA') {
-                <p class="nota respinsa">
-                  Motivul respingerii: {{ a.motivRespingere ?? 'nespecificat' }}
-                </p>
-              }
-              @if (a.status === 'NEVALIDATA') {
-                <p class="nota">Termenul de validare a trecut; acțiunea o validează administratorul.</p>
-              }
-              @if (a.status === 'ANULATA') {
-                <p class="nota">
-                  Anulată
-                  @if (a.anulataLa) {
-                    pe {{ a.anulataLa | date: 'd MMM y, HH:mm' }}
+                  @if (a.status === 'RESPINSA') {
+                    <p class="nota respinsa">
+                      Motivul respingerii: {{ a.motivRespingere ?? 'nespecificat' }}
+                    </p>
                   }
-                  @if (a.motivAnulare) {
-                    · {{ etichetaMotiv[a.motivAnulare] }}
+                  @if (a.status === 'NEVALIDATA') {
+                    <p class="nota">Termenul de validare a trecut; acțiunea o validează administratorul.</p>
                   }
-                </p>
-              }
+                  @if (a.status === 'ANULATA') {
+                    <p class="nota">
+                      Anulată
+                      @if (a.anulataLa) {
+                        pe {{ a.anulataLa | date: 'd MMM y, HH:mm' }}
+                      }
+                      @if (a.motivAnulare) {
+                        · {{ etichetaMotiv[a.motivAnulare] }}
+                      }
+                    </p>
+                  }
 
-              @if (a.poateModifica || a.poateAnula || a.poateValida) {
-                <div class="butoane">
-                  @if (a.poateValida) {
-                    <a mat-flat-button [routerLink]="['/coordonator/validare', a.id]">Validează</a>
+                  @if (a.poateModifica || a.poateAnula || a.poateValida) {
+                    <div class="butoane">
+                      @if (a.poateValida) {
+                        <a mat-flat-button [routerLink]="['/coordonator/validare', a.id]">Validează</a>
+                      }
+                      @if (a.poateModifica) {
+                        <a mat-stroked-button [routerLink]="['/coordonator/actiune', a.id, 'modifica']">
+                          {{ a.status === 'RESPINSA' ? 'Modifică și retrimite' : 'Modifică' }}
+                        </a>
+                      }
+                      @if (a.poateAnula) {
+                        <button mat-stroked-button class="anuleaza" [disabled]="inLucru() !== null" (click)="anuleaza(a)">Anulează</button>
+                      }
+                    </div>
                   }
-                  @if (a.poateModifica) {
-                    <a mat-stroked-button [routerLink]="['/coordonator/actiune', a.id, 'modifica']">
-                      {{ a.status === 'RESPINSA' ? 'Modifică și retrimite' : 'Modifică' }}
-                    </a>
-                  }
-                  @if (a.poateAnula) {
-                    <button mat-stroked-button class="anuleaza" [disabled]="inLucru() !== null" (click)="anuleaza(a)">Anulează</button>
-                  }
-                </div>
-              }
-            </mat-card-content>
-          </mat-card>
-        } @empty {
-          <p class="gol">{{ sectiune.gol }}</p>
+                </mat-card-content>
+              </mat-card>
+            } @empty {
+              <p class="gol">{{ sectiune.gol }}</p>
+            }
+          </div>
         }
-      </div>
-    }
-  }
+      }
+    </div>
+
+    <app-scor-coordonator class="coloana-scor" />
+  </div>
 </section>

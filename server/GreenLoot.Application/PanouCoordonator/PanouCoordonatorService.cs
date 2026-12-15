@@ -107,6 +107,56 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
         });
     }
 
+    // pragurile rangurilor (raport, 3.5.9), aceleași ca în v_scor_coordonator
+    private const int PragSilvicultor = 60;
+    private const int PragPazitor = 80;
+    private const int ActiuniPentruScor = 2;
+
+    public async Task<ScorCoordonatorDto> ScorAsync(Guid coordonatorId, CancellationToken ct = default)
+    {
+        var s = await db.ScoruriCoordonatori
+            .AsNoTracking()
+            .Where(x => x.CoordonatorId == coordonatorId)
+            .FirstOrDefaultAsync(ct);
+
+        if (s is null)
+        {
+            return new ScorCoordonatorDto
+            {
+                Scor = 50,
+                Rang = nameof(RangCoordonator.NOU),
+                ActiuniLipsa = ActiuniPentruScor
+            };
+        }
+
+        var (urmator, prag) = s.Rang switch
+        {
+            RangCoordonator.GRADINAR => (RangCoordonator.SILVICULTOR.ToString(), PragSilvicultor),
+            RangCoordonator.SILVICULTOR => (RangCoordonator.PAZITOR.ToString(), PragPazitor),
+            _ => ((string?)null, 0)
+        };
+
+        return new ScorCoordonatorDto
+        {
+            Scor = s.Scor,
+            Rang = s.Rang.ToString(),
+            NrActiuniValidate = s.NrActiuniValidate,
+            NotaMedie = s.NotaMedie,
+            NrNote = s.NrNote,
+            Componente = new ComponenteScorDto
+            {
+                Feedback = s.Feedback,
+                Prezenta = s.Prezenta,
+                Promptitudine = s.Promptitudine,
+                Revenire = s.Revenire,
+                Volum = s.Volum
+            },
+            RangUrmator = urmator,
+            PuncteLipsa = urmator is null ? null : Math.Max(prag - s.Scor, 1),
+            ActiuniLipsa = s.Rang == RangCoordonator.NOU ? Math.Max(ActiuniPentruScor - s.NrActiuniValidate, 1) : null
+        };
+    }
+
     private static RezultatAnulare? VerificaAnularea(Actiune? actiune, Guid coordonatorId)
     {
         if (actiune is null)

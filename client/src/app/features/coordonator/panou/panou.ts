@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { filter, finalize } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,12 +13,13 @@ import { ActiuneCoordonator, MotivAnulare, StatusActiuneCoordonator } from '../.
 import { mesajEroare } from '../../../core/util/erori-api';
 import { AnulareDialog, DateAnulare } from './anulare-dialog';
 import { ETICHETE_MOTIV_ANULARE, ETICHETE_STATUS } from './etichete';
+import { ScorCoordonatorCaseta } from './scor-coordonator';
 
 const STATUSURI_INCHEIATE: StatusActiuneCoordonator[] = ['NEVALIDATA', 'VALIDATA', 'ANULATA'];
 
 @Component({
   selector: 'app-panou-coordonator',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatProgressBarModule, ScorCoordonatorCaseta],
   templateUrl: './panou.html',
   styleUrl: './panou.scss'
 })
@@ -52,8 +53,12 @@ export class PanouCoordonator implements OnInit {
     this.incarca();
   }
 
+  private readonly casetaScor = viewChild(ScorCoordonatorCaseta);
+
   protected incarca(): void {
     this.eroare.set(null);
+    // o anulare poate schimba scorul (anulările tardive intră în promptitudine)
+    this.casetaScor()?.reincarca();
     this.panou.actiuni()
       .pipe(finalize(() => this.seIncarca.set(false)))
       .subscribe({

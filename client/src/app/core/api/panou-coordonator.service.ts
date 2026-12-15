@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ActiuneCoordonator, MotivAnulare, RaspunsAnulare } from '../models/panou-coordonator';
+import { ActiuneCoordonator, MotivAnulare, RaspunsAnulare, ScorCoordonator } from '../models/panou-coordonator';
 
 @Injectable({ providedIn: 'root' })
 export class PanouCoordonatorService {
@@ -9,6 +9,10 @@ export class PanouCoordonatorService {
 
   actiuni(): Observable<ActiuneCoordonator[]> {
     return this.http.get<ActiuneCoordonator[]>('/api/coordonator/actiuni');
+  }
+
+  scor(): Observable<ScorCoordonator> {
+    return this.http.get<ScorCoordonator>('/api/coordonator/scor');
   }
 
   anuleaza(id: string, motiv: MotivAnulare): Observable<RaspunsAnulare> {

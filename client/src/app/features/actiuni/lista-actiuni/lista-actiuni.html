@@ -60,6 +60,19 @@
 </section>
 
 <div class="vedere">
+  @if (!peHarta()) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sortare">
+      <mat-label>Sortare</mat-label>
+      <mat-select [value]="ordonareAleasa()" (valueChange)="schimbaOrdonarea($event)">
+        <mat-option value="relevanta">Relevanță</mat-option>
+        <mat-option value="data">Dată</mat-option>
+        @if (poateApropiere()) {
+          <mat-option value="apropiere">Apropiere</mat-option>
+        }
+        <mat-option value="scor">Scorul coordonatorului</mat-option>
+      </mat-select>
+    </mat-form-field>
+  }
   <mat-button-toggle-group
     [value]="peHarta() ? 'harta' : 'lista'"
     (change)="schimbaVederea($event.value)"
@@ -130,6 +143,7 @@
             </mat-card-content>
 
             <mat-card-actions align="end">
+              <app-insigna-rang class="rang" [scor]="a.scorCoordonator" />
               <a mat-button [routerLink]="['/a', a.slug]">Detalii</a>
             </mat-card-actions>
           </mat-card>

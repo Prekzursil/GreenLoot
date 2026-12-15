@@ -1,0 +1,69 @@
+<mat-card appearance="outlined">
+  <mat-card-content>
+    <h2>Scorul meu de coordonator</h2>
+
+    @if (eroare()) {
+      <p class="explicatie" role="alert">Scorul nu a putut fi încărcat.</p>
+      <button mat-stroked-button type="button" (click)="reincarca()">Încearcă din nou</button>
+    } @else if (scor(); as s) {
+      @if (s.rang === 'NOU') {
+        <p class="valoare">Nou</p>
+        <p class="explicatie">
+          Scorul și rangul apar după 2 acțiuni validate în ultimele 90 de zile.
+          Mai ai nevoie de {{ cuNumar(s.actiuniLipsa ?? 1, 'acțiune validată', 'acțiuni validate') }}.
+        </p>
+      } @else {
+        <p class="valoare">{{ s.scor }} / 100 · {{ eticheta(s.rang) }}</p>
+        <mat-progress-bar mode="determinate" [value]="s.scor" aria-label="Scorul, din 100" />
+        <p class="explicatie">
+          @if (s.rangUrmator) {
+            Încă {{ cuNumar(s.puncteLipsa ?? 1, 'punct', 'puncte') }} până la „{{ eticheta(s.rangUrmator) }}”
+          } @else {
+            Ai rangul maxim. Îl păstrezi cât timp scorul rămâne de cel puțin 80.
+          }
+        </p>
+      }
+
+      <table class="componente">
+        <tr>
+          <th scope="row">Feedback voluntari</th>
+          <td>
+            @if (s.nrNote > 0 && s.notaMedie !== null) {
+              {{ s.notaMedie | number: '1.1-1' }} / 5
+            } @else {
+              fără evaluări
+            }
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">Rata de prezență</th>
+          <td>{{ procent(s.componente.prezenta) }}%</td>
+        </tr>
+        <tr>
+          <th scope="row">Validare la timp</th>
+          <td>{{ procent(s.componente.promptitudine) }}%</td>
+        </tr>
+        <tr>
+          <th scope="row">Voluntari care revin</th>
+          <td>{{ procent(s.componente.revenire) }}%</td>
+        </tr>
+        <tr>
+          <th scope="row">Acțiuni validate (90 de zile)</th>
+          <td>{{ s.nrActiuniValidate }}</td>
+        </tr>
+      </table>
+
+      <details>
+        <summary>Cum se calculează?</summary>
+        <p>
+          Scorul (0–100) ține cont de ultimele 90 de zile: feedbackul voluntarilor 30%, rata de prezență 20%,
+          validarea în cel mult 7 zile, cu cantități, 20%, voluntarii care revin (în ultimul an) 15% și
+          numărul de acțiuni validate 15%. Rangurile: Grădinar sub 60, Silvicultor de la 60,
+          Păzitor al pădurii de la 80.
+        </p>
+      </details>
+    } @else {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </mat-card-content>
+</mat-card>

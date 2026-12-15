@@ -1,5 +1,7 @@
-﻿using GreenLoot.Application.Common;
+﻿using GreenLoot.Application.Auth;
+using GreenLoot.Application.Common;
 using GreenLoot.Domain.Entities;   
+using GreenLoot.Domain.Entities.Vederi;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,47 +9,56 @@ namespace GreenLoot.Application.Actiuni;
 
 public interface IActiuniService
 {
-    Task<PaginaRezultate<ActiuneSumarDto>> ListaAsync(ActiuniFiltru filtru, CancellationToken ct);
+    Task<PaginaRezultate<ActiuneSumarDto>> ListaAsync(ActiuniFiltru filtru, Guid? utilizatorId, CancellationToken ct);
     Task<ActiuniPeHartaDto> HartaAsync(ActiuniFiltru filtru, CancellationToken ct);
     Task<ActiuneDetaliiDto?> DetaliiAsync(string slug, Guid? voluntarId, CancellationToken ct);
 }
 
-public class ActiuniService(IGreenLootDbContext db) : IActiuniService
+public class ActiuniService(IGreenLootDbContext db, IConturiService conturi) : IActiuniService
 {
     private const int MaximPeHarta = 500;
 
-    public async Task<PaginaRezultate<ActiuneSumarDto>> ListaAsync(ActiuniFiltru filtru, CancellationToken ct)
+    public async Task<PaginaRezultate<ActiuneSumarDto>> ListaAsync(ActiuniFiltru filtru, Guid? utilizatorId, CancellationToken ct)
     {
         var interogare = Disponibile(filtru);
 
         var total = await interogare.CountAsync(ct);
+        var scoruri = await ScoruriAsync(ct);
+        var ordonare = filtru.Ordonare ?? OrdonareActiuni.Relevanta;
 
-        var elemente = await interogare
-            .OrderBy(a => a.Inceput)
-            .Skip((filtru.Pagina - 1) * filtru.DimensiunePagina)
-            .Take(filtru.DimensiunePagina)
-            .Select(a => new ActiuneSumarDto
-            {
-                Id = a.Id,
-                Slug = a.Slug,
-                Titlu = a.Titlu,
-                OrasId = a.OrasId,
-                Oras = a.Oras.Nume,
-                RegiuneId = a.Oras.RegiuneId,
-                Regiune = a.Oras.Regiune.Nume,
-                Inceput = a.Inceput,
-                Sfarsit = a.Sfarsit,
-                NrLocuri = a.NrLocuri,
-                LocuriLibere = a.NrLocuri - a.Inscrieri.Count(i => i.Status == StatusInscriere.INSCRIS),
-                Materiale = a.Materiale.Select(m => m.Material.Denumire).ToList(),
-                Organizatie = a.Coordonator.Institutie.Denumire
-            })
-            .ToListAsync(ct);
+        List<ActiuneSumarDto> elemente;
+        if (ordonare == OrdonareActiuni.Data)
+        {
+            elemente = await CaSumar(interogare
+                    .OrderBy(a => a.Inceput)
+                    .Skip((filtru.Pagina - 1) * filtru.DimensiunePagina)
+                    .Take(filtru.DimensiunePagina))
+                .ToListAsync(ct);
+        }
+        else
+        {
+            // relevanța și distanța se calculează în memorie, pe acțiunile care trec de filtre
+            var candidati = await interogare
+                .Select(a => new OrdonareActiuni.Candidat(a.Id, a.Inceput, a.Lat, a.Lng, a.CoordonatorId))
+                .ToListAsync(ct);
+            var origine = utilizatorId is Guid id ? await OrasulUtilizatoruluiAsync(id, ct) : null;
+
+            var iduri = OrdonareActiuni
+                .Ordoneaza(candidati, ordonare, origine, scoruri.ToDictionary(x => x.Key, x => x.Value.Scor), DateTime.UtcNow)
+                .Skip((filtru.Pagina - 1) * filtru.DimensiunePagina)
+                .Take(filtru.DimensiunePagina)
+                .ToList();
+
+            var dupaId = (await CaSumar(interogare.Where(a => EF.Constant(iduri).Contains(a.Id))).ToListAsync(ct))
+                .ToDictionary(e => e.Id);
+            elemente = iduri.Where(dupaId.ContainsKey).Select(i => dupaId[i]).ToList();
+        }
 
         foreach (var e in elemente)
         {
             e.Inceput = e.Inceput.LaUtc();
             e.Sfarsit = e.Sfarsit.LaUtc();
+            e.ScorCoordonator = ScorScurt(scoruri, e.CoordonatorId);
         }
 
         return new PaginaRezultate<ActiuneSumarDto>
@@ -57,6 +68,47 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
             Pagina = filtru.Pagina,
             DimensiunePagina = filtru.DimensiunePagina
         };
+    }
+
+    private static IQueryable<ActiuneSumarDto> CaSumar(IQueryable<Actiune> interogare) =>
+        interogare.Select(a => new ActiuneSumarDto
+        {
+            Id = a.Id,
+            Slug = a.Slug,
+            Titlu = a.Titlu,
+            OrasId = a.OrasId,
+            Oras = a.Oras.Nume,
+            RegiuneId = a.Oras.RegiuneId,
+            Regiune = a.Oras.Regiune.Nume,
+            Inceput = a.Inceput,
+            Sfarsit = a.Sfarsit,
+            NrLocuri = a.NrLocuri,
+            LocuriLibere = a.NrLocuri - a.Inscrieri.Count(i => i.Status == StatusInscriere.INSCRIS),
+            Materiale = a.Materiale.Select(m => m.Material.Denumire).ToList(),
+            Organizatie = a.Coordonator.Institutie.Denumire,
+            CoordonatorId = a.CoordonatorId
+        });
+
+    // un rând pe coordonator aprobat; view-ul le calculează oricum pe toate
+    private async Task<Dictionary<Guid, ScorCoordonator>> ScoruriAsync(CancellationToken ct) =>
+        await db.ScoruriCoordonatori.AsNoTracking().ToDictionaryAsync(s => s.CoordonatorId, ct);
+
+    private static ScorCoordonatorScurtDto ScorScurt(IReadOnlyDictionary<Guid, ScorCoordonator> scoruri, Guid coordonatorId) =>
+        scoruri.TryGetValue(coordonatorId, out var s)
+            ? new ScorCoordonatorScurtDto { Rang = s.Rang.ToString(), Scor = s.Scor, NotaMedie = s.NotaMedie, NrNote = s.NrNote }
+            : new ScorCoordonatorScurtDto();
+
+    private async Task<(double Lat, double Lng)?> OrasulUtilizatoruluiAsync(Guid utilizatorId, CancellationToken ct)
+    {
+        var date = await conturi.DateConturiAsync([utilizatorId], ct);
+        if (!date.TryGetValue(utilizatorId, out var cont))
+            return null;
+
+        var oras = await db.Orase.AsNoTracking()
+            .Where(o => o.Id == cont.OrasId)
+            .Select(o => new { o.Lat, o.Lng })
+            .FirstOrDefaultAsync(ct);
+        return oras is null ? null : ((double)oras.Lat, (double)oras.Lng);
     }
 
     public async Task<ActiuniPeHartaDto> HartaAsync(ActiuniFiltru filtru, CancellationToken ct)
@@ -142,6 +194,7 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
                 LocuriLibere = a.NrLocuri - a.Inscrieri.Count(i => i.Status == StatusInscriere.INSCRIS),
                 Materiale = a.Materiale.Select(m => m.Material.Denumire).ToList(),
                 Organizatie = a.Coordonator.Institutie.Denumire,
+                CoordonatorId = a.CoordonatorId,
                 Descriere = a.Descriere,
                 Instructiuni = a.Instructiuni,
                 Echipament = a.Echipament,
@@ -161,6 +214,11 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
 
         rezultat.Inceput = rezultat.Inceput.LaUtc();
         rezultat.Sfarsit = rezultat.Sfarsit.LaUtc();
+
+        var scor = await db.ScoruriCoordonatori.AsNoTracking()
+            .Where(x => x.CoordonatorId == rezultat.CoordonatorId)
+            .ToListAsync(ct);
+        rezultat.ScorCoordonator = ScorScurt(scor.ToDictionary(x => x.CoordonatorId), rezultat.CoordonatorId);
 
         if (voluntarId is Guid v)
         {

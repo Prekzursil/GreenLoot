@@ -15,9 +15,11 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { ActiuniService } from '../../../core/api/actiuni.service';
 import { RegiuniService } from '../../../core/api/regiuni.service';
-import { ActiuneSumar, FiltreActiuni, Pagina } from '../../../core/models/actiune';
+import { ActiuneSumar, FiltreActiuni, OrdonareActiuni, Pagina } from '../../../core/models/actiune';
 import { culoareMaterial, dataIso } from '../../../core/util/materiale';
 import { HartaActiuni } from '../harta-actiuni/harta-actiuni';
+import { AuthService } from '../../../core/auth/auth.service';
+import { InsignaRang } from '../../../shared/insigna-rang/insigna-rang';
 
 @Component({
   selector: 'app-lista-actiuni',
@@ -25,7 +27,7 @@ import { HartaActiuni } from '../harta-actiuni/harta-actiuni';
     DatePipe, RouterLink, ReactiveFormsModule,
     MatCardModule, MatFormFieldModule, MatSelectModule, MatDatepickerModule, MatInputModule,
     MatButtonModule, MatIconModule, MatPaginatorModule, MatProgressBarModule,
-    MatButtonToggleModule, HartaActiuni
+    MatButtonToggleModule, HartaActiuni, InsignaRang
   ],
   templateUrl: './lista-actiuni.html',
   styleUrl: './lista-actiuni.scss'
@@ -42,6 +44,17 @@ export class ListaActiuni {
   readonly pana = input<string>();
   readonly pagina = input<string>();
   readonly vedere = input<string>();
+  readonly ordonare = input<string>();
+
+  // apropierea se calculează față de orașul din cont, deci doar pentru utilizatorii logați
+  readonly poateApropiere = inject(AuthService).esteLogat;
+
+  readonly ordonareAleasa = computed<OrdonareActiuni>(() => {
+    const o = this.ordonare();
+    if (o === 'data' || o === 'scor') return o;
+    if (o === 'apropiere') return this.poateApropiere() ? 'apropiere' : 'data';
+    return 'relevanta';
+  });
 
   readonly peHarta = computed(() => this.vedere() === 'harta');
 
@@ -52,6 +65,7 @@ export class ListaActiuni {
     orasId: this.numar(this.oras()),
     dataDe: this.de() || undefined,
     dataPana: this.pana() || undefined,
+    ordonare: this.ordonareAleasa() === 'relevanta' ? undefined : this.ordonareAleasa(),
     pagina: this.numar(this.pagina()) ?? 1,
     dimensiunePagina: this.dimensiunePagina
   }));
@@ -134,8 +148,15 @@ export class ListaActiuni {
     this.navigheaza({ vedere: vedere === 'harta' ? 'harta' : null });
   }
 
+  schimbaOrdonarea(ordonare: OrdonareActiuni): void {
+    this.navigheaza({ ordonare: ordonare === 'relevanta' ? null : ordonare, pagina: null });
+  }
+
   reseteaza(): void {
-    this.router.navigate([], { queryParams: this.peHarta() ? { vedere: 'harta' } : {} });
+    const pastrate: Record<string, string> = {};
+    if (this.peHarta()) pastrate['vedere'] = 'harta';
+    if (this.ordonareAleasa() !== 'relevanta') pastrate['ordonare'] = this.ordonareAleasa();
+    this.router.navigate([], { queryParams: pastrate });
   }
 
   dataDin(iso?: string): Date | null {

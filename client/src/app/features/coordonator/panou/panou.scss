@@ -5,9 +5,30 @@
 }
 
 .pagina {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 16px;
+}
+
+.continut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+.coloana-scor {
+  margin-top: 24px;
+}
+
+@media (max-width: 900px) {
+  .continut {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coloana-scor {
+    order: -1;
+  }
 }
 
 .antet {
