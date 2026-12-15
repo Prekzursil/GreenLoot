@@ -1282,7 +1282,7 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                             Id = 3,
                             Activa = true,
                             Nume = "Sudul Transilvaniei",
-                            Populatie = 2270000
+                            Populatie = 2110000
                         },
                         new
                         {

@@ -8,36 +8,17 @@ namespace GreenLoot.Application.Actiuni;
 public interface IActiuniService
 {
     Task<PaginaRezultate<ActiuneSumarDto>> ListaAsync(ActiuniFiltru filtru, CancellationToken ct);
+    Task<ActiuniPeHartaDto> HartaAsync(ActiuniFiltru filtru, CancellationToken ct);
     Task<ActiuneDetaliiDto?> DetaliiAsync(string slug, Guid? voluntarId, CancellationToken ct);
 }
 
 public class ActiuniService(IGreenLootDbContext db) : IActiuniService
 {
+    private const int MaximPeHarta = 500;
+
     public async Task<PaginaRezultate<ActiuneSumarDto>> ListaAsync(ActiuniFiltru filtru, CancellationToken ct)
     {
-        var acum = DateTime.UtcNow;
-
-        var interogare = db.Actiuni.AsNoTracking()
-            .Where(a => a.Status == StatusActiune.APROBATA && a.Inceput > acum);
-
-        if (filtru.RegiuneId is int regiuneId)
-            interogare = interogare.Where(a => a.Oras.RegiuneId == regiuneId);
-
-        if (filtru.OrasId is int orasId)
-            interogare = interogare.Where(a => a.OrasId == orasId);
-
-        if (filtru.DataDe is DateOnly de)
-        {
-            var deLa = de.ToDateTime(TimeOnly.MinValue);
-            interogare = interogare.Where(a => a.Inceput >= deLa);
-        }
-
-        if (filtru.DataPana is DateOnly pana)
-        {
-            
-            var panaLa = pana.AddDays(1).ToDateTime(TimeOnly.MinValue);
-            interogare = interogare.Where(a => a.Inceput < panaLa);
-        }
+        var interogare = Disponibile(filtru);
 
         var total = await interogare.CountAsync(ct);
 
@@ -76,6 +57,69 @@ public class ActiuniService(IGreenLootDbContext db) : IActiuniService
             Pagina = filtru.Pagina,
             DimensiunePagina = filtru.DimensiunePagina
         };
+    }
+
+    public async Task<ActiuniPeHartaDto> HartaAsync(ActiuniFiltru filtru, CancellationToken ct)
+    {
+        var interogare = Disponibile(filtru);
+
+        var total = await interogare.CountAsync(ct);
+
+        var elemente = await interogare
+            .OrderBy(a => a.Inceput)
+            .Take(MaximPeHarta)
+            .Select(a => new ActiunePeHartaDto
+            {
+                Id = a.Id,
+                Slug = a.Slug,
+                Titlu = a.Titlu,
+                OrasId = a.OrasId,
+                Oras = a.Oras.Nume,
+                RegiuneId = a.Oras.RegiuneId,
+                Regiune = a.Oras.Regiune.Nume,
+                Inceput = a.Inceput,
+                Sfarsit = a.Sfarsit,
+                Lat = a.Lat,
+                Lng = a.Lng
+            })
+            .ToListAsync(ct);
+
+        foreach (var e in elemente)
+        {
+            e.Inceput = e.Inceput.LaUtc();
+            e.Sfarsit = e.Sfarsit.LaUtc();
+        }
+
+        return new ActiuniPeHartaDto { Elemente = elemente, Total = total };
+    }
+
+    // aceleași acțiuni ca în listă: aprobate, care nu au început încă, după filtrele alese
+    private IQueryable<Actiune> Disponibile(ActiuniFiltru filtru)
+    {
+        var acum = DateTime.UtcNow;
+
+        var interogare = db.Actiuni.AsNoTracking()
+            .Where(a => a.Status == StatusActiune.APROBATA && a.Inceput > acum);
+
+        if (filtru.RegiuneId is int regiuneId)
+            interogare = interogare.Where(a => a.Oras.RegiuneId == regiuneId);
+
+        if (filtru.OrasId is int orasId)
+            interogare = interogare.Where(a => a.OrasId == orasId);
+
+        if (filtru.DataDe is DateOnly de)
+        {
+            var deLa = de.ToDateTime(TimeOnly.MinValue);
+            interogare = interogare.Where(a => a.Inceput >= deLa);
+        }
+
+        if (filtru.DataPana is DateOnly pana)
+        {
+            var panaLa = pana.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            interogare = interogare.Where(a => a.Inceput < panaLa);
+        }
+
+        return interogare;
     }
 
     public async Task<ActiuneDetaliiDto?> DetaliiAsync(string slug, Guid? voluntarId, CancellationToken ct)

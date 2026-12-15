@@ -59,68 +59,89 @@
   }
 </section>
 
-@if (seIncarca()) {
-  <mat-progress-bar mode="indeterminate" />
-}
+<div class="vedere">
+  <mat-button-toggle-group
+    [value]="peHarta() ? 'harta' : 'lista'"
+    (change)="schimbaVederea($event.value)"
+    hideSingleSelectionIndicator
+    aria-label="Mod de afișare">
+    <mat-button-toggle value="lista"><mat-icon>view_list</mat-icon> Listă</mat-button-toggle>
+    <mat-button-toggle value="harta"><mat-icon>map</mat-icon> Hartă</mat-button-toggle>
+  </mat-button-toggle-group>
+</div>
 
-@if (eroare()) {
-  <p class="mesaj">Acțiunile nu au putut fi încărcate. Încearcă din nou.</p>
-} @else if (rezultat(); as r) {
-  @if (r.total === 0) {
-    <p class="mesaj">Nu există acțiuni pentru filtrele alese.</p>
-  } @else {
-    <p class="total">{{ r.total }} {{ r.total === 1 ? 'acțiune' : 'acțiuni' }}</p>
+@if (peHarta()) {
+  @defer {
+    <app-harta-actiuni [filtre]="filtre()" />
+  } @loading (minimum 200ms) {
+    <mat-progress-bar mode="indeterminate" />
+  } @error {
+    <p class="mesaj">Harta nu a putut fi încărcată. Reîncarcă pagina.</p>
+  }
+} @else {
+  @if (seIncarca()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
 
-    <!-- Carduri -->
-    <section class="carduri">
-      @for (a of r.elemente; track a.id) {
-        <mat-card appearance="outlined" class="card">
-          <mat-card-header>
-            <mat-card-title>
-              <a [routerLink]="['/a', a.slug]">{{ a.titlu }}</a>
-            </mat-card-title>
-            <mat-card-subtitle>{{ a.organizatie }}</mat-card-subtitle>
-          </mat-card-header>
+  @if (eroare()) {
+    <p class="mesaj">Acțiunile nu au putut fi încărcate. Încearcă din nou.</p>
+  } @else if (rezultat(); as r) {
+    @if (r.total === 0) {
+      <p class="mesaj">Nu există acțiuni pentru filtrele alese.</p>
+    } @else {
+      <p class="total">{{ r.total }} {{ r.total === 1 ? 'acțiune' : 'acțiuni' }}</p>
 
-          <mat-card-content>
-            <p class="rand">
-              <mat-icon inline>place</mat-icon>
-              {{ a.oras }}, {{ a.regiune }}
-            </p>
-            <p class="rand">
-              <mat-icon inline>event</mat-icon>
-              {{ a.inceput | date: 'EEEE, d MMMM y, HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }}
-            </p>
-            <p class="rand" [class.plin]="a.locuriLibere === 0">
-              <mat-icon inline>group</mat-icon>
-              @if (a.locuriLibere === 0) {
-                Nu mai sunt locuri
-              } @else {
-                {{ a.locuriLibere }} locuri libere din {{ a.nrLocuri }}
-              }
-            </p>
-            <div class="materiale">
-              @for (m of a.materiale; track m) {
-                <span class="material" [style.border-color]="culoareMaterial(m)">
-                  <span class="punct" [style.background]="culoareMaterial(m)"></span>
-                  {{ m }}
-                </span>
-              }
-            </div>
-          </mat-card-content>
+      <!-- Carduri -->
+      <section class="carduri">
+        @for (a of r.elemente; track a.id) {
+          <mat-card appearance="outlined" class="card">
+            <mat-card-header>
+              <mat-card-title>
+                <a [routerLink]="['/a', a.slug]">{{ a.titlu }}</a>
+              </mat-card-title>
+              <mat-card-subtitle>{{ a.organizatie }}</mat-card-subtitle>
+            </mat-card-header>
 
-          <mat-card-actions align="end">
-            <a mat-button [routerLink]="['/a', a.slug]">Detalii</a>
-          </mat-card-actions>
-        </mat-card>
-      }
-    </section>
+            <mat-card-content>
+              <p class="rand">
+                <mat-icon inline>place</mat-icon>
+                {{ a.oras }}, {{ a.regiune }}
+              </p>
+              <p class="rand">
+                <mat-icon inline>event</mat-icon>
+                {{ a.inceput | date: 'EEEE, d MMMM y, HH:mm' }} – {{ a.sfarsit | date: 'HH:mm' }}
+              </p>
+              <p class="rand" [class.plin]="a.locuriLibere === 0">
+                <mat-icon inline>group</mat-icon>
+                @if (a.locuriLibere === 0) {
+                  Nu mai sunt locuri
+                } @else {
+                  {{ a.locuriLibere }} locuri libere din {{ a.nrLocuri }}
+                }
+              </p>
+              <div class="materiale">
+                @for (m of a.materiale; track m) {
+                  <span class="material" [style.border-color]="culoareMaterial(m)">
+                    <span class="punct" [style.background]="culoareMaterial(m)"></span>
+                    {{ m }}
+                  </span>
+                }
+              </div>
+            </mat-card-content>
 
-    <mat-paginator
-      [length]="r.total"
-      [pageSize]="r.dimensiunePagina"
-      [pageIndex]="r.pagina - 1"
-      [hidePageSize]="true"
-      (page)="schimbaPagina($event)" />
+            <mat-card-actions align="end">
+              <a mat-button [routerLink]="['/a', a.slug]">Detalii</a>
+            </mat-card-actions>
+          </mat-card>
+        }
+      </section>
+
+      <mat-paginator
+        [length]="r.total"
+        [pageSize]="r.dimensiunePagina"
+        [pageIndex]="r.pagina - 1"
+        [hidePageSize]="true"
+        (page)="schimbaPagina($event)" />
+    }
   }
 }

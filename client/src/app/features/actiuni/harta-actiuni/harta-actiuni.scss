@@ -1,0 +1,24 @@
+:host {
+  display: block;
+}
+
+.total,
+.mesaj p {
+  color: #555;
+  margin: 8px 0 16px;
+}
+
+.mesaj {
+  margin-top: 16px;
+}
+
+.zona-harta app-harta {
+  height: 520px;
+  max-height: 65vh;
+  min-height: 300px;
+  margin-bottom: 16px;
+}
+
+.ascunsa {
+  display: none;
+}

@@ -488,9 +488,10 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
 
         b.Entity<Regiune>().HasData(
             // populația aproximativă (recensământul 2021), pentru clasamentul per capita (3.5.8)
+            // județele fiecărei regiuni sunt în client/public/harta/regiuni.geojson ('judete')
             new Regiune { Id = 1, Nume = "Muntenia", Populatie = 5_800_000 },
             new Regiune { Id = 2, Nume = "Oltenia", Populatie = 1_870_000 },
-            new Regiune { Id = 3, Nume = "Sudul Transilvaniei", Populatie = 2_270_000 },
+            new Regiune { Id = 3, Nume = "Sudul Transilvaniei", Populatie = 2_110_000 },
             new Regiune { Id = 4, Nume = "Dobrogea", Populatie = 850_000 }
         );
 

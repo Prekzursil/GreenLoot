@@ -1,0 +1,172 @@
+// fără încapsulare: elementele sunt create de Leaflet, în afara șablonului Angular
+
+.gl-harta-gazda {
+  display: block;
+  height: 400px;
+}
+
+.gl-harta {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  font: inherit;
+  // ține straturile Leaflet sub meniul lateral și sub bara de sus
+  z-index: 0;
+}
+
+.gl-harta-simplu {
+  background: #f6f9f6;
+}
+
+.gl-harta .leaflet-popup-content {
+  margin: 12px 14px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+// butoiul regiunii
+.gl-butoi {
+  background: none;
+  border: 0;
+}
+
+.gl-butoi svg {
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+.gl-butoi:focus-visible {
+  outline: 2px solid var(--gl-culoare-principala);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.gl-eticheta-regiune {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 2px;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #1f3d1f;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+  pointer-events: none;
+}
+
+// regiunile care nu sunt încă acoperite
+.gl-regiune-curand {
+  background: none;
+  border: 0;
+}
+
+.gl-regiune-curand .gl-eticheta-regiune {
+  top: 0;
+  color: #8a8a8a;
+  font-weight: 500;
+}
+
+.gl-regiune-curand small {
+  display: block;
+  font-size: 10.5px;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.gl-harta-ingusta .gl-butoi svg {
+  transform: scale(0.72);
+}
+
+.gl-harta-ingusta .gl-eticheta-regiune {
+  margin-top: -5px;
+  font-size: 10px;
+}
+
+.gl-harta-ingusta .gl-regiune-curand .gl-eticheta-regiune {
+  margin-top: 0;
+  width: 62px;
+  white-space: normal;
+  font-size: 9px;
+}
+
+.gl-harta-ingusta .gl-regiune-curand small {
+  font-size: 8.5px;
+}
+
+.gl-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gl-popup strong {
+  font-size: 0.95rem;
+}
+
+.gl-popup .gl-a-ta {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--gl-culoare-principala);
+}
+
+.gl-popup span {
+  color: #444;
+}
+
+.gl-popup a {
+  margin-top: 4px;
+  color: var(--gl-culoare-principala);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.gl-popup a:hover,
+.gl-popup a:focus-visible {
+  text-decoration: underline;
+}
+
+// acțiunile, pe harta din pagina Acțiuni
+.gl-punct {
+  background: none;
+  border: 0;
+}
+
+.gl-punct-cerc {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--gl-culoare-principala);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+
+.gl-punct:focus-visible {
+  outline: none;
+}
+
+.gl-punct:focus-visible .gl-punct-cerc {
+  outline: 2px solid #1b5e20;
+  outline-offset: 2px;
+}
+
+.gl-popup-actiune + .gl-popup-actiune {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #e6e6e6;
+}
+
+.gl-popup-actiune {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

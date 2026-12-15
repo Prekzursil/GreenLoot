@@ -47,6 +47,13 @@ export const routes: Routes = [
       import('./features/containerul-meu/containerul-meu').then(m => m.ContainerulMeu)
   },
   {
+    path: 'harta',
+    canActivate: [rolGuard('VOLUNTAR')],
+    title: 'Harta – GreenLoot',
+    loadComponent: () =>
+      import('./features/harta/harta-regiuni').then(m => m.HartaRegiuni)
+  },
+  {
     path: 'coordonator/actiune/noua',
     canActivate: [rolGuard('COORDONATOR')],
     title: 'Propune o acțiune – GreenLoot',
