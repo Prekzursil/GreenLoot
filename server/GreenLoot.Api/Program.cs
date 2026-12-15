@@ -60,11 +60,8 @@ if (app.Environment.IsDevelopment())
         scope.ServiceProvider.GetRequiredService<GreenLootDbContext>().Database.Migrate();
 
         
+        // datele demo pentru Review EPIC 1, doar pe o bază goală (Persistence/DateDemo.cs)
         await DateDemo.InitializeazaAsync(scope.ServiceProvider);
-        await DateDemo.AdaugaDateSprint2Async(scope.ServiceProvider);
-        await DateDemoGamificare.InitializeazaAsync(scope.ServiceProvider);
-        await DateDemoSprint3.InitializeazaAsync(scope.ServiceProvider);
-        await DateDemoGamificare.CompleteazaInsigneAsync(scope.ServiceProvider);
     }
 
     app.MapOpenApi();
