@@ -19,3 +19,22 @@ public class RegiuneClasamentDto
     public long Voluntari12Luni { get; set; }
     public decimal? Procent { get; set; }
 }
+
+// liga nivelului (raport, 3.5.8): voluntarii de același nivel, după XP-ul din luna curentă
+public class LigaDto
+{
+    public string Nivel { get; set; } = "";
+    public DateTime InceputLuna { get; set; }
+    public int NrVoluntari { get; set; }
+    public List<LocLigaDto> Primii { get; set; } = new();
+    public LocLigaDto Eu { get; set; } = new();
+}
+
+// doar inițialele (minimizarea datelor, CT-R1)
+public class LocLigaDto
+{
+    public int Pozitie { get; set; }
+    public string Initiale { get; set; } = "";
+    public int Xp { get; set; }
+    public bool EsteEu { get; set; }
+}

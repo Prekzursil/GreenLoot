@@ -23,3 +23,18 @@ export interface ProprietatiContur {
 }
 
 export type ContururiRegiuni = FeatureCollection<Polygon | MultiPolygon, ProprietatiContur>;
+
+export interface LocLiga {
+  pozitie: number;
+  initiale: string;
+  xp: number;
+  esteEu: boolean;
+}
+
+export interface Liga {
+  nivel: string;
+  inceputLuna: string;
+  nrVoluntari: number;
+  primii: LocLiga[];
+  eu: LocLiga;
+}

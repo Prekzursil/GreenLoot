@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, shareReplay } from 'rxjs';
-import { ContururiRegiuni, RegiuneClasament } from '../models/clasament';
+import { ContururiRegiuni, Liga, RegiuneClasament } from '../models/clasament';
 
 @Injectable({ providedIn: 'root' })
 export class ClasamenteService {
@@ -12,6 +12,10 @@ export class ClasamenteService {
 
   regiuni(): Observable<RegiuneClasament[]> {
     return this.http.get<RegiuneClasament[]>('/api/clasamente/regiuni');
+  }
+
+  liga(): Observable<Liga> {
+    return this.http.get<Liga>('/api/clasamente/liga');
   }
 
   contururi(): Observable<ContururiRegiuni> {

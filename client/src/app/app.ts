@@ -57,6 +57,7 @@ export class App {
     { eticheta: 'Acțiunile mele', ruta: '/actiunile-mele', icon: 'event', roluri: ['VOLUNTAR'] },
     { eticheta: 'Containerul meu', ruta: '/containerul-meu', icon: 'recycling', roluri: ['VOLUNTAR'] },
     { eticheta: 'Harta', ruta: '/harta', icon: 'map', roluri: ['VOLUNTAR'] },
+    { eticheta: 'Clasamente', ruta: '/clasamente', icon: 'leaderboard', roluri: ['VOLUNTAR'] },
     { eticheta: 'Panoul meu', ruta: '/coordonator', icon: 'dashboard', roluri: ['COORDONATOR'] },
     { eticheta: 'Moderare', ruta: '/admin/moderare', icon: 'fact_check', roluri: ['ADMIN'] }
   ];

@@ -54,6 +54,13 @@ export const routes: Routes = [
       import('./features/harta/harta-regiuni').then(m => m.HartaRegiuni)
   },
   {
+    path: 'clasamente',
+    canActivate: [rolGuard('VOLUNTAR')],
+    title: 'Clasamente – GreenLoot',
+    loadComponent: () =>
+      import('./features/clasamente/clasamente').then(m => m.Clasamente)
+  },
+  {
     path: 'coordonator/actiune/noua',
     canActivate: [rolGuard('COORDONATOR')],
     title: 'Propune o acțiune – GreenLoot',
