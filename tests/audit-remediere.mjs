@@ -346,6 +346,9 @@ async function main() {
   verifica('Cinci parole curente greșite -> respinse, dar fără 429', incercari.every(s => s >= 400 && s < 500 && s !== 429), incercari.join(','));
   r = await schimba('Gresita-12345a!');
   verifica('A șasecea încercare greșită -> 429 (limita pe cont)', r.status === 429, scurt(r));
+  verifica('429 limitii pe cont vine cu Retry-After: un număr de secunde între 1 și 600 (fereastra de 10 minute)',
+    r.status === 429 && /^\d+$/.test(r.retryAfter ?? '') && Number(r.retryAfter) >= 1 && Number(r.retryAfter) <= 600,
+    `Retry-After: ${r.retryAfter}`);
   r = await api('PUT', '/api/cont/parola', { token: parola.token, body: { parolaCurenta: PAROLA_NOUA, parolaNoua: 'Alta-Parola-12345!' } });
   verifica('Cât fereastra e activă, și parola bună e refuzată cu 429', r.status === 429, scurt(r));
   r = await api('PUT', '/api/cont/parola', { token: parola.token, body: { parolaCurenta: 'A1a-'.repeat(33), parolaNoua: PAROLA_NOUA } });
@@ -364,6 +367,26 @@ async function main() {
     verifica('Zece parole curente greșite trimise odată: cel mult cinci ajung la verificare, restul primesc 429',
       verificate >= 1 && verificate <= 5 && limitate === 10 - verificate && !altele,
       `${verificate} verificate, ${limitate} limitate (429), alte răspunsuri: ${altele || 'none'}`);
+  }
+
+  // o parolă nouă refuzată de reguli, cu parola curentă corectă, nu e o încercare de ghicire a parolei
+  // curente: locul se eliberează, deci nici după șase astfel de cereri contul nu e limitat (același cont ca
+  // la verificarea enumerării, care nu a folosit până acum schimbarea parolei)
+  {
+    const respinse = [];
+    for (let i = 0; i < 6; i++) {
+      respinse.push(await api('PUT', '/api/cont/parola', {
+        token: existent.token, body: { parolaCurenta: PAROLA_NOUA, parolaNoua: 'FaraCifra-!' }
+      }));
+    }
+    verifica('Șase parole noi refuzate de reguli, cu parola curentă corectă -> câte un 400 pe „parolaNoua”, niciodată 429',
+      respinse.every(x => x.status === 400 && areEroare(x, 'parolaNoua') && !areEroare(x, 'parolaCurenta')),
+      respinse.map(x => x.status).join(','));
+    r = await api('PUT', '/api/cont/parola', {
+      token: existent.token, body: { parolaCurenta: 'Gresita-12345a!', parolaNoua: PAROLA_NOUA }
+    });
+    verifica('După ele o parolă curentă greșită mai trece de limită (400 pe „parolaCurenta”, nu 429)',
+      r.status === 400 && areEroare(r, 'parolaCurenta'), scurt(r));
   }
 
   if (process.env.CHEIE_API && process.env.CHEIE_VECHE) {

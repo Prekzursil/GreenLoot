@@ -63,7 +63,9 @@ render_nginx() {
 render_nginx || die "the nginx configuration was refused (see the lines above)"
 
 # ---------------------------------------------------------------- 1. secrets
-# Precedence: environment -> persisted file (same datadir volume) -> generated.
+# Precedence: a database that already exists keeps the values stored next to it (same datadir
+# volume) and ignores the environment; without one, the environment wins; what is still missing
+# is generated.
 rand() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 
 rand_password() {  # D1a- + 16 random characters + ! : upper case, lower case, digit and symbol (the account password policy)

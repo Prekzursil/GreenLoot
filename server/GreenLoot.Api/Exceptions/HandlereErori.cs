@@ -39,14 +39,25 @@ internal static class ProblemaApi
     }
 }
 
-// o regulă de afaceri încălcată: răspunde cu statusul regulii și cu mesajul ei
+// o regulă de afaceri încălcată: răspunde cu statusul regulii și cu mesajul ei. La 429 regulile care știu
+// cât trebuie așteptat spun asta și prin Retry-After, ca limita pe adresă de proveniență
 public sealed class HandlerEroareReguliAfaceri(IProblemDetailsService probleme) : IExceptionHandler
 {
     public ValueTask<bool> TryHandleAsync(
-        HttpContext httpContext, Exception exception, CancellationToken cancellationToken) =>
-        exception is EroareRegulaAfaceri eroare
-            ? ProblemaApi.ScrieAsync(probleme, httpContext, exception, eroare.StatusCode, eroare.Message, eroare.Message)
-            : ValueTask.FromResult(false);
+        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        if (exception is not EroareRegulaAfaceri eroare)
+        {
+            return ValueTask.FromResult(false);
+        }
+
+        if (eroare.StatusCode == StatusCodes.Status429TooManyRequests && eroare.ReincearcaDupa is { } asteptare)
+        {
+            httpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(asteptare.TotalSeconds)).ToString();
+        }
+
+        return ProblemaApi.ScrieAsync(probleme, httpContext, exception, eroare.StatusCode, eroare.Message, eroare.Message);
+    }
 }
 
 // cont blocat temporar după prea multe parole greșite la autentificare: 423 (Locked) cu mesajul

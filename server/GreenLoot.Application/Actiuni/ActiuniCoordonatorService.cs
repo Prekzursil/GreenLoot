@@ -88,128 +88,136 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db, INotificariServic
     public async Task<RezultatActiune<RaspunsActiune>> ModificaAsync(
         Guid coordonatorId, Guid actiuneId, ActiuneRequest cerere, CancellationToken ct)
     {
-        var actiune = await db.Actiuni
-            .Include(a => a.Materiale)
-            .SingleOrDefaultAsync(a => a.Id == actiuneId, ct);
-
-        if (actiune is null)
-            return RezultatActiune<RaspunsActiune>.Negasita();
-
-        if (actiune.CoordonatorId != coordonatorId)
-            return RezultatActiune<RaspunsActiune>.Interzis("Nu poți modifica acțiunea altui coordonator.");
-
-        if (actiune.Status is not (StatusActiune.PROPUSA or StatusActiune.RESPINSA or StatusActiune.APROBATA))
-            return RezultatActiune<RaspunsActiune>.Conflict(
-                "Acțiunea nu mai poate fi modificată în starea în care se află.");
-
-
-        // o acțiune aprobată care a început nu se mai modifică
-        if (actiune.Status == StatusActiune.APROBATA && actiune.Inceput <= DateTime.UtcNow)
-            return RezultatActiune<RaspunsActiune>.Conflict(
-                "Acțiunea a început deja și nu mai poate fi modificată.");
-
-        Normalizeaza(cerere);
-        var erori = await ValideazaAsync(cerere, actiune.Id, ct);
-        if (erori.Count > 0)
-            return RezultatActiune<RaspunsActiune>.Invalid(erori);
-
-        var oras = await db.Orase.SingleAsync(o => o.Id == cerere.OrasId, ct);
-
-        // câmpurile care se schimbă, pentru jurnalul de audit (SEC-06)
-        var materialeNoi = cerere.MaterialeIds.Distinct().ToList();
-        var campuri = new List<string>();
-        if (actiune.Titlu != cerere.Titlu) campuri.Add(nameof(ActiuneRequest.Titlu));
-        if (actiune.OrasId != oras.Id) campuri.Add(nameof(ActiuneRequest.OrasId));
-        if (actiune.Descriere != (cerere.Descriere ?? "")) campuri.Add(nameof(ActiuneRequest.Descriere));
-        if (actiune.Instructiuni != cerere.Instructiuni) campuri.Add(nameof(ActiuneRequest.Instructiuni));
-        if (actiune.Echipament != cerere.Echipament) campuri.Add(nameof(ActiuneRequest.Echipament));
-        if (actiune.Tinuta != cerere.Tinuta) campuri.Add(nameof(ActiuneRequest.Tinuta));
-        if (actiune.Lat != (cerere.Lat ?? oras.Lat) || actiune.Lng != (cerere.Lng ?? oras.Lng)) campuri.Add("punctDeIntalnire");
-        if (actiune.Inceput != cerere.Inceput || actiune.Sfarsit != cerere.Sfarsit) campuri.Add("program");
-        if (actiune.NrLocuri != cerere.NrLocuri) campuri.Add(nameof(ActiuneRequest.NrLocuri));
-        if (!actiune.Materiale.Select(m => m.MaterialId).Order().SequenceEqual(materialeNoi.Order()))
-            campuri.Add(nameof(ActiuneRequest.MaterialeIds));
-
-        // valorile de dinainte, pentru notificarea voluntarilor înscriși la o acțiune publicată
-        var publicata = actiune.Status == StatusActiune.APROBATA;
-        var programVechi = (actiune.Inceput, actiune.Sfarsit);
-        var punctVechi = (actiune.OrasId, actiune.Lat, actiune.Lng);
-
-        // la o acțiune publicată, reprogramarea nu poate lăsa un voluntar înscris cu două înscrieri care se
-        // suprapun: aceeași regulă ca la înscriere (CR-1.5, SEC-06)
-        if (publicata && programVechi != (cerere.Inceput, cerere.Sfarsit)
-            && await AreInscrieriSuprapuseAsync(actiune.Id, cerere.Inceput, cerere.Sfarsit, ct))
+        // rândul acțiunii se blochează până la salvare, ca la celelalte scrieri ale ei: numărul celor
+        // înscriși, suprapunerea înscrierilor și starea se citesc abia după ce o înscriere în curs a
+        // terminat (CR-1.5, SEC-06); la o eroare trecătoare totul se reia cu contextul curat
+        return await Tranzactii.CuReincercareAsync(db, async token =>
         {
-            return RezultatActiune<RaspunsActiune>.Conflict(
-                "Acțiunea nu poate fi reprogramată: un voluntar înscris are deja o înscriere care se suprapune cu noul interval.");
-        }
+            var actiune = (await db.Actiuni
+                    .FromSql($"SELECT * FROM actiune WHERE id = {actiuneId} FOR UPDATE")
+                    .Include(a => a.Materiale)
+                    .ToListAsync(token))
+                .SingleOrDefault();
 
-        actiune.Titlu = cerere.Titlu;
-        actiune.OrasId = oras.Id;
-        actiune.Descriere = cerere.Descriere ?? "";
-        actiune.Instructiuni = cerere.Instructiuni;
-        actiune.Echipament = cerere.Echipament;
-        actiune.Tinuta = cerere.Tinuta;
-        actiune.Lat = cerere.Lat ?? oras.Lat;
-        actiune.Lng = cerere.Lng ?? oras.Lng;
-        actiune.Inceput = cerere.Inceput;
-        actiune.Sfarsit = cerere.Sfarsit;
-        actiune.NrLocuri = cerere.NrLocuri;
+            if (actiune is null)
+                return RezultatActiune<RaspunsActiune>.Negasita();
 
-        // slug-ul rămâne la fel, ca să nu se strice linkurile deja trimise
+            if (actiune.CoordonatorId != coordonatorId)
+                return RezultatActiune<RaspunsActiune>.Interzis("Nu poți modifica acțiunea altui coordonator.");
 
-        var deSters = actiune.Materiale.Where(m => !materialeNoi.Contains(m.MaterialId)).ToList();
-        db.ActiuniMateriale.RemoveRange(deSters);
-        foreach (var materialId in materialeNoi.Where(id => actiune.Materiale.All(m => m.MaterialId != id)))
-            db.ActiuniMateriale.Add(new ActiuneMaterial { ActiuneId = actiune.Id, MaterialId = materialId });
+            if (actiune.Status is not (StatusActiune.PROPUSA or StatusActiune.RESPINSA or StatusActiune.APROBATA))
+                return RezultatActiune<RaspunsActiune>.Conflict(
+                    "Acțiunea nu mai poate fi modificată în starea în care se află.");
 
-        // o acțiune respinsă și corectată se retrimite la moderare
-        if (actiune.Status == StatusActiune.RESPINSA)
-        {
-            actiune.Status = StatusActiune.PROPUSA;
-            db.Jurnalizeaza(coordonatorId, OperatiiAudit.RetrimitereActiune, EntitatiAudit.Actiune, actiune.Id);
-        }
 
-        // orice modificare intră în jurnalul de audit, inclusiv la o acțiune aprobată, care rămâne aprobată (SEC-06)
-        db.Jurnalizeaza(coordonatorId, OperatiiAudit.ModificareActiune, EntitatiAudit.Actiune, actiune.Id,
-            new
+            // o acțiune aprobată care a început nu se mai modifică
+            if (actiune.Status == StatusActiune.APROBATA && actiune.Inceput <= DateTime.UtcNow)
+                return RezultatActiune<RaspunsActiune>.Conflict(
+                    "Acțiunea a început deja și nu mai poate fi modificată.");
+
+            Normalizeaza(cerere);
+            var erori = await ValideazaAsync(cerere, actiune.Id, token);
+            if (erori.Count > 0)
+                return RezultatActiune<RaspunsActiune>.Invalid(erori);
+
+            var oras = await db.Orase.SingleAsync(o => o.Id == cerere.OrasId, token);
+
+            // câmpurile care se schimbă, pentru jurnalul de audit (SEC-06)
+            var materialeNoi = cerere.MaterialeIds.Distinct().ToList();
+            var campuri = new List<string>();
+            if (actiune.Titlu != cerere.Titlu) campuri.Add(nameof(ActiuneRequest.Titlu));
+            if (actiune.OrasId != oras.Id) campuri.Add(nameof(ActiuneRequest.OrasId));
+            if (actiune.Descriere != (cerere.Descriere ?? "")) campuri.Add(nameof(ActiuneRequest.Descriere));
+            if (actiune.Instructiuni != cerere.Instructiuni) campuri.Add(nameof(ActiuneRequest.Instructiuni));
+            if (actiune.Echipament != cerere.Echipament) campuri.Add(nameof(ActiuneRequest.Echipament));
+            if (actiune.Tinuta != cerere.Tinuta) campuri.Add(nameof(ActiuneRequest.Tinuta));
+            if (actiune.Lat != (cerere.Lat ?? oras.Lat) || actiune.Lng != (cerere.Lng ?? oras.Lng)) campuri.Add("punctDeIntalnire");
+            if (actiune.Inceput != cerere.Inceput || actiune.Sfarsit != cerere.Sfarsit) campuri.Add("program");
+            if (actiune.NrLocuri != cerere.NrLocuri) campuri.Add(nameof(ActiuneRequest.NrLocuri));
+            if (!actiune.Materiale.Select(m => m.MaterialId).Order().SequenceEqual(materialeNoi.Order()))
+                campuri.Add(nameof(ActiuneRequest.MaterialeIds));
+
+            // valorile de dinainte, pentru notificarea voluntarilor înscriși la o acțiune publicată
+            var publicata = actiune.Status == StatusActiune.APROBATA;
+            var programVechi = (actiune.Inceput, actiune.Sfarsit);
+            var punctVechi = (actiune.OrasId, actiune.Lat, actiune.Lng);
+
+            // la o acțiune publicată, reprogramarea nu poate lăsa un voluntar înscris cu două înscrieri care se
+            // suprapun: aceeași regulă ca la înscriere (CR-1.5, SEC-06)
+            if (publicata && programVechi != (cerere.Inceput, cerere.Sfarsit)
+                && await AreInscrieriSuprapuseAsync(actiune.Id, cerere.Inceput, cerere.Sfarsit, token))
             {
-                status = actiune.Status.ToString(),
-                campuri,
-                inceput = actiune.Inceput,
-                sfarsit = actiune.Sfarsit,
-                nrLocuri = actiune.NrLocuri
-            });
+                return RezultatActiune<RaspunsActiune>.Conflict(
+                    "Acțiunea nu poate fi reprogramată: un voluntar înscris are deja o înscriere care se suprapune cu noul interval.");
+            }
 
-        // la o acțiune publicată, voluntarii înscriși află din notificare că programul sau punctul
-        // de întâlnire s-a schimbat; notificarea se salvează odată cu modificarea
-        if (publicata)
-        {
-            var schimbari = new List<string>();
-            if (programVechi != (actiune.Inceput, actiune.Sfarsit))
-                schimbari.Add($"noul program este {fus.InLocal(actiune.Inceput):dd.MM.yyyy HH:mm}–{fus.InLocal(actiune.Sfarsit):dd.MM.yyyy HH:mm}");
-            if (punctVechi != (actiune.OrasId, actiune.Lat, actiune.Lng))
-                schimbari.Add("punctul de întâlnire a fost schimbat");
+            actiune.Titlu = cerere.Titlu;
+            actiune.OrasId = oras.Id;
+            actiune.Descriere = cerere.Descriere ?? "";
+            actiune.Instructiuni = cerere.Instructiuni;
+            actiune.Echipament = cerere.Echipament;
+            actiune.Tinuta = cerere.Tinuta;
+            actiune.Lat = cerere.Lat ?? oras.Lat;
+            actiune.Lng = cerere.Lng ?? oras.Lng;
+            actiune.Inceput = cerere.Inceput;
+            actiune.Sfarsit = cerere.Sfarsit;
+            actiune.NrLocuri = cerere.NrLocuri;
 
-            if (schimbari.Count > 0)
+            // slug-ul rămâne la fel, ca să nu se strice linkurile deja trimise
+
+            var deSters = actiune.Materiale.Where(m => !materialeNoi.Contains(m.MaterialId)).ToList();
+            db.ActiuniMateriale.RemoveRange(deSters);
+            foreach (var materialId in materialeNoi.Where(id => actiune.Materiale.All(m => m.MaterialId != id)))
+                db.ActiuniMateriale.Add(new ActiuneMaterial { ActiuneId = actiune.Id, MaterialId = materialId });
+
+            // o acțiune respinsă și corectată se retrimite la moderare
+            if (actiune.Status == StatusActiune.RESPINSA)
             {
-                var voluntari = await db.Inscrieri
-                    .Where(i => i.ActiuneId == actiune.Id && i.Status == StatusInscriere.INSCRIS)
-                    .Select(i => i.VoluntarId)
-                    .ToListAsync(ct);
+                actiune.Status = StatusActiune.PROPUSA;
+                db.Jurnalizeaza(coordonatorId, OperatiiAudit.RetrimitereActiune, EntitatiAudit.Actiune, actiune.Id);
+            }
 
-                foreach (var voluntarId in voluntari)
+            // orice modificare intră în jurnalul de audit, inclusiv la o acțiune aprobată, care rămâne aprobată (SEC-06)
+            db.Jurnalizeaza(coordonatorId, OperatiiAudit.ModificareActiune, EntitatiAudit.Actiune, actiune.Id,
+                new
                 {
-                    notificari.Adauga(voluntarId, TipuriNotificare.ActiuneModificata,
-                        $"Acțiunea „{actiune.Titlu}” la care ești înscris a fost modificată: {string.Join(" și ", schimbari)}.",
-                        $"/a/{actiune.Slug}");
+                    status = actiune.Status.ToString(),
+                    campuri,
+                    inceput = actiune.Inceput,
+                    sfarsit = actiune.Sfarsit,
+                    nrLocuri = actiune.NrLocuri
+                });
+
+            // la o acțiune publicată, voluntarii înscriși află din notificare că programul sau punctul
+            // de întâlnire s-a schimbat; notificarea se salvează odată cu modificarea
+            if (publicata)
+            {
+                var schimbari = new List<string>();
+                if (programVechi != (actiune.Inceput, actiune.Sfarsit))
+                    schimbari.Add($"noul program este {fus.InLocal(actiune.Inceput):dd.MM.yyyy HH:mm}–{fus.InLocal(actiune.Sfarsit):dd.MM.yyyy HH:mm}");
+                if (punctVechi != (actiune.OrasId, actiune.Lat, actiune.Lng))
+                    schimbari.Add("punctul de întâlnire a fost schimbat");
+
+                if (schimbari.Count > 0)
+                {
+                    var voluntari = await db.Inscrieri
+                        .Where(i => i.ActiuneId == actiune.Id && i.Status == StatusInscriere.INSCRIS)
+                        .Select(i => i.VoluntarId)
+                        .ToListAsync(token);
+
+                    foreach (var voluntarId in voluntari)
+                    {
+                        notificari.Adauga(voluntarId, TipuriNotificare.ActiuneModificata,
+                            $"Acțiunea „{actiune.Titlu}” la care ești înscris a fost modificată: {string.Join(" și ", schimbari)}.",
+                            $"/a/{actiune.Slug}");
+                    }
                 }
             }
-        }
 
-        await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(token);
 
-        return RezultatActiune<RaspunsActiune>.Ok(Raspuns(actiune));
+            return RezultatActiune<RaspunsActiune>.Ok(Raspuns(actiune));
+        }, ct);
     }
 
     public async Task<RezultatActiune<ActiuneFormularDto>> PentruFormularAsync(

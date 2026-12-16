@@ -11,9 +11,14 @@ public class EroareRegulaAfaceri(string mesaj, int statusCode = 409) : Exception
     // același status, sub numele românesc
     public int StatusHttp => StatusCode;
 
+    // cât trebuie așteptat înainte de o nouă încercare la statusul 429; ajunge în antetul Retry-After
+    public TimeSpan? ReincearcaDupa { get; init; }
+
     public static EroareRegulaAfaceri Invalid(string mesaj) => new(mesaj, 400);
     public static EroareRegulaAfaceri Conflict(string mesaj) => new(mesaj, 409);
     public static EroareRegulaAfaceri Interzis(string mesaj) => new(mesaj, 403);
     public static EroareRegulaAfaceri Negasit(string mesaj) => new(mesaj, 404);
     public static EroareRegulaAfaceri PreaMulteCereri(string mesaj) => new(mesaj, 429);
+    public static EroareRegulaAfaceri PreaMulteCereri(string mesaj, TimeSpan reincearcaDupa) =>
+        new(mesaj, 429) { ReincearcaDupa = reincearcaDupa };
 }
