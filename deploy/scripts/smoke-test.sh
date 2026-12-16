@@ -62,7 +62,20 @@ elif ce == "adminid": print((d.get("utilizator") or {}).get("id") or "00000000-0
 elif ce == "aid": print(next((a.get("id") or a.get("Id") for a in d if (a.get("status") or a.get("Status")) == "DESFASURATA"), ""))
 ' "$1" 2>/dev/null
 }
-code() { curl -s -m 30 -o /dev/null -w '%{http_code}' "$@"; }
+# code: the status code of a GET. When a request gets no answer in time (curl's exit status 28:
+# its 30-second limit was reached; 52 or 56: the connection closed before the answer), the request
+# is sent once more, with a longer limit. On a loaded machine that happened once to the first call
+# of a cold endpoint, between checks that passed. A refused connection (the service is not
+# listening yet) is not sent again, and an answer is never asked for twice.
+code() {
+    local c rc
+    c="$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$@")"; rc=$?
+    case "$rc" in 28 | 52 | 56) ;; *) printf '%s' "$c"; return 0 ;; esac
+    printf 'INFO  no answer in time from %s (curl exit status %s): sent once more\n' "$*" "$rc" >&2
+    c="$(curl -s -m 90 -o /dev/null -w '%{http_code}' "$@")"; rc=$?
+    [ "$c" != "000" ] || printf 'INFO  still no answer from %s (curl exit status %s)\n' "$*" "$rc" >&2
+    printf '%s' "$c"
+}
 
 # ---------------------------------------------------------------- readiness
 deadline=$((SECONDS + WAIT))
@@ -142,6 +155,15 @@ ktv="$(j token <<< "$TV")"; ktc="$(j token <<< "$TC")"; kta="$(j token <<< "$TA"
 # standard input (-H @-), so the token is on no command line; a request made this way carries its
 # body as an argument, never on the standard input.
 with_token() { printf 'Authorization: Bearer %s\n' "$1" | curl -s -m 30 -H @- "${@:2}"; }
+# code_auth: the status code of a GET made with the token ($1), read as `code` reads it. A request
+# that gets no answer at all (000) is sent once more, as `code` sends one that got no answer in time.
+code_auth() {
+    local c
+    c="$(with_token "$1" -o /dev/null -w '%{http_code}' "$2")"
+    [ "$c" != "000" ] && { printf '%s' "$c"; return 0; }
+    printf 'INFO  no answer from %s: sent once more\n' "$2" >&2
+    with_token "$1" -o /dev/null -w '%{http_code}' "$2"
+}
 
 FP="$(printf '%s' "$DEMO_PASSWORD" | sha256_stdin)"
 if [ -z "$FP" ]; then
@@ -152,14 +174,14 @@ else
     bad "DEMO_PASSWORD is the password the upstream README published (SEC-02): every account opened with it is known to everybody"
 fi
 
-c="$(with_token "$ktv" -o /dev/null -w '%{http_code}' "$BASE/api/eu/progres")"; [ "$c" = "200" ] && ok "GET /api/eu/progres (volunteer) -> 200" || bad "GET /api/eu/progres (volunteer) -> $c"
-c="$(with_token "$ktv" -o /dev/null -w '%{http_code}' "$BASE/api/clasamente/regiuni")"; [ "$c" = "200" ] && ok "GET /api/clasamente/regiuni -> 200" || bad "GET /api/clasamente/regiuni -> $c"
-c="$(with_token "$ktv" -o /dev/null -w '%{http_code}' "$BASE/api/clasamente/liga")"; [ "$c" = "200" ] && ok "GET /api/clasamente/liga -> 200" || bad "GET /api/clasamente/liga -> $c"
-c="$(with_token "$ktv" -o /dev/null -w '%{http_code}' "$BASE/api/eu/istoric")"; [ "$c" = "200" ] && ok "GET /api/eu/istoric (volunteer) -> 200" || bad "GET /api/eu/istoric (volunteer) -> $c"
+c="$(code_auth "$ktv" "$BASE/api/eu/progres")"; [ "$c" = "200" ] && ok "GET /api/eu/progres (volunteer) -> 200" || bad "GET /api/eu/progres (volunteer) -> $c"
+c="$(code_auth "$ktv" "$BASE/api/clasamente/regiuni")"; [ "$c" = "200" ] && ok "GET /api/clasamente/regiuni -> 200" || bad "GET /api/clasamente/regiuni -> $c"
+c="$(code_auth "$ktv" "$BASE/api/clasamente/liga")"; [ "$c" = "200" ] && ok "GET /api/clasamente/liga -> 200" || bad "GET /api/clasamente/liga -> $c"
+c="$(code_auth "$ktv" "$BASE/api/eu/istoric")"; [ "$c" = "200" ] && ok "GET /api/eu/istoric (volunteer) -> 200" || bad "GET /api/eu/istoric (volunteer) -> $c"
 c="$(code "$BASE/api/eu/istoric")"; [ "$c" = "401" ] && ok "personal data without token -> 401" || bad "personal data without token -> $c"
 
 c="$(code "$BASE/api/admin/cereri-coordonator")"; [ "$c" = "401" ] && ok "admin endpoint without token -> 401" || bad "admin endpoint without token -> $c"
-c="$(with_token "$ktv" -o /dev/null -w '%{http_code}' "$BASE/api/admin/cereri-coordonator")"; [ "$c" = "403" ] && ok "admin endpoint as volunteer -> 403" || bad "admin endpoint as volunteer -> $c"
+c="$(code_auth "$ktv" "$BASE/api/admin/cereri-coordonator")"; [ "$c" = "403" ] && ok "admin endpoint as volunteer -> 403" || bad "admin endpoint as volunteer -> $c"
 
 # Token forged with the JWT key that upstream shipped in appsettings.Development.json
 # (it stays public in the git history): the instance must reject it. The token carries exactly
@@ -194,14 +216,14 @@ else
     # the refusal says something only for a well-formed token that carries the administrator's id
     if [ "$(printf '%s' "$FORGED" | grep -c -E '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$')" = "1" ] \
             && [ -n "$ADMIN_ID" ] && [ "$ADMIN_ID" != "00000000-0000-0000-0000-000000000000" ]; then
-        c="$(with_token "$FORGED" -o /dev/null -w '%{http_code}' "$BASE/api/admin/cereri-coordonator")"
+        c="$(code_auth "$FORGED" "$BASE/api/admin/cereri-coordonator")"
         [ "$c" = "401" ] && ok "token forged with the public dev JWT key -> $c (this instance uses its own key)" || bad "token forged with the public dev JWT key -> $c (SEC-01 exploitable here)"
     else
         bad "the forged-token check could not be built (no administrator id, or no token from the key): the refusal was not tested"
     fi
 fi
 if [ -n "$OWN" ]; then
-    c="$(with_token "$OWN" -o /dev/null -w '%{http_code}' "$BASE/api/admin/cereri-coordonator")"
+    c="$(code_auth "$OWN" "$BASE/api/admin/cereri-coordonator")"
     [ "$c" = "200" ] && ok "positive control: the same claims signed with the instance's key -> 200" || bad "positive control failed: a token signed with the instance's own key -> $c"
 else
     info "positive control skipped (the instance's key could not be read; no container name or NO_DOCKER=1)"

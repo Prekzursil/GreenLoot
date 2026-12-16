@@ -85,6 +85,7 @@ Also worth knowing:
 - Compose: `GREENLOOT_SUBNET` (default `172.30.253.0/24`) is the network of the stack; change it in `deploy/.env` if it collides with an existing Docker network. The `web` image proxies `/api/` to `API_UPSTREAM` (default `api:8080`). Neither `Proxy__ReteleDeIncredere` nor `Proxy__Niveluri` can be set through `deploy/.env`.
 - nginx allows 30 login requests a minute per address, with a burst of 20, and answers 429 above that; the path with a trailing slash (`/api/auth/autentificare/`) is counted the same way.
 - `smoke-test.sh` and `fetch-runtime-packages.sh` need Python 3 (`python` or `python3`) and curl on the host. The forged-token check of the smoke test reads the old key from `LEGACY_DEV_JWT_KEY`, or from commit `9965a5c` of the git history, and is skipped without either.
+- A request that gets no answer in time is sent once more, with a longer limit, and a second silence is reported with curl's exit status. A wrong answer is never asked for twice, so a slow first call on a loaded machine does not become a failed check.
 - `fetch-runtime-packages.sh [dotnet-runtime-version] [nginx-version] [libicu-version]`; `DOTNET_CHANNEL` selects the .NET major.minor and `LIBICU_SHA256` is the expected checksum of a non-default libicu.
 - Building needs Docker Engine 23 or newer (BuildKit); `VCS_REF` and `BUILD_DATE` set the image labels.
 - Forwarded headers are honoured only outside `Development`, so `Proxy:*` has no effect there.
