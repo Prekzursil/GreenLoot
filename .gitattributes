@@ -1,0 +1,7 @@
+# Files that are copied into Linux containers or run by a shell keep LF line endings in
+# every working copy, whatever `core.autocrlf` says: a script or an nginx configuration
+# with CRLF line endings does not work inside the image. Everything else follows the
+# developer's git configuration (the repository itself stores LF).
+deploy/**                text eol=lf
+*.sh                     text eol=lf
+.github/workflows/*.yml  text eol=lf

@@ -1,0 +1,114 @@
+# GreenLoot - multi-service deployment: the topology to prefer wherever more than
+# one container can run (the all-in-one image exists for sandboxes that can only
+# run a single image). Same hardening as the all-in-one: the EF migrations and
+# the demo data are applied by a one-off bootstrap container in the Development
+# environment, then the API serves in Production behind nginx.
+#
+#   cp deploy/.env.example deploy/.env      # then edit the values
+#   docker compose -f deploy/compose.yml up -d --build
+#
+# Build context is the repository root (paths are relative to this file's folder).
+name: greenloot
+
+# One private network with a fixed subnet: the API honours X-Forwarded-For only from
+# it (the web container is the proxy), so the rate limits count per visitor. Change
+# the value here if it collides with a Docker network that already exists on the host.
+x-subnet: &subnet ${GREENLOOT_SUBNET:-172.30.253.0/24}
+
+x-api-env: &api-env
+  ConnectionStrings__DefaultConnection: Server=db;Port=3306;Database=${MYSQL_DATABASE:-greenloot};User=${MYSQL_USER:-greenloot};Password=${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+  Jwt__Cheie: ${Jwt__Cheie:?set Jwt__Cheie in .env}
+  Joburi__IntervalMinute: ${JOBURI_INTERVAL_MINUTE:-5}
+
+services:
+  db:
+    image: mysql:8.4
+    # The EF migrations create triggers, which needs this unless the application
+    # user has SUPER / SET_ANY_DEFINER (binary logging is on by default in MySQL 8).
+    # MySQL's X protocol is not started: nothing uses it here, and the all-in-one image does the same.
+    command: --log-bin-trust-function-creators=1 --mysqlx=OFF
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-greenloot}
+      MYSQL_USER: ${MYSQL_USER:-greenloot}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+    volumes:
+      - mysqldata:/var/lib/mysql
+    # No `ports`: the database is reachable only on the internal network.
+    healthcheck:
+      # Passwordless on purpose: mysqladmin answers as soon as the TCP server is
+      # up, and the temporary server used during first initialisation is skipped.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  bootstrap:
+    # One-off job: the application applies migrations and demo data only in the
+    # Development environment, so the API is started once that way by the image's
+    # bootstrap script and stopped again once the database is prepared (exit 0).
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    # The image's entry point only starts the API; the script replaces it.
+    entrypoint: ["/usr/local/bin/greenloot-bootstrap.sh"]
+    environment:
+      <<: *api-env
+      ASPNETCORE_ENVIRONMENT: Development
+      # Demo accounts and actions (DEMO_SEED=false starts with an empty database). Demo__Parola
+      # is needed whenever demo data is requested: with DEMO_SEED=false it may be left out, so
+      # the interpolation cannot insist on it; without it the bootstrap stops with a clear
+      # message. The demo administrator is the only moderator of a fresh database.
+      Demo__Seed: ${DEMO_SEED:-true}
+      Demo__Parola: ${Demo__Parola:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    environment:
+      <<: *api-env
+      ASPNETCORE_ENVIRONMENT: Production
+      # Only the bootstrap container prepares the database.
+      Demo__Seed: "false"
+      Database__MigreazaLaPornire: "false"
+      # X-Forwarded-For / X-Forwarded-Proto from the web container are honoured.
+      Proxy__ReteleDeIncredere: *subnet
+    depends_on:
+      db:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    environment:
+      API_UPSTREAM: api:8080
+      # Front proxies whose X-Forwarded-For carries the visitor's address (see deploy/README.md).
+      TRUSTED_PROXY_CIDRS: ${GREENLOOT_TRUSTED_PROXIES:-0.0.0.0/32}
+    ports:
+      - "${GREENLOOT_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysqldata:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: *subnet

@@ -1,0 +1,23 @@
+# Build context = repository root. Paired with deploy/Dockerfile (BuildKit uses
+# <Dockerfile name>.dockerignore in preference to the root .dockerignore).
+# NOTE: `**/bin` and `**/obj` are .NET build output, so the entrypoint script
+# lives in deploy/scripts/ (not bin/) to stay inside the context.
+**/.git
+**/.github
+**/.vs
+**/.vscode
+**/.angular
+**/bin
+**/obj
+**/node_modules
+**/dist
+docs
+tests
+package-lock.json
+deploy/.build
+deploy/.pkgs
+# every .env: the compose passwords of deploy/ and the local ones of server/
+**/.env
+**/*.md
+**/*.http
+**/*.ps1

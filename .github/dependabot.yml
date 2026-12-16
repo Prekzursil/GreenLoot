@@ -1,0 +1,29 @@
+# Dependabot opens pull requests for dependency updates, including security advisories
+# (finding SEC-21 of the audit: no advisory database was reachable during the review).
+# Each pull request goes through the usual review; nothing is merged automatically.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  # deploy/Dockerfile and deploy/Dockerfile.runtime-base (base images given as build ARGs)
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

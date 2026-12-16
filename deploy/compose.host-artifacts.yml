@@ -1,0 +1,21 @@
+# Overlay for compose.yml when the build containers cannot reach npm or NuGet:
+# the API and web images are assembled from artifacts built on the host.
+#
+#   bash deploy/scripts/build-host-artifacts.sh                       # -> deploy/.build/
+#   docker compose -f deploy/compose.yml -f deploy/compose.host-artifacts.yml up -d
+#
+# Paths are relative to the compose file's folder. The runtime base is not needed
+# here: the multi-service images start from the official .NET and nginx images.
+services:
+  api:
+    build:
+      additional_contexts:
+        api-publish: .build/api-ctx
+  bootstrap:
+    build:
+      additional_contexts:
+        api-publish: .build/api-ctx
+  web:
+    build:
+      additional_contexts:
+        client-build: .build/client-ctx
