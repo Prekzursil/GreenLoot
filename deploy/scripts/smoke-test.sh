@@ -263,13 +263,18 @@ if [ "$IN_CONTAINER" = "1" ]; then
     # nothing about the check: a `for` loop ends with the status of its last test, so the status
     # depended on which process had the last PID, and a failed check was reported as a failed
     # round trip (found by the review). Only a failed round trip counts here: the statuses 124 and
+    # (R-53) The script that runs in the container is quoted so that the host expands nothing in
+    # it: in a double-quoted one the host read `$?` and `$stare` itself, so under `set -u` every
+    # first attempt died with "unbound variable" and the second ran with constants in place of
+    # the status logic.
     # above are the ones of timeout and of docker itself. The captured output is not repeated in
     # the failure line: one of the commands prints a command line that may carry a password.
     ex() {  # $1 = command -> its output, or a line that starts with EXEC-FAILED
         local out stare i
         for i in 1 2; do
-            out="$(MSYS_NO_PATHCONV=1 timeout 120 docker exec "$CT" bash -c "{ $1
-}; stare=$?; [ \"$stare\" -lt 124 ] && exit 0; exit \"$stare\"" 2>&1)" && { printf '%s' "$out"; return 0; }
+            out="$(MSYS_NO_PATHCONV=1 timeout 120 docker exec "$CT" bash -c '{
+'"$1"'
+}; stare=$?; [ "$stare" -lt 124 ] && exit 0; exit "$stare"' 2>&1)" && { printf '%s' "$out"; return 0; }
             stare=$?
             sleep 3
         done
