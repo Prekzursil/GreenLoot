@@ -22,6 +22,7 @@ The details and the status of every known finding are tracked in [docs/security.
 - **Never use the JWT signing key that the repository once committed in `appsettings.Development.json`** (commit `24f7b65`). It stays public in the git history, so any instance that accepts it also accepts administrator tokens forged by anyone.
 - Do not expose MySQL on a public interface.
 - The demo accounts are for demonstrations only. The image gives them a random password; change it or disable them (`Demo__Seed=false`) on anything that faces the Internet.
+- The container and the compose front end speak plain HTTP, and their port is published on every interface of the host by default. On anything that is not a throwaway, publish the port on the loopback interface only (`-p 127.0.0.1:8080:8080`) and terminate TLS in a reverse proxy or in the platform's gateway in front of it. Over plain HTTP the password, the session token and personal data travel unencrypted, and the `Strict-Transport-Security` header has no effect.
 
 ## Reporting a weakness in this repository
 

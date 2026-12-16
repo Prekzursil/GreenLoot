@@ -19,7 +19,7 @@ docker logs -f greenloot          # wait for "web front end listening on port 80
 
 Open <http://localhost:8080>. The first start initialises the database and takes about a minute.
 
-The container speaks plain HTTP. When a TLS reverse proxy or a platform gateway sits in front of it, publish the port on the loopback interface only (`-p 127.0.0.1:8080:8080`) so that the container cannot be reached around the proxy.
+The container speaks plain HTTP, and Docker publishes its port on every interface of the host. When a TLS reverse proxy or a platform gateway sits in front of it, publish the port on the loopback interface only (`-p 127.0.0.1:8080:8080`) so that the container cannot be reached around the proxy: over plain HTTP the password, the session token and personal data travel unencrypted. `SECURITY.md` says the same.
 
 The image ships no password. Database credentials, the JWT signing key and the password of the demo accounts are generated at the first start and kept in `greenloot-secrets.env` inside the data directory (mode `600`, owned by `root`: only the entry point reads it); they are never written to the log. A value passed later in the environment does not replace them: an existing database keeps the credentials and the signing key it started with, and the start prints a warning, without the values, when `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` or `Jwt__Cheie` from the environment differs from the stored one. A different `Demo__Parola` is ignored without a warning: the accounts already exist. To read them:
 
@@ -36,6 +36,8 @@ docker run -d --name greenloot -p 8080:8080 -e Demo__Seed=false greenloot
 
 A generated password has the form `D1a-<16 random characters>!`, which satisfies the account password policy (at least 8 characters with upper case, lower case, digit and symbol).
 
+`Demo__Seed=false` starts with an empty database. Such an installation has no administrator, and the application cannot create one: a coordinator request needs an administrator's approval (`docs/security.md`, R-55). The flag is read from the environment at every start, so a container re-created from the same data volume without it seeds the demo accounts again (R-63): pass it every time, as in the first start.
+
 Keep the database between runs with a volume; the secrets file lives in it and is reused, so the same credentials keep working:
 
 ```bash
@@ -49,9 +51,9 @@ cp deploy/.env.example deploy/.env      # then replace every value
 docker compose -f deploy/compose.yml up -d --build
 ```
 
-The database is not published (internal network only), `web` publishes `${GREENLOOT_PORT:-8080}`. Mandatory values in `deploy/.env`: `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `Jwt__Cheie` (at least 64 random characters) and `Demo__Parola` (or `DEMO_SEED=false` for an empty database).
+The database is not published (internal network only); `web` publishes `${GREENLOOT_PORT:-8080}` on every interface of the host — behind a TLS gateway change the entry to `"127.0.0.1:${GREENLOOT_PORT:-8080}:8080"`. Mandatory values in `deploy/.env`: `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `Jwt__Cheie` (at least 64 random characters) and `Demo__Parola` (or `DEMO_SEED=false` for an empty database, which then has no administrator — see the quick start). This is the topology for a real deployment, so set `DEMO_SEED=false` unless it is a demonstration.
 
-How it starts: `bootstrap` is the API image started once with its bootstrap script (`/usr/local/bin/greenloot-bootstrap.sh`) in the `Development` environment — the API applies the migrations and creates the demo data, and the script stops it as soon as the database answers. `api` then serves in `Production` with `Database__MigreazaLaPornire=false` and `Demo__Seed=false`; it starts only after `bootstrap` has completed. After an upgrade, `docker compose ... up -d --build` runs the bootstrap again, so new migrations are applied before the new API starts. The API trusts `X-Forwarded-For` only from the compose network (`Proxy__ReteleDeIncredere` is set to the network's subnet), which is where `web` calls it; if a gateway in front of `web` supplies the visitor's address, put its network in `GREENLOOT_TRUSTED_PROXIES` (nginx then keys its login throttle by that address) and add a compose override file that sets on `api` `Proxy__ReteleDeIncredere` (the compose subnet, then the gateway's network) and `Proxy__Niveluri=2`; `deploy/compose.yml` itself passes only the compose subnet. Without that, every visitor shares the gateway's address and therefore its budgets.
+How it starts: `bootstrap` is the API image started once with its bootstrap script (`/usr/local/bin/greenloot-bootstrap.sh`) in the `Development` environment — the API applies the migrations and creates the demo data, and the script stops it as soon as the database answers. `api` then serves in `Production` with `Database__MigreazaLaPornire=false` and `Demo__Seed=false`; it starts only after `bootstrap` has completed. After an upgrade, `docker compose ... up -d --build` runs the bootstrap again, so new migrations are applied before the new API starts. The API trusts `X-Forwarded-For` only from the compose network (`Proxy__ReteleDeIncredere` is set to the network's subnet), which is where `web` calls it; if a gateway in front of `web` supplies the visitor's address, put its network in `GREENLOOT_TRUSTED_PROXIES` (nginx then keys its login throttle by that address) and add a compose override file that sets on `api` `Proxy__ReteleDeIncredere` (the compose subnet, then the gateway's network) and `Proxy__Niveluri=2`; `deploy/compose.yml` itself passes only the compose subnet. Without that, every visitor shares the gateway's address and therefore its budgets (recorded as R-62 in `docs/security.md`).
 
 With host-built artifacts (see below):
 
