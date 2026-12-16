@@ -1,3 +1,4 @@
+using GreenLoot.Infrastructure.Identity;
 using GreenLoot.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
@@ -26,6 +27,9 @@ public static class MigrariBaza
                 using var scope = servicii.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<GreenLootDbContext>();
                 await db.Database.MigrateAsync(ct);
+
+                // contul tehnic al operațiilor automate, în orice instalare, cu sau fără date demo
+                await ContTehnic.AsiguraAsync(scope.ServiceProvider, ct);
                 return;
             }
             catch (Exception ex) when (EsteEroareTrecatoare(ex))

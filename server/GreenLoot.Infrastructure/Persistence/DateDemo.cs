@@ -43,8 +43,7 @@ public static class DateDemo
                 RolUtilizator.ADMIN, orasId: 1, parola);
 
             // contul tehnic pentru operațiile automate (jurnal, joburi); nu are parolă, deci nu se poate autentifica
-            await CreeazaContAsync(useri, "sistem@greenloot.test", "Sistem", "GreenLoot",
-                RolUtilizator.SISTEM, orasId: 1, parola: null);
+            await ContTehnic.AsiguraAsync(services);
 
             var coord1 = await CreeazaContAsync(useri, "coordonator@greenloot.test", "Mihai", "Ionescu",
                 RolUtilizator.COORDONATOR, orasId: 1, parola);
