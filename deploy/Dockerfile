@@ -123,8 +123,28 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 # (see Dockerfile.runtime-base).
 FROM ${MYSQL_IMAGE} AS runtime-base
 ARG DOTNET_RUNTIME_VERSION=10.0
-RUN microdnf -y install https://packages.microsoft.com/config/rhel/9/packages-microsoft-prod.rpm \
- && microdnf -y install https://nginx.org/packages/rhel/9/nginx-release-rhel-9-0.el9.ngx.noarch.rpm \
+# The two repository definitions are written here as their own packages would install them:
+# this microdnf takes a package name or a file, not an address ("No package matches", the second
+# run of the workflow), and the address of nginx's package was wrong anyway (404). Both
+# repositories sign their packages; dnf fetches the keys named here and checks them. The
+# architecture comes from rpm, so the same line serves the 64-bit ARM images too.
+RUN printf '%s\n' \
+        '[packages-microsoft-com-prod]' \
+        'name=packages-microsoft-com-prod' \
+        'baseurl=https://packages.microsoft.com/rhel/9/prod/' \
+        'enabled=1' \
+        'gpgcheck=1' \
+        'gpgkey=https://packages.microsoft.com/keys/microsoft.asc' \
+        > /etc/yum.repos.d/microsoft-prod.repo \
+ && printf '%s\n' \
+        '[nginx-stable]' \
+        'name=nginx stable repo' \
+        'baseurl=https://nginx.org/packages/rhel/9/'"$(rpm -E %_arch)"'/' \
+        'gpgcheck=1' \
+        'enabled=1' \
+        'gpgkey=https://nginx.org/keys/nginx_signing.key' \
+        'module_hotfixes=true' \
+        > /etc/yum.repos.d/nginx.repo \
  && microdnf -y install aspnetcore-runtime-${DOTNET_RUNTIME_VERSION} nginx libicu \
  && microdnf -y clean all \
  && rm -rf /var/cache/dnf /var/cache/yum
