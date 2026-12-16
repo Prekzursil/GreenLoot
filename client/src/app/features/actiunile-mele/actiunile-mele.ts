@@ -12,8 +12,9 @@ import { finalize } from 'rxjs';
 import { InscrieriService } from '../../core/api/inscrieri.service';
 import { InscriereMea, InscrieriMele } from '../../core/models/inscriere';
 import { mesajEroare } from '../../core/util/erori-api';
-import { mesajConfirmareRetragere } from '../../core/util/retragere';
+import { mesajConfirmareRetragere, mesajRetragere } from '../../core/util/retragere';
 import { DateEvaluare, EvaluareDialog, RezultatEvaluare } from './evaluare-dialog';
+import { cereConfirmare } from '../../shared/confirmare-dialog/confirmare-dialog';
 
 @Component({
   selector: 'app-actiunile-mele',
@@ -92,19 +93,36 @@ export class ActiunileMele implements OnInit {
   }
 
   protected retrage(i: InscriereMea): void {
-    if (this.seRetrage() || !confirm(mesajConfirmareRetragere(i.inceput))) return;
+    if (this.seRetrage()) return;
 
+    // retragerea e ireversibilă: confirmarea într-un dialog, nu în confirm() al browserului.
+    // Butonul rămâne blocat cât timp dialogul e deschis.
     this.seRetrage.set(i.id);
-    this.inscrieri
-      .retrage(i.id)
-      .pipe(finalize(() => this.seRetrage.set(null)))
-      .subscribe({
-        next: () => {
-          this.snackBar.open('Te-ai retras de la acțiune.', 'OK', { duration: 4000 });
-          this.incarca();
-        },
-        error: (e: HttpErrorResponse) =>
-          this.snackBar.open(mesajEroare(e), 'OK', { duration: 6000 })
-      });
+    cereConfirmare(this.dialog, {
+      titlu: 'Retrage-te din acțiune',
+      subiect: i.titlu,
+      mesaj: mesajConfirmareRetragere(i.inceput),
+      etichetaConfirmare: 'Retrage-te'
+    }).subscribe(confirma => {
+      if (!confirma) {
+        this.seRetrage.set(null);
+        return;
+      }
+
+      this.inscrieri
+        .retrage(i.id)
+        .pipe(finalize(() => this.seRetrage.set(null)))
+        .subscribe({
+          next: r => {
+            // mesajul unei retrageri târzie e mai lung, deci stă mai mult pe ecran
+            this.snackBar.open(mesajRetragere(r.retragereTarzie), 'OK', {
+              duration: r.retragereTarzie ? 9000 : 4000
+            });
+            this.incarca();
+          },
+          error: (e: HttpErrorResponse) =>
+            this.snackBar.open(mesajEroare(e), 'OK', { duration: 6000 })
+        });
+    });
   }
 }

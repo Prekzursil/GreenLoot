@@ -50,3 +50,8 @@ export interface ActiuneCoordonator {
 export interface RaspunsAnulare {
   mesaj: string;
 }
+
+// răspunsul la POST /api/actiuni/{id}/anunt (CF-C08): câți voluntari înscriși au primit notificarea
+export interface RaspunsAnunt {
+  notificari: number;
+}

@@ -26,7 +26,7 @@ import { RegiuniService } from '../../core/api/regiuni.service';
 import { Rol } from '../../core/models/auth';
 import { DateContulMeu } from '../../core/models/cont';
 import { eroriPeCampuri, mesajEroare } from '../../core/util/erori-api';
-import { REGULI_PAROLA, parolaValida } from '../../core/util/reguli-parola';
+import { LUNGIME_MAXIMA_PAROLA, REGULI_PAROLA, parolaValida } from '../../core/util/reguli-parola';
 
 const ETICHETE_ROL: Record<Rol, string> = {
   VOLUNTAR: 'Voluntar',
@@ -89,10 +89,17 @@ export class ContulMeu implements OnInit {
   });
 
   protected readonly formularParola = new FormGroup({
-    parolaCurenta: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    parolaNoua: new FormControl('', { nonNullable: true, validators: [Validators.required, parolaValida] }),
+    parolaCurenta: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(LUNGIME_MAXIMA_PAROLA)]
+    }),
+    parolaNoua: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(LUNGIME_MAXIMA_PAROLA), parolaValida]
+    }),
     confirmare: new FormControl('', { nonNullable: true, validators: [Validators.required, coincideCuParolaNoua] })
   });
+  protected readonly lungimeParola = LUNGIME_MAXIMA_PAROLA;
   protected readonly seSchimbaParola = signal(false);
   protected readonly eroareParola = signal<string | null>(null);
   protected readonly parolaCurentaVizibila = signal(false);

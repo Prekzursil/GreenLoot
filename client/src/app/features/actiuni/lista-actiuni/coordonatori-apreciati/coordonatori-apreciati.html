@@ -1,0 +1,19 @@
+@if (lista().length > 0) {
+  <section class="apreciati" aria-labelledby="titlu-coordonatori-apreciati">
+    <h2 id="titlu-coordonatori-apreciati">Coordonatori apreciați în regiunea ta</h2>
+    <p class="explicatie">
+      Coordonatori cu rangul de Silvicultor sau Păzitor al pădurii, după activitatea din ultimele 90 de zile.
+    </p>
+    <div class="carduri">
+      @for (c of lista(); track $index) {
+        <mat-card appearance="outlined" class="card">
+          <mat-card-content>
+            <p class="nume">{{ c.prenume }} {{ c.nume }}</p>
+            <p class="unde">{{ c.institutie }} · {{ c.oras }}</p>
+            <app-insigna-rang varianta="detalii" [scor]="insigna(c)" />
+          </mat-card-content>
+        </mat-card>
+      }
+    </div>
+  </section>
+}

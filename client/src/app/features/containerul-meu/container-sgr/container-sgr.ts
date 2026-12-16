@@ -21,7 +21,8 @@ const CULORI = [
 ];
 
 const PAS_MS = 1000 / 60;
-const PASI_ASEZARE = 360;        // sticlele existente se așază înainte de primul desen
+const PASI_ASEZARE = 360;        // sticlele existente se așază înainte să cadă cele noi
+const BUGET_ASEZARE_MS = 8;      // câtă fizică de așezare rulează, cel mult, pe cadrul de animație
 const INTERVAL_CADERE_MS = 380;  // între două sticle noi
 const INTERVAL_CADERE_RAPID_MS = 90; // la umplerea până la capacitate, ca golirea să nu se lase așteptată
 
@@ -32,6 +33,9 @@ const GOLIRE_TUB_MS = 1400;
 const GOLIRE_RIDICARE_MS = 600;
 
 type Faza = 'normal' | 'crapa' | 'perdea' | 'tub' | 'ridicare';
+
+// câte sticle sunt deja în geam, câte cad acum, dacă urmează o golire și câte cad după ea
+type PlanGeam = { existente: number; primaCadere: number; golire: boolean; aDouaCadere: number };
 
 @Component({
   selector: 'app-container-sgr',
@@ -140,7 +144,7 @@ export class ContainerSgr implements OnDestroy {
     this.umple(this.plan());
   }
 
-  private umple(plan: { existente: number; primaCadere: number; golire: boolean; aDouaCadere: number }): void {
+  private umple(plan: PlanGeam): void {
     const engine = this.engine!;
     cancelAnimationFrame(this.cadru);
     this.cadru = 0;
@@ -163,9 +167,42 @@ export class ContainerSgr implements OnDestroy {
       const y = INALTIME - 12 - rand * (STICLA_L + 3);
       this.adauga(x, y, Math.PI / 2 + (Math.random() - 0.5) * 0.5);
     }
-    for (let i = 0; i < PASI_ASEZARE && plan.existente > 0; i++) {
-      Matter.Engine.update(engine, PAS_MS);
+    this.actualizeazaContor();
+
+    // așezarea (360 de pași de fizică) merge în bucăți scurte, câte una pe cadrul de animație,
+    // ca pagina să nu înghețe pe telefon; abia după aceea cad sticlele noi
+    this.aseaza(plan.existente > 0 ? PASI_ASEZARE : 0, () => this.dupaAsezare(plan));
+  }
+
+  // rulează `pasi` pași de așezare în bucăți pe cadre de animație: pe fiecare cadru face pași
+  // până se termină sau până se epuizează bugetul de timp, apoi desenează și cedează firul
+  private aseaza(pasi: number, gata: () => void): void {
+    if (pasi <= 0) {
+      gata();
+      return;
     }
+
+    let ramasi = pasi;
+    const bucata = () => {
+      const inceput = performance.now();
+      do {
+        Matter.Engine.update(this.engine!, PAS_MS);
+        ramasi--;
+      } while (ramasi > 0 && performance.now() - inceput < BUGET_ASEZARE_MS);
+      this.deseneaza();
+      if (ramasi > 0) {
+        this.cadru = requestAnimationFrame(bucata);
+      } else {
+        this.cadru = 0;
+        gata();
+      }
+    };
+    this.cadru = requestAnimationFrame(bucata);
+  }
+
+  // după așezarea sticlelor existente: cad sticlele noi sau, dacă s-a umplut containerul, urmează golirea
+  private dupaAsezare(plan: PlanGeam): void {
+    const engine = this.engine!;
     this.actualizeazaContor();
     this.deseneaza();
 

@@ -11,6 +11,11 @@ export class IstoricService {
     return this.http.get<Istoric>('/api/eu/istoric');
   }
 
+  // fișierul CSV al istoricului (CF-V17), cu aceleași participări ca istoricul afișat
+  exportCsv(): Observable<Blob> {
+    return this.http.get('/api/eu/istoric/export', { responseType: 'blob' });
+  }
+
   boost(): Observable<Boost[]> {
     return this.http.get<Boost[]>('/api/eu/boost');
   }

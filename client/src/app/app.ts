@@ -5,21 +5,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatListModule } from '@angular/material/list';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { IstoricNavigare } from './core/util/istoric-navigare';
 import { AuthService } from './core/auth/auth.service';
-import { Rol } from './core/models/auth';
-import { NotificariService } from './core/api/notificari.service';
+// componentul meniului se încarcă după primul desen (vezi app.html); tipul se importă aparte, ca
+// importul componentului să rămână doar cel amânat și lista Material să iasă din pachetul inițial
+import { MeniuLateral } from './features/meniu-lateral/meniu-lateral';
+import type { LinkMeniu } from './features/meniu-lateral/meniu-lateral';
 import { Clopotel } from './features/notificari/clopotel/clopotel';
-
-interface LinkMeniu {
-  eticheta: string;
-  ruta: string;
-  icon: string;
-  roluri?: Rol[];
-}
 
 @Component({
   selector: 'app-root',
@@ -29,9 +23,9 @@ interface LinkMeniu {
     RouterLinkActive,
     MatToolbarModule,
     MatSidenavModule,
-    MatListModule,
     MatIconModule,
     MatButtonModule,
+    MeniuLateral,
     Clopotel
   ],
   templateUrl: './app.html',
@@ -43,7 +37,6 @@ export class App {
   private readonly router = inject(Router);
 
   private readonly istoric = inject(IstoricNavigare);
-  private readonly notificari = inject(NotificariService);
 
   protected readonly peTelefon = toSignal(
     this.breakpoints.observe('(max-width: 719.98px)').pipe(map(r => r.matches)),
@@ -67,9 +60,9 @@ export class App {
     return this.toateLinkurile.filter(l => !l.roluri || (rol !== null && l.roluri.includes(rol)));
   });
 
+  // starea sesiunii (token, utilizator, notificări) o șterge AuthService.iesire()
   protected iesire(): void {
     this.auth.iesire();
-    this.notificari.goleste();
     this.router.navigateByUrl('/');
   }
 }

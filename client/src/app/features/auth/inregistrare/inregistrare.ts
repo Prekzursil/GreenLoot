@@ -2,11 +2,9 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl,
   FormControl,
   FormGroup,
   ReactiveFormsModule,
-  ValidationErrors,
   Validators
 } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,20 +17,8 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AuthService } from '../../../core/auth/auth.service';
 import { RegiuniService } from '../../../core/api/regiuni.service';
 import { eroriPeCampuri, mesajEroare } from '../../../core/util/erori-api';
+import { LUNGIME_MAXIMA_PAROLA, REGULI_PAROLA, parolaValida } from '../../../core/util/reguli-parola';
 import { CardAuth } from '../card-auth/card-auth';
-
-const REGULI_PAROLA = [
-  { text: 'cel puțin 8 caractere', test: (p: string) => p.length >= 8 },
-  { text: 'o literă mică', test: (p: string) => /[a-z]/.test(p) },
-  { text: 'o literă mare', test: (p: string) => /[A-Z]/.test(p) },
-  { text: 'o cifră', test: (p: string) => /[0-9]/.test(p) },
-  { text: 'un caracter special (ex. !, ?, #)', test: (p: string) => /[^A-Za-z0-9]/.test(p) }
-];
-
-function parolaValida(control: AbstractControl): ValidationErrors | null {
-  const parola = (control.value as string) ?? '';
-  return REGULI_PAROLA.every(r => r.test(parola)) ? null : { reguliParola: true };
-}
 
 @Component({
   selector: 'app-inregistrare',
@@ -52,6 +38,7 @@ export class Inregistrare {
   readonly returnUrl = input<string>();
 
   readonly regiuni = toSignal(inject(RegiuniService).toate(), { initialValue: [] });
+  readonly lungimeParola = LUNGIME_MAXIMA_PAROLA;   // aceeași limită ca pe server (SEC-14)
 
   readonly formular = new FormGroup({
     nume: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(60)] }),
@@ -60,7 +47,7 @@ export class Inregistrare {
       nonNullable: true,
       validators: [Validators.required, Validators.email, Validators.maxLength(256)]
     }),
-    parola: new FormControl('', { nonNullable: true, validators: [Validators.required, parolaValida] }),
+    parola: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(LUNGIME_MAXIMA_PAROLA), parolaValida] }),
     orasId: new FormControl<number | null>(null, { validators: [Validators.required] }),
     consimtamantGdpr: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] })
   });

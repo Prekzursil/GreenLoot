@@ -26,6 +26,9 @@
         <p>Nu e niciun voluntar înscris. Poți valida acțiunea fără participanți.</p>
       } @else {
         <button mat-stroked-button type="button" (click)="toatiPrezenti()">Marchează toți ca prezenți</button>
+        <p class="ajutor">
+          Marchează fiecare voluntar „Prezent” sau „Absent”. Rândurile fără o decizie blochează validarea.
+        </p>
 
         @if (l.poateRecunoaste) {
           <p class="ajutor">
@@ -37,11 +40,20 @@
 
         <div class="tabel">
           @for (r of randuri(); track r.inscriereId; let i = $index) {
-            <div class="linie">
-              <mat-checkbox [checked]="r.prezent" (change)="seteazaPrezent(i, $event.checked)">
+            <div class="linie" [class.nedecisa]="arataNedecise() && r.prezent === null">
+              <div class="voluntar">
                 <span class="nume">{{ r.nume }}</span>
                 <span class="email">{{ r.email }}</span>
-              </mat-checkbox>
+              </div>
+              <mat-radio-group
+                class="decizie"
+                [value]="r.prezent"
+                [attr.aria-label]="'Prezența lui ' + r.nume"
+                (change)="seteazaPrezent(i, $event.value)"
+              >
+                <mat-radio-button [value]="true">Prezent</mat-radio-button>
+                <mat-radio-button [value]="false">Absent</mat-radio-button>
+              </mat-radio-group>
               <mat-form-field appearance="outline" class="ore">
                 <mat-label>Ore</mat-label>
                 <input
@@ -51,7 +63,7 @@
                   min="0"
                   [max]="l.durataOre"
                   [value]="r.ore ?? ''"
-                  [disabled]="!r.prezent"
+                  [disabled]="r.prezent !== true"
                   (input)="seteazaOre(i, $any($event.target).value)"
                 >
               </mat-form-field>

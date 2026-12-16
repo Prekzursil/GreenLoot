@@ -10,10 +10,21 @@
   min-width: 0;
 }
 
+.filtre mat-checkbox {
+  flex: 0 0 auto;
+}
+
 /* pe ecrane foarte înguste, câmpurile ocupă tot rândul */
 @media (max-width: 480px) {
   .filtre mat-form-field {
     flex-basis: 100%;
+  }
+}
+
+/* perioada are două date și două butoane: la lățimea de bază a câmpurilor datele erau tăiate */
+@media (min-width: 481px) {
+  .filtre mat-form-field.perioada {
+    flex: 2 1 340px;
   }
 }
 

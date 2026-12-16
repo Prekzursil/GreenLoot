@@ -42,12 +42,20 @@
   border-color: rgba(255, 255, 255, 0.7) !important;
 }
 
+// locul clopoțelului (un buton de 48 px) până se încarcă, ca legăturile din bară să nu sară
+.loc-clopotel {
+  display: inline-block;
+  width: 48px;
+}
+
 .meniu-lateral {
   width: 260px;
 }
 
-.meniu-lateral .activ {
-  background: rgba(46, 125, 50, 0.12);
+.se-incarca {
+  margin: 0;
+  padding: 16px;
+  color: #666;
 }
 
 .continut {

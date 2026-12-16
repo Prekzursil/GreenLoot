@@ -36,6 +36,17 @@ export class Autentificare {
   readonly seTrimite = signal(false);
   readonly eroare = signal<string | null>(null);
 
+  // de ce a fost trimis aici (sesiune expirată sau cont schimbat); se arată o singură dată
+  readonly anunt = signal<string | null>(null);
+
+  constructor() {
+    const anunt = this.auth.anuntReautentificare();
+    if (anunt) {
+      this.anunt.set(anunt);
+      this.auth.anuntReautentificare.set(null);
+    }
+  }
+
   trimite(): void {
     if (this.formular.invalid) {
       this.formular.markAllAsTouched();

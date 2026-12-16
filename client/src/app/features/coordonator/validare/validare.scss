@@ -19,6 +19,25 @@
   gap: 12px;
   flex-wrap: wrap;
   border-bottom: 1px solid #e0e0e0;
+  border-left: 3px solid transparent;
+  padding-left: 8px;
+}
+
+// rândul fără decizie, după o încercare de validare
+.linie.nedecisa {
+  border-left-color: #b3261e;
+}
+
+.voluntar {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.decizie {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  flex: 0 0 auto;
 }
 
 .nume {

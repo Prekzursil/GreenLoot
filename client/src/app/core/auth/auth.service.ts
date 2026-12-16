@@ -7,12 +7,14 @@ import {
   InregistrareRequest,
   Rol
 } from '../models/auth';
+import { NotificariService } from '../api/notificari.service';
 
 const CHEIE_SESIUNE = 'greenloot.sesiune';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly notificari = inject(NotificariService);
 
   private readonly sesiune = signal<AutentificareResponse | null>(null);
   private temporizator?: ReturnType<typeof setTimeout>;
@@ -20,6 +22,10 @@ export class AuthService {
   readonly utilizator = computed(() => this.sesiune()?.utilizator ?? null);
   readonly esteLogat = computed(() => this.sesiune() !== null);
   readonly rol = computed<Rol | null>(() => this.utilizator()?.rol ?? null);
+
+  // de ce a ajuns utilizatorul pe ecranul de autentificare după o deconectare forțată
+  // (sesiune expirată sau cont schimbat: parolă, rol); ecranul de autentificare îl arată o singură dată
+  readonly anuntReautentificare = signal<string | null>(null);
 
   constructor() {
     const salvata = this.citesteSesiunea();
@@ -40,6 +46,10 @@ export class AuthService {
       .pipe(tap(raspuns => this.salveaza(raspuns)));
   }
 
+  // Singura funcție care încheie sesiunea; o folosesc butonul „Ieșire”, răspunsul 401 din
+  // interceptor și expirarea tokenului. Șterge tokenul și datele utilizatorului, apoi starea
+  // ținută de restul aplicației (notificările și numărul de necitite), ca să nu rămână nimic
+  // de la utilizatorul anterior pe ecranul de autentificare.
   iesire(): void {
     clearTimeout(this.temporizator);
     this.sesiune.set(null);
@@ -47,6 +57,7 @@ export class AuthService {
       localStorage.removeItem(CHEIE_SESIUNE);
     } catch {
     }
+    this.notificari.goleste();
   }
 
   // după modificarea numelui în Contul meu, fără o nouă autentificare
@@ -90,6 +101,7 @@ export class AuthService {
       localStorage.setItem(CHEIE_SESIUNE, JSON.stringify(raspuns));
     } catch {
     }
+    this.anuntReautentificare.set(null);
     this.porneste(raspuns);
   }
 
