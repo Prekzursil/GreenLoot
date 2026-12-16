@@ -66,10 +66,13 @@ elif ce == "aid": print(next((a.get("id") or a.get("Id") for a in d if (a.get("s
 # its 30-second limit was reached; 52 or 56: the connection closed before the answer), the request
 # is sent once more, with a longer limit. On a loaded machine that happened once to the first call
 # of a cold endpoint, between checks that passed. A refused connection (the service is not
-# listening yet) is not sent again, and an answer is never asked for twice.
+# listening yet) is not sent again, and an answer is never asked for twice. The readiness loop asks
+# `code_once`: while the service starts, a closed connection is what it expects, and the loop asks
+# again by itself (a starting container answered five pairs of "sent once more" otherwise).
+code_once() { curl -s -m 30 -o /dev/null -w '%{http_code}' "$@"; }
 code() {
     local c rc
-    c="$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$@")"; rc=$?
+    c="$(code_once "$@")"; rc=$?
     case "$rc" in 28 | 52 | 56) ;; *) printf '%s' "$c"; return 0 ;; esac
     printf 'INFO  no answer in time from %s (curl exit status %s): sent once more\n' "$*" "$rc" >&2
     c="$(curl -s -m 90 -o /dev/null -w '%{http_code}' "$@")"; rc=$?
@@ -79,8 +82,8 @@ code() {
 
 # ---------------------------------------------------------------- readiness
 deadline=$((SECONDS + WAIT))
-until [ "$(code "$BASE/api/regiuni")" = "200" ]; do
-    [ "$SECONDS" -lt "$deadline" ] || { printf 'FAILED:smoke app not ready after %ss (%s)\n' "$WAIT" "$(code "$BASE/api/regiuni")"; exit 1; }
+until [ "$(code_once "$BASE/api/regiuni")" = "200" ]; do
+    [ "$SECONDS" -lt "$deadline" ] || { printf 'FAILED:smoke app not ready after %ss (%s)\n' "$WAIT" "$(code_once "$BASE/api/regiuni")"; exit 1; }
     sleep 5
 done
 ok "app ready at $BASE after ~$((SECONDS - (deadline - WAIT)))s wait"
