@@ -10,7 +10,16 @@
 
 import { readFile } from 'node:fs/promises';
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+// Verificarea certificatului se oprește (NODE_TLS_REJECT_UNAUTHORIZED=0) numai pentru o adresă de
+// loopback (certificatul de dezvoltare, semnat local) sau la cerere explicită, cu API_TLS_INSECUR=1;
+// pentru orice altă adresă Node verifică certificatele în mod normal (a se vedea NODE_EXTRA_CA_CERTS).
+{
+    let gazda = '';
+    try { gazda = new URL(process.env.BASE_URL ?? 'https://127.0.0.1').hostname; } catch { /* adresă invalidă: nu e loopback */ }
+    if (process.env.API_TLS_INSECUR === '1' || gazda === 'localhost' || gazda === '127.0.0.1' || gazda === '[::1]') {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
+}
 
 const BASE = (process.env.BASE_URL ?? 'https://127.0.0.1:7080').replace(/\/$/, '');
 const FISIER_CONTURURI = new URL('../client/public/harta/regiuni.geojson', import.meta.url);
@@ -48,7 +57,7 @@ async function cerere(cale) {
   return { status: res.status, json, text };
 }
 
-const detalii = (r) => `status ${r.status}${r.text ? `: ${r.text.slice(0, 250)}` : ''}`;
+const detalii = (r) => `status ${r.status}${r.text ? `: ${acopera(r.text).slice(0, 250)}` : ''}`;
 
 const interogare = (filtre) => {
   const p = new URLSearchParams(Object.entries(filtre).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
@@ -169,3 +178,11 @@ main().catch(e => {
   console.log(`${ROSU}Eroare: ${e.message}${RESET}`);
   process.exit(1);
 });
+
+// What is printed on a failure goes to the console and to the suite's log: a session token and the
+// value of a password field are covered, as in audit-remediere.mjs
+function acopera(text) {
+  return String(text ?? '')
+    .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '<token>')
+    .replace(/"parola(?:Curenta|Noua)?"\s*:\s*"[^"]*"/gi, m => m.replace(/:\s*"[^"]*"$/, ':"<parolă>"'));
+}

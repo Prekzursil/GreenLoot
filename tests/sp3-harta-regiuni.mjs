@@ -5,16 +5,30 @@
 //
 // Opțional, în PowerShell înainte de rulare:
 //   $env:BASE_URL="https://127.0.0.1:7080"
-//   $env:PAROLA_DEMO="Demo1234!"
+//   $env:PAROLA_DEMO="<parola conturilor demo = Demo:Parola>"
 //
 // Scriptul doar citește datele, deci se poate rula oricând, fără reset.
 
 import { readFile } from 'node:fs/promises';
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+// Verificarea certificatului se oprește (NODE_TLS_REJECT_UNAUTHORIZED=0) numai pentru o adresă de
+// loopback (certificatul de dezvoltare, semnat local) sau la cerere explicită, cu API_TLS_INSECUR=1;
+// pentru orice altă adresă Node verifică certificatele în mod normal (a se vedea NODE_EXTRA_CA_CERTS).
+{
+    let gazda = '';
+    try { gazda = new URL(process.env.BASE_URL ?? 'https://127.0.0.1').hostname; } catch { /* adresă invalidă: nu e loopback */ }
+    if (process.env.API_TLS_INSECUR === '1' || gazda === 'localhost' || gazda === '127.0.0.1' || gazda === '[::1]') {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
+}
 
 const BASE = (process.env.BASE_URL ?? 'https://127.0.0.1:7080').replace(/\/$/, '');
-const PAROLA_DEMO = process.env.PAROLA_DEMO ?? 'Demo1234!';
+// Parola conturilor demo (Demo:Parola) nu are o valoare prestabilită: se dă prin PAROLA_DEMO.
+if (!process.env.PAROLA_DEMO) {
+  console.error('Lipsește PAROLA_DEMO: parola conturilor demo (Demo:Parola), de ex. $env:PAROLA_DEMO="..."');
+  process.exit(2);
+}
+const PAROLA_DEMO = process.env.PAROLA_DEMO;
 const FISIER_CONTURURI = new URL('../client/public/harta/regiuni.geojson', import.meta.url);
 
 const VERDE = '\x1b[32m', ROSU = '\x1b[31m', GALBEN = '\x1b[33m', GRI = '\x1b[90m', RESET = '\x1b[0m';

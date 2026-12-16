@@ -9,11 +9,26 @@
 // deci sp2-progres.mjs se ruleaza INAINTE de el (sau pe o baza resetata).
 // Pentru statusurile care depind de timp scrie direct in MySQL, prin 'docker exec'.
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+// Verificarea certificatului se oprește (NODE_TLS_REJECT_UNAUTHORIZED=0) numai pentru o adresă de
+// loopback (certificatul de dezvoltare, semnat local) sau la cerere explicită, cu API_TLS_INSECUR=1;
+// pentru orice altă adresă Node verifică certificatele în mod normal (a se vedea NODE_EXTRA_CA_CERTS).
+{
+    let gazda = '';
+    try { gazda = new URL(process.env.BASE_URL ?? 'https://127.0.0.1').hostname; } catch { /* adresă invalidă: nu e loopback */ }
+    if (process.env.API_TLS_INSECUR === '1' || gazda === 'localhost' || gazda === '127.0.0.1' || gazda === '[::1]') {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
+}
 import { execFileSync } from 'node:child_process';
 
 const BASE = (process.env.BASE_URL ?? 'https://127.0.0.1:7080').replace(/\/$/, '');
-const PAROLA_DEMO = process.env.PAROLA_DEMO ?? 'Demo1234!';
+// Parola conturilor demo (Demo:Parola) nu are o valoare prestabilită: se dă prin PAROLA_DEMO.
+if (!process.env.PAROLA_DEMO) {
+  console.error('Lipsește PAROLA_DEMO: parola conturilor demo (Demo:Parola), de ex. $env:PAROLA_DEMO="..."');
+  process.exit(2);
+}
+const PAROLA_DEMO = process.env.PAROLA_DEMO;
+const PAROLA_BD = process.env.PAROLA_BD ?? 'greenloot_dev';   // utilizatorul greenloot din containerul MySQL de dezvoltare
 const VERDE = '\x1b[32m', ROSU = '\x1b[31m', GALBEN = '\x1b[33m', GRI = '\x1b[90m', RESET = '\x1b[0m';
 
 let ok = 0, esuate = 0, sarite = 0;
@@ -24,7 +39,7 @@ function verifica(nume, conditie, detalii = '') {
 }
 function sari(nume, motiv) { sarite++; console.log(`  ${GALBEN}SKIP${RESET} ${nume} ${GRI}(${motiv})${RESET}`); }
 function sectiune(titlu) { console.log(`\n${titlu}`); }
-const scurt = r => `${r.status} ${(r.text ?? '').slice(0, 300)}`;
+const scurt = r => `${r.status} ${acopera(r.text).slice(0, 300)}`;
 
 async function api(metoda, cale, { token, body } = {}) {
   const headers = {};
@@ -56,9 +71,11 @@ function gasesteContainer() {
   return linie ? linie.split('\t')[0] : null;
 }
 function sql(interogare) {
+  // parola nu apare pe linia de comandă: docker o ia din mediul procesului și o dă mai departe
+  // containerului ca MYSQL_PWD, de unde o citește mysql (în locul opțiunii -p)
   return execFileSync('docker',
-    ['exec', '-i', container, 'mysql', '-ugreenloot', '-pgreenloot_dev', 'greenloot', '-N', '-B', '-e', interogare],
-    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+    ['exec', '-i', '-e', 'MYSQL_PWD', container, 'mysql', '-ugreenloot', 'greenloot', '-N', '-B', '-e', interogare],
+    { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, MYSQL_PWD: PAROLA_BD } }).trim();
 }
 function sqlEroare(interogare) {
   try { sql(interogare); return null; }
@@ -135,9 +152,21 @@ async function main() {
     body: { titlu: '', orasId: 999, inceput: '2020-01-01T08:00:00Z', sfarsit: '2020-01-01T07:00:00Z', nrLocuri: 0, materialeIds: [] }
   });
   verifica('Date gresite -> 400', r.status === 400, scurt(r));
-  verifica('Erori pe campuri: titlu, orasId, inceput, sfarsit, nrLocuri, materialeIds',
-    ['titlu', 'orasId', 'inceput', 'sfarsit', 'nrLocuri', 'materialeIds'].every(c => areEroare(r, c)),
-    JSON.stringify(r.json?.errors));
+  // de la remedierea auditului (SEC-05) limitele campurilor se verifica pe model inainte sa ruleze
+  // serviciul; orasul si programul le verifica serviciul, deci apar dupa ce limitele trec
+  verifica('Erori pe campuri la validarea modelului: titlu, nrLocuri, materialeIds',
+    ['titlu', 'nrLocuri', 'materialeIds'].every(c => areEroare(r, c)),
+    acopera(JSON.stringify(r.json?.errors)));
+  r = await api('POST', '/api/actiuni', { token: coord, body: cerereActiune('Flux test - oras inexistent', 2, { orasId: 999 }) });
+  verifica('Oras inexistent -> 400 (eroare pe „orasId”)', r.status === 400 && areEroare(r, 'orasId'), scurt(r));
+  r = await api('POST', '/api/actiuni', {
+    token: coord, body: cerereActiune('Flux test - in trecut', 2, { inceput: '2020-01-01T08:00:00Z', sfarsit: '2020-01-01T12:00:00Z' })
+  });
+  verifica('Inceput in trecut -> 400 (eroare pe „inceput”)', r.status === 400 && areEroare(r, 'inceput'), scurt(r));
+  r = await api('POST', '/api/actiuni', { token: coord, body: cerereActiune('Flux test - sfarsit inainte de inceput', 2, { sfarsit: zi(2, 7) }) });
+  verifica('Sfarsit inainte de inceput -> 400 (eroare pe „sfarsit”)', r.status === 400 && areEroare(r, 'sfarsit'), scurt(r));
+  r = await api('POST', '/api/actiuni', { token: coord, body: cerereActiune('Flux test - durata prea lunga', 2, { sfarsit: zi(3, 9) }) });
+  verifica('Durata de 25 de ore -> 400 (eroare pe „sfarsit”)', r.status === 400 && areEroare(r, 'sfarsit'), scurt(r));
 
   r = await api('POST', '/api/actiuni', { token: coord, body: corp });
   if (!verifica('Propunere valida -> 201, PROPUSA', r.status === 201 && r.json?.status === 'PROPUSA', scurt(r))) return;
@@ -338,3 +367,11 @@ try {
 }
 console.log(`\nRezultat: ${VERDE}${ok} OK${RESET}, ${esuate ? ROSU : ''}${esuate} FAIL${RESET}, ${GALBEN}${sarite} SKIP${RESET}`);
 process.exitCode = esuate > 0 ? 1 : 0;
+
+// What is printed on a failure goes to the console and to the suite's log: a session token and the
+// value of a password field are covered, as in audit-remediere.mjs
+function acopera(text) {
+  return String(text ?? '')
+    .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '<token>')
+    .replace(/"parola(?:Curenta|Noua)?"\s*:\s*"[^"]*"/gi, m => m.replace(/:\s*"[^"]*"$/, ':"<parolă>"'));
+}
