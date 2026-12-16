@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.Istoric;
 
-public class IstoricService(IGreenLootDbContext db) : IIstoricService
+public class IstoricService(IGreenLootDbContext db, FusOrar? fusOrar = null) : IIstoricService
 {
+    private readonly FusOrar fus = fusOrar ?? FusOrar.Prestabilit;
+
     private static readonly Dictionary<MotivTranzactie, string> EticheteMotiv = new()
     {
         [MotivTranzactie.PARTICIPARE] = "Participare",
@@ -25,6 +27,8 @@ public class IstoricService(IGreenLootDbContext db) : IIstoricService
             .AsNoTracking()
             .Where(i => i.VoluntarId == voluntarId && i.Status == StatusInscriere.VALIDAT)
             .OrderByDescending(i => i.Actiune.Inceput)
+            // la aceeași oră de început ordinea rămâne aceeași între două cereri (pagina și exportul CSV)
+            .ThenByDescending(i => i.Id)
             .Select(i => new
             {
                 InscriereId = i.Id,
@@ -89,6 +93,10 @@ public class IstoricService(IGreenLootDbContext db) : IIstoricService
         rezultat.XpTotal = rezultat.Participari.Sum(p => p.Xp);
         return rezultat;
     }
+
+    // exportul CSV (CF-V17): aceleași rânduri, în aceeași ordine, ca la IstoricAsync; se generează la cerere
+    public async Task<CsvIstoric.Rezultat> ExportCsvAsync(Guid voluntarId, CancellationToken ct = default) =>
+        CsvIstoric.Scrie((await IstoricAsync(voluntarId, ct)).Participari, DateTime.UtcNow, fus);
 
     public async Task<IReadOnlyList<BoostDto>> BoosturiAsync(Guid voluntarId, CancellationToken ct = default)
     {

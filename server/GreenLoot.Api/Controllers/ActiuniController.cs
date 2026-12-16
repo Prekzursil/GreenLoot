@@ -11,11 +11,16 @@ public class ActiuniController(IActiuniService actiuni) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Lista([FromQuery] ActiuniFiltru filtru, CancellationToken ct)
     {
-        if (filtru.Pagina < 1)
-            return Problem(detail: "Pagina trebuie să fie cel puțin 1.", statusCode: StatusCodes.Status400BadRequest);
+        // paginarea are limite (SEC-19); serviciul le verifică și el, cu aceleași numere
+        if (filtru.Pagina < LimitePaginare.PaginaMinima || filtru.Pagina > LimitePaginare.PaginaMaxima)
+            return Problem(
+                detail: $"Pagina trebuie să fie între {LimitePaginare.PaginaMinima} și {LimitePaginare.PaginaMaxima}.",
+                statusCode: StatusCodes.Status400BadRequest);
 
-        if (filtru.DimensiunePagina < 1 || filtru.DimensiunePagina > 50)
-            return Problem(detail: "Dimensiunea paginii trebuie să fie între 1 și 50.", statusCode: StatusCodes.Status400BadRequest);
+        if (filtru.DimensiunePagina < LimitePaginare.DimensiuneMinima || filtru.DimensiunePagina > LimitePaginare.DimensiuneMaxima)
+            return Problem(
+                detail: $"Dimensiunea paginii trebuie să fie între {LimitePaginare.DimensiuneMinima} și {LimitePaginare.DimensiuneMaxima}.",
+                statusCode: StatusCodes.Status400BadRequest);
 
         if (filtru.DataDe > filtru.DataPana)
             return Problem(detail: "Data de început nu poate fi după data de sfârșit.", statusCode: StatusCodes.Status400BadRequest);

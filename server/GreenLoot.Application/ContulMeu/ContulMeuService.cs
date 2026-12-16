@@ -11,6 +11,13 @@ public class ContulMeuService(IGreenLootDbContext db, IConturiService conturi) :
     // orașul de reședință decide bonusul Explorator la validare (raport, 3.5.3), deci se schimbă cel mult o dată la 30 de zile
     private static readonly TimeSpan IntervalSchimbareOras = TimeSpan.FromDays(30);
 
+    // protecție la ghicirea parolei curente prin PUT /api/cont/parola (SEC-14): cel mult 5 încercări greșite
+    // în 10 minute, per cont. Numărătoarea e în memoria API-ului, deci se pierde la repornirea lui.
+    private const int MaximIncercariParolaGresita = 5;
+    private static readonly TimeSpan FereastraIncercariParola = TimeSpan.FromMinutes(10);
+    private static readonly object BlocareIncercari = new();
+    private static readonly Dictionary<Guid, (int Numar, DateTime DeLa)> IncercariParolaGresita = [];
+
     public async Task<ContulMeuDto?> DateleAsync(Guid utilizatorId, CancellationToken ct = default)
     {
         var cont = await ContActivAsync(utilizatorId, ct);
@@ -79,10 +86,56 @@ public class ContulMeuService(IGreenLootDbContext db, IConturiService conturi) :
                 ["Parola nouă trebuie să fie diferită de cea curentă."]);
         }
 
+        // locul din cele cinci încercări se ia ÎNAINTE de verificarea parolei: cererile trimise odată
+        // primesc rând pe rând un loc, iar cele rămase fără loc primesc 429 (prin handlerul global de
+        // excepții) fără să se mai verifice vreo parolă; după cinci greșite se așteaptă până la capătul
+        // ferestrei de 10 minute
+        var acum = DateTime.UtcNow;
+        if (RezervaIncercare(utilizatorId, acum) is DateTime reiaLa)
+        {
+            var minute = Math.Max(1, (int)Math.Ceiling((reiaLa - acum).TotalMinutes));
+            throw EroareRegulaAfaceri.PreaMulteCereri("Prea multe încercări cu parola curentă greșită. Încearcă din nou peste "
+                + (minute == 1 ? "un minut" : $"{minute} minute") + ".");
+        }
+
         db.Jurnalizeaza(cont.Id, OperatiiAudit.SchimbareParola, EntitatiAudit.Utilizator, cont.Id);
 
         var rezultat = await conturi.SchimbaParolaAsync(cont.Id, cerere.ParolaCurenta, cerere.ParolaNoua);
+
+        if (rezultat.Reusit)
+        {
+            // parola curentă a fost corectă: numărătoarea pornește de la zero
+            lock (BlocareIncercari)
+            {
+                IncercariParolaGresita.Remove(utilizatorId);
+            }
+        }
+
         return rezultat.Reusit ? RezultatContulMeu.Reusit(null) : DinEroare(rezultat);
+    }
+
+    // ia un loc din cele MaximIncercariParolaGresita ale ferestrei de 10 minute (fereastra începe la
+    // prima încercare greșită): null cât mai sunt locuri, altfel momentul de la care se eliberează
+    private static DateTime? RezervaIncercare(Guid utilizatorId, DateTime acum)
+    {
+        lock (BlocareIncercari)
+        {
+            if (!IncercariParolaGresita.TryGetValue(utilizatorId, out var stare)
+                || acum - stare.DeLa >= FereastraIncercariParola)
+            {
+                stare = (0, acum);
+            }
+
+            if (stare.Numar >= MaximIncercariParolaGresita)
+            {
+                return stare.DeLa + FereastraIncercariParola;
+            }
+            else
+            {
+                IncercariParolaGresita[utilizatorId] = (stare.Numar + 1, stare.DeLa);
+                return null;
+            }
+        }
     }
 
     private async Task<ProfilCont?> ContActivAsync(Guid id, CancellationToken ct)

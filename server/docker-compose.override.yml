@@ -4,10 +4,14 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_HTTP_PORTS=8080
       - ASPNETCORE_HTTPS_PORTS=8081
+      # user secrets și certificatul de dezvoltare se caută relativ la HOME-ul utilizatorului
+      # aplicației (APP_UID), acolo unde sunt montate volumele de mai jos
+      - HOME=/home/app
     ports:
-      # porturi fixe pe laptop, la fel pentru toată echipa (le folosește și proxy-ul Angular)
-      - "5080:8080"
-      - "7080:8081"
+      # porturi fixe pe laptop, la fel pentru toată echipa (le folosește și proxy-ul Angular),
+      # legate doar de 127.0.0.1, ca API-ul de dezvoltare să nu fie accesibil din rețea
+      - "127.0.0.1:5080:8080"
+      - "127.0.0.1:7080:8081"
     volumes:
       - ${APPDATA}/Microsoft/UserSecrets:/home/app/.microsoft/usersecrets:ro
       - ${APPDATA}/ASP.NET/Https:/home/app/.aspnet/https:ro

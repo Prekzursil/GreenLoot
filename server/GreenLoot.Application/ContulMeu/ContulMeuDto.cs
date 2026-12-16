@@ -39,10 +39,15 @@ public class ModificareContRequest
 
 public class SchimbareParolaRequest
 {
+    // parola are și o lungime maximă, ca la înregistrare și la cererea de coordonator (SEC-14)
+    private const int LungimeMaximaParola = 128;
+
     [Required(ErrorMessage = "Introdu parola curentă.")]
+    [MaxLength(LungimeMaximaParola, ErrorMessage = "Parola poate avea cel mult 128 de caractere.")]
     public string ParolaCurenta { get; set; } = "";
 
     [Required(ErrorMessage = "Parola nouă este obligatorie.")]
+    [MaxLength(LungimeMaximaParola, ErrorMessage = "Parola poate avea cel mult 128 de caractere.")]
     public string ParolaNoua { get; set; } = "";
 }
 

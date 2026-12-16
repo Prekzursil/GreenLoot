@@ -43,11 +43,13 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Descriere")
                         .IsRequired()
-                        .HasColumnType("longtext")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)")
                         .HasColumnName("descriere");
 
                     b.Property<string>("Echipament")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)")
                         .HasColumnName("echipament");
 
                     b.Property<DateTime>("Inceput")
@@ -55,7 +57,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasColumnName("inceput");
 
                     b.Property<string>("Instructiuni")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)")
                         .HasColumnName("instructiuni");
 
                     b.Property<decimal>("Lat")
@@ -97,8 +100,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Slug")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("varchar(80)")
+                        .HasMaxLength(220)
+                        .HasColumnType("varchar(220)")
                         .HasColumnName("slug");
 
                     b.Property<string>("Status")
@@ -108,13 +111,14 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasColumnName("status");
 
                     b.Property<string>("Tinuta")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)")
                         .HasColumnName("tinuta");
 
                     b.Property<string>("Titlu")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("varchar(120)")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
                         .HasColumnName("titlu");
 
                     b.Property<DateTime?>("ValidataLa")
@@ -130,6 +134,12 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("ix_actiune_slug");
+
+                    b.HasIndex("Status", "Inceput")
+                        .HasDatabaseName("ix_actiune_status_inceput");
+
+                    b.HasIndex("Status", "Sfarsit")
+                        .HasDatabaseName("ix_actiune_status_sfarsit");
 
                     b.HasIndex("OrasId", "Status", "Inceput")
                         .HasDatabaseName("ix_actiune_oras_id_status_inceput");
@@ -223,8 +233,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasColumnName("ascuns");
 
                     b.Property<string>("Comentariu")
-                        .HasMaxLength(500)
-                        .HasColumnType("varchar(500)")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
                         .HasColumnName("comentariu");
 
                     b.Property<DateTime>("CreatLa")
@@ -607,8 +617,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Denumire")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
                         .HasColumnName("denumire");
 
                     b.Property<string>("EmailContact")
@@ -675,6 +685,9 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                     b.HasIndex("Entitate", "EntitateId")
                         .HasDatabaseName("ix_jurnal_audit_entitate_entitate_id");
 
+                    b.HasIndex("Operatie", "EntitateId")
+                        .HasDatabaseName("ix_jurnal_audit_operatie_entitate_id");
+
                     b.ToTable("jurnal_audit", (string)null);
                 });
 
@@ -694,8 +707,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Denumire")
                         .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("varchar(40)")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
                         .HasColumnName("denumire");
 
                     b.HasKey("Id")
@@ -821,7 +834,8 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Mesaj")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
                         .HasColumnName("mesaj");
 
                     b.Property<string>("Tip")
@@ -1344,6 +1358,10 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UtilizatorId", "Moneda")
                         .HasDatabaseName("ix_tranzactie_puncte_utilizator_id_moneda");
+
+                    b.HasIndex("InscriereId", "Moneda", "Motiv")
+                        .IsUnique()
+                        .HasDatabaseName("ix_tranzactie_puncte_inscriere_id_moneda_motiv");
 
                     b.ToTable("tranzactie_puncte", null, t =>
                         {

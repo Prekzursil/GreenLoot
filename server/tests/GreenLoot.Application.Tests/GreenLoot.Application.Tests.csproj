@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Automated tests for finding CR-6.1 (no .NET tests).
+       Every test here runs without a database, network or HTTP host: they cover pure logic,
+       validators, DTO validation attributes and the EF model (built in memory, never connected).
+       Behaviour that needs MySQL stays with the tests/*.mjs API suites run against a real stack. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!-- Only the framework's own test stack; no mocking libraries (fakes are hand-rolled where needed). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Fact, Theory and the assertions, available in every test file (as in the dotnet new xunit template). -->
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- Same shared framework as GreenLoot.Infrastructure (Identity error describer, options). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\GreenLoot.Application\GreenLoot.Application.csproj" />
+    <!-- Needed only for the pure Identity helpers and for building the EF model in memory. -->
+    <ProjectReference Include="..\..\GreenLoot.Infrastructure\GreenLoot.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

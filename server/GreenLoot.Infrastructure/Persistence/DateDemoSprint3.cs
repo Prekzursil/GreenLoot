@@ -10,18 +10,20 @@ using Microsoft.Extensions.Logging;
 
 namespace GreenLoot.Infrastructure.Persistence;
 
-// Date demo pentru Review EPIC 1 (16 decembrie): un istoric pe ultimele 3 luni, ca scorul și rangurile
-// coordonatorilor, clasamentul regiunilor, butoaiele de pe hartă, insignele și boost-ul să nu fie goale.
+// Date demo pentru Review EPIC 1 (16 decembrie): un istoric pe ultimele 90 de zile, ca scorul și rangurile
+// coordonatorilor, clasamentul regiunilor, butoaiele de pe hartă și insignele să nu fie goale.
 // Toate validările trec prin IGamificareService, ca în aplicație: XP-ul, sticlele și insignele ies din motor.
 // Datele sunt relative la ziua în care se creează baza, deci rămân în ferestrele de 30 / 90 de zile.
 //
 // Ce rezultă (verificat pe formula din 3.5.9):
-//   Mihai Ionescu (coordonator@)   6 acțiuni validate, prezență mare, note 4–5   → Păzitor al pădurii (~87)
-//   Andrei Stan (coordonator3@)    3 acțiuni, câteva absențe, o validare târzie  → Silvicultor (~65)
+//   Mihai Ionescu (coordonator@)   o singură acțiune validată în ultimele 90 de zile → Nou (scor neutru 50),
+//                                  ca în scenariile 7, 9 și 10; la demo iese din „Nou” după validarea acțiunii A
+//   Andrei Stan (coordonator3@)    7 acțiuni validate, câteva absențe, o validare târzie  → Păzitor al pădurii
 //   Elena Dumitrescu (coordonator2@) 1 acțiune validată                          → Nou (scor neutru 50)
-//   Ana (voluntar@): ~250 XP, insignele Primul pas și Fidel, un boost +10% nefolosit.
-//     În demo, validarea live a acțiunii „Ecologizare în Parcul Herăstrău” îi aplică boost-ul
-//     și o trece la nivelul 3 (Puiet), peste 300 XP.
+//   Ana (voluntar@): 202 XP, nivelul 2, 20 de sticle, insigna „Primul pas”, niciun boost (DateDemoGamificare);
+//     boost-ul îl primește abia la validarea acțiunii A, în scenariul 7.
+//   Radu (voluntar2@): un boost expirat, primit acum peste 30 de zile (excepția din scenariul 9).
+//   Acțiunile C (locuri epuizate) și D (suprapunere) din scenariul 4, vezi mai jos.
 //   Butoaiele: obiectivele regiunilor sunt alese din kg validate, ca procentele să fie
 //     Sudul Transilvaniei ~78%, Muntenia ~64%, Oltenia ~41%, Dobrogea ~27% (Figura 4b).
 public static class DateDemoSprint3
@@ -43,13 +45,14 @@ public static class DateDemoSprint3
         var mihai = await db.Users.SingleOrDefaultAsync(u => u.Email == "coordonator@greenloot.test");
         var elena = await db.Users.SingleOrDefaultAsync(u => u.Email == "coordonator2@greenloot.test");
         var andrei = await db.Users.SingleOrDefaultAsync(u => u.Email == "coordonator3@greenloot.test");
-        var ana = await db.Users.SingleOrDefaultAsync(u => u.Email == "voluntar@greenloot.test");
         var radu = await db.Users.SingleOrDefaultAsync(u => u.Email == "voluntar2@greenloot.test");
         var maria = await db.Users.SingleOrDefaultAsync(u => u.Email == "voluntar3@greenloot.test");
-        if (mihai is null || elena is null || andrei is null || ana is null || radu is null || maria is null)
+        if (mihai is null || elena is null || andrei is null || radu is null || maria is null)
         {
             return;
         }
+
+        var parola = DateDemo.ParolaConturilorDemo(services);
 
         var strategie = db.Database.CreateExecutionStrategy();
         await strategie.ExecuteAsync(async () =>
@@ -57,39 +60,41 @@ public static class DateDemoSprint3
             await using var tranzactie = await db.Database.BeginTransactionAsync();
 
             // ---------- voluntari noi, din mai multe orașe ----------
-            var vlad = await VoluntarAsync(db, useri, "voluntar4@greenloot.test", "Vlad", "Neagu", orasId: 1);
-            var irina = await VoluntarAsync(db, useri, "voluntar5@greenloot.test", "Irina", "Tudor", orasId: 2);
-            var paul = await VoluntarAsync(db, useri, "voluntar6@greenloot.test", "Paul", "Matei", orasId: 7);
-            var sorina = await VoluntarAsync(db, useri, "voluntar7@greenloot.test", "Sorina", "Lupu", orasId: 8);
-            var dan = await VoluntarAsync(db, useri, "voluntar8@greenloot.test", "Dan", "Iliescu", orasId: 6);
-            var bianca = await VoluntarAsync(db, useri, "voluntar9@greenloot.test", "Bianca", "Rusu", orasId: 4);
+            var vlad = await VoluntarAsync(db, useri, parola, "voluntar4@greenloot.test", "Vlad", "Neagu", orasId: 1);
+            var irina = await VoluntarAsync(db, useri, parola, "voluntar5@greenloot.test", "Irina", "Tudor", orasId: 2);
+            var paul = await VoluntarAsync(db, useri, parola, "voluntar6@greenloot.test", "Paul", "Matei", orasId: 7);
+            var sorina = await VoluntarAsync(db, useri, parola, "voluntar7@greenloot.test", "Sorina", "Lupu", orasId: 8);
+            var dan = await VoluntarAsync(db, useri, parola, "voluntar8@greenloot.test", "Dan", "Iliescu", orasId: 6);
+            var bianca = await VoluntarAsync(db, useri, parola, "voluntar9@greenloot.test", "Bianca", "Rusu", orasId: 4);
             await db.SaveChangesAsync();
 
             var v = new Validator(db, gamificare);
 
-            // ---------- Mihai: Muntenia și Dobrogea, validări prompte, prezență mare ----------
+            // ---------- Mihai: o singură acțiune validată, la peste 30 de zile (deci rangul „Nou”) ----------
+            // Radu primește aici recunoașterea al cărei boost e expirat la demo (vezi mai jos).
             var m1 = await v.ActiuneAsync(mihai.Id, 1, "Curățenie în Parcul Moghioroș", "moghioros",
-                zile: -24, ore: 3, 44.4510m, 26.1530m, [1],
+                zile: -62, ore: 3, 44.4510m, 26.1530m, [1],
                 [(radu.Id, true), (maria.Id, true), (vlad.Id, true), (irina.Id, true)],
                 [(1, 30m)], zileValidare: 1);
 
-            var m2 = await v.ActiuneAsync(mihai.Id, 2, "Colectare PET în Parcul Tineretului Ploiești", "pet-ploiesti",
+            // ---------- Andrei: Muntenia și Dobrogea, validări prompte, prezență mare ----------
+            var m2 = await v.ActiuneAsync(andrei.Id, 2, "Colectare PET în Parcul Tineretului Ploiești", "pet-ploiesti",
                 zile: -18, ore: 4, 44.9300m, 26.0390m, [1],
                 [(radu.Id, true), (vlad.Id, true), (irina.Id, true), (paul.Id, true), (sorina.Id, false)],
                 [(1, 48m)], zileValidare: 1);
 
-            var m3 = await v.ActiuneAsync(mihai.Id, 3, "Ecologizare pe malul Argeșului", "malul-argesului",
+            var m3 = await v.ActiuneAsync(andrei.Id, 3, "Ecologizare pe malul Argeșului", "malul-argesului",
                 zile: -12, ore: 4, 44.8420m, 24.8810m, [1, 4],
                 [(radu.Id, true), (maria.Id, true), (vlad.Id, true), (paul.Id, true)],
                 [(1, 70m), (4, 20m)], zileValidare: 1);
 
-            // acțiunea Anei din luna curentă: seria ajunge la 3, iar Ana primește o recunoaștere (boost-ul din demo)
-            var m4 = await v.ActiuneAsync(mihai.Id, 1, "Ecologizare în Parcul Titan", "parcul-titan",
+            // fără Ana: ea are doar cele două participări din istoric (DateDemoGamificare)
+            var m4 = await v.ActiuneAsync(andrei.Id, 1, "Ecologizare în Parcul Titan", "parcul-titan",
                 zile: -10, ore: 2, 44.4220m, 26.1700m, [1, 2],
-                [(ana.Id, true), (maria.Id, true), (irina.Id, true)],
+                [(maria.Id, true), (irina.Id, true)],
                 [(1, 9m), (2, 3m)], zileValidare: 1);
 
-            var m5 = await v.ActiuneAsync(mihai.Id, 8, "Curățenie pe plaja Modern", "plaja-modern",
+            var m5 = await v.ActiuneAsync(andrei.Id, 8, "Curățenie pe plaja Modern", "plaja-modern",
                 zile: -6, ore: 3, 44.1770m, 28.6560m, [1, 4],
                 [(vlad.Id, true), (irina.Id, true), (sorina.Id, true)],
                 [(1, 22m), (4, 8m)], zileValidare: 1);
@@ -113,10 +118,9 @@ public static class DateDemoSprint3
 
             // ---------- recunoașteri (CF-C12): cel mult 3 pe acțiune, doar pentru VALIDAT ----------
             var p = await Parametri.IncarcaAsync(db);
-            await v.RecunoastereAsync(m4, ana.Id, (short)p.BoostProcent, p.BoostZile,
-                "Mulțumim pentru energie, ai organizat sortarea de la final!");
+            // boost-ul lui Radu e primit la o acțiune validată acum peste 30 de zile, deci la demo e expirat
+            await v.RecunoastereAsync(m1, radu.Id, (short)p.BoostProcent, p.BoostZile, "Cel mai harnic de pe mal.");
             await v.RecunoastereAsync(m4, irina.Id, (short)p.BoostProcent, p.BoostZile, null);
-            await v.RecunoastereAsync(m3, radu.Id, (short)p.BoostProcent, p.BoostZile, "Cel mai harnic de pe mal.");
             await db.SaveChangesAsync();
 
             // ---------- feedback (CF-V21): doar în 14 zile de la validare ----------
@@ -134,9 +138,31 @@ public static class DateDemoSprint3
             await db.SaveChangesAsync();
 
             // insignele care depind de recunoașteri (Apreciat) se evaluează după ce acestea sunt salvate
-            foreach (var id in new[] { ana.Id, radu.Id, irina.Id })
+            foreach (var id in new[] { radu.Id, irina.Id })
             {
                 await gamificare.EvalueazaInsigneAsync(id);
+            }
+            await db.SaveChangesAsync();
+
+            // ---------- acțiunile C și D din scenariul 4 (excepțiile „locuri epuizate” și „suprapunere”) ----------
+            // Amândouă sunt în București, în aceeași zi și la aceleași ore cu „Ecologizare în Parcul Tineretului”
+            // (DateDemo), acțiunea la care voluntarul se înscrie în scenariul 4: la C nu mai sunt locuri libere,
+            // iar la D înscrierea e refuzată pentru că voluntarul are deja o înscriere în același interval.
+            var acum = DateTime.UtcNow;
+            var inceputCd = acum.Date.AddDays(18).AddHours(8);
+            var c = ActiuneViitoare(elena.Id, 1, "Ecologizare în Parcul Cișmigiu", "parcul-cismigiu",
+                inceputCd, ore: 4, locuri: 3, 44.4320m, 26.0900m, [1]);
+            var d = ActiuneViitoare(andrei.Id, 1, "Curățenie pe lacul Floreasca", "lacul-floreasca",
+                inceputCd, ore: 4, locuri: 20, 44.4520m, 26.0880m, [1, 2]);
+            db.Actiuni.AddRange(c, d);
+            foreach (var voluntar in new[] { vlad, irina, paul })
+            {
+                db.Inscrieri.Add(new Inscriere
+                {
+                    ActiuneId = c.Id,
+                    VoluntarId = voluntar.Id,
+                    InscrisLa = acum.AddDays(-2)
+                });
             }
             await db.SaveChangesAsync();
 
@@ -152,11 +178,12 @@ public static class DateDemoSprint3
             await tranzactie.CommitAsync();
         });
 
-        log.LogInformation("Date demo Sprint 3 create: 6 voluntari, 8 acțiuni validate, recunoașteri, feedback, obiectivele regiunilor.");
+        log.LogInformation("Date demo Sprint 3 create: 6 voluntari, 8 acțiuni validate, 2 acțiuni viitoare (C și D), " +
+                           "recunoașteri, feedback, obiectivele regiunilor.");
     }
 
     private static async Task<ApplicationUser> VoluntarAsync(GreenLootDbContext db, UserManager<ApplicationUser> useri,
-        string email, string prenume, string nume, int orasId)
+        string parola, string email, string prenume, string nume, int orasId)
     {
         var cont = new ApplicationUser
         {
@@ -170,15 +197,45 @@ public static class DateDemoSprint3
             OrasId = orasId,
             ConsimtamantLa = DateTime.UtcNow
         };
-        var rezultat = await useri.CreateAsync(cont, DateDemo.ParolaDemo);
+        var rezultat = await useri.CreateAsync(cont, parola);
         if (!rezultat.Succeeded)
         {
+            // descrierile erorilor Identity nu conțin parola
             var erori = string.Join("; ", rezultat.Errors.Select(e => e.Description));
-            throw new InvalidOperationException($"Contul demo {email} nu a putut fi creat: {erori}");
+            throw new InvalidOperationException(
+                $"Contul demo {email} nu a putut fi creat: {erori} " +
+                $"(verifică {DateDemo.CheieParola}: cel puțin 8 caractere, cu majusculă, minusculă, cifră și simbol)");
         }
 
         db.ProfiluriVoluntar.Add(new ProfilVoluntar { UtilizatorId = cont.Id });
         return cont;
+    }
+
+    // o acțiune viitoare, aprobată. Slug-ul are prefixul datelor din Sprint 3, deci intră și sub marcatorul
+    // de idempotență al pasului (vezi InitializeazaAsync).
+    private static Actiune ActiuneViitoare(Guid coordonatorId, int orasId, string titlu, string slug,
+        DateTime inceput, int ore, int locuri, decimal lat, decimal lng, int[] materiale)
+    {
+        var actiune = new Actiune
+        {
+            CoordonatorId = coordonatorId,
+            OrasId = orasId,
+            Titlu = titlu,
+            Descriere = "Acțiune demonstrativă aprobată (scenariul 4 din Review EPIC 1).",
+            Lat = lat,
+            Lng = lng,
+            Inceput = inceput,
+            Sfarsit = inceput.AddHours(ore),
+            NrLocuri = locuri,
+            Status = StatusActiune.APROBATA,
+            Slug = $"{Prefix}{slug}-{inceput:ddMM}",
+            SecretQr = Convert.ToHexString(RandomNumberGenerator.GetBytes(32))
+        };
+        foreach (var m in materiale)
+        {
+            actiune.Materiale.Add(new ActiuneMaterial { MaterialId = m });
+        }
+        return actiune;
     }
 
     // obiectiv = kg validate în ultimele 12 luni / procentul dorit, rotunjit în sus la 5 kg;
@@ -257,11 +314,20 @@ public static class DateDemoSprint3
             }
             await db.SaveChangesAsync();
 
+            var inainteDeValidare = DateTime.UtcNow.AddSeconds(-1);
             await gamificare.AplicaValidareAsync(actiune.Id);
 
             actiune.Status = StatusActiune.VALIDATA;
             actiune.ValidataLa = actiune.Sfarsit.AddDays(zileValidare);
             await db.SaveChangesAsync();
+
+            // la fel ca la celelalte date demo: notificările validării primesc data validării și sunt citite
+            var voluntari = participanti.Select(p => p.Voluntar).ToArray();
+            await db.Notificari
+                .Where(n => EF.Constant(voluntari).Contains(n.UtilizatorId) && n.CreataLa >= inainteDeValidare)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(n => n.CreataLa, actiune.ValidataLa!.Value)
+                    .SetProperty(n => n.Citita, true));
 
             return new Rezultat(actiune, inscrieri);
         }
@@ -278,10 +344,11 @@ public static class DateDemoSprint3
                 AcordataLa = acordata,
                 ExpiraLa = acordata.AddDays(zile)
             });
+            // notificarea se adaugă direct, cu data acordării (în trecut), nu prin INotificariService.Adauga
             db.Notificari.Add(new Notificare
             {
                 UtilizatorId = voluntarId,
-                Tip = TipNotificare.RecunoasterePrimita,
+                Tip = TipuriNotificare.RecunoasterePrimita,
                 Mesaj = $"Ai primit o recunoaștere la „{r.Actiune.Titlu}”: +{procent}% XP la următoarea participare validată.",
                 Link = "/containerul-meu",
                 CreataLa = acordata

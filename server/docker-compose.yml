@@ -5,8 +5,10 @@ services:
       context: .
       dockerfile: GreenLoot.Api/Dockerfile
     environment:
-      # în rețeaua Docker, baza de date se găsește după numele serviciului: db
-      - ConnectionStrings__DefaultConnection=Server=db;Port=3306;Database=greenloot;User=greenloot;Password=greenloot_dev
+      # în rețeaua Docker, baza de date se găsește după numele serviciului: db.
+      # Parola și utilizatorul sunt aceleași variabile ca la db (MYSQL_*, vezi .env.example),
+      # ca cele două servicii să nu se poată dezminti
+      - ConnectionStrings__DefaultConnection=Server=db;Port=3306;Database=${MYSQL_DATABASE:-greenloot};User=${MYSQL_USER:-greenloot};Password=${MYSQL_PASSWORD:-greenloot_dev}
     depends_on:
       db:
         condition: service_healthy
@@ -15,17 +17,22 @@ services:
     image: mysql:8.4
     command: --log-bin-trust-function-creators=1
     environment:
-      MYSQL_DATABASE: greenloot
-      MYSQL_USER: greenloot
-      MYSQL_PASSWORD: greenloot_dev
-      MYSQL_ROOT_PASSWORD: root_dev
+      # valorile de după „:-” sunt doar pentru dezvoltarea locală; în altă parte se dau prin
+      # variabile de mediu sau prin fișierul .env din acest folder (vezi .env.example)
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-greenloot}
+      MYSQL_USER: ${MYSQL_USER:-greenloot}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-greenloot_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev}
     ports:
-      # 3307 pe laptop, ca să nu intre în conflict cu un MySQL instalat local
-      - "3307:3306"
+      # 3307 pe laptop, ca să nu intre în conflict cu un MySQL instalat local, și legat doar de
+      # 127.0.0.1, ca baza să nu fie accesibilă din afara calculatorului (DataGrip: localhost:3307)
+      - "127.0.0.1:3307:3306"
     volumes:
       - mysqldata:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_dev"]
+      # fără parolă pe linia de comandă (ar fi vizibilă în lista de procese):
+      # mysqladmin răspunde când serverul e pornit, chiar dacă autentificarea e refuzată
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
       timeout: 5s
       retries: 30

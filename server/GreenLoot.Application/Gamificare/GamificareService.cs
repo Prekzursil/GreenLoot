@@ -1,5 +1,6 @@
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -8,9 +9,15 @@ namespace GreenLoot.Application.Gamificare;
 
 // Motorul de gamificare (raport, 3.5.4 și 8.2). Contractul e în IGamificareService:
 // rulează în tranzacția validării, după ce înscrierile sunt VALIDAT / ABSENT și salvate,
-// doar adaugă tranzacții în DbContext și nu apelează SaveChanges.
-public class GamificareService(IGreenLootDbContext db, IConturiService conturi) : IGamificareService
+// doar adaugă tranzacții și notificări în DbContext (prin INotificariService.Adauga) și nu apelează SaveChanges.
+public class GamificareService(
+    IGreenLootDbContext db,
+    IConturiService conturi,
+    INotificariService notificari,
+    FusOrar? fusOrar = null) : IGamificareService
 {
+    private readonly FusOrar fus = fusOrar ?? FusOrar.Prestabilit;
+
     public async Task AplicaValidareAsync(Guid actiuneId, CancellationToken ct = default)
     {
         var actiune = await db.Actiuni
@@ -43,7 +50,9 @@ public class GamificareService(IGreenLootDbContext db, IConturiService conturi) 
 
         // profilurile rămân blocate până la commit: două validări simultane pentru același voluntar
         // nu pot depăși împreună plafonul zilnic și nu pot folosi de două ori același boost.
-        // Ordinea fixă evită blocajele reciproce.
+        // Ordinea fixă evită blocajele reciproce. La validarea din W09 blocajele se iau deja în
+        // ValidareService, înainte de prima citire obișnuită a tranzacției, ca plafonul și bonusurile
+        // unică dată să se calculeze din datele curente și nu dintr-o imagine de dinainte de blocaj (SEC-16).
         var iduriVoluntari = validate.Select(i => i.VoluntarId).Distinct().OrderBy(id => id).ToList();
         foreach (var id in iduriVoluntari)
         {
@@ -146,18 +155,15 @@ public class GamificareService(IGreenLootDbContext db, IConturiService conturi) 
                 });
             }
 
+            // notificarea participării validate, cu punctele primite (pașii 8 și 9 din scenariul 7, clopoțelul
+            // din scenariul 8); se adaugă doar în DbContext și se salvează împreună cu punctele, în aceeași tranzacție
             if (rezultat.TotalXp > 0)
             {
-                db.Notificari.Add(new Notificare
-                {
-                    UtilizatorId = v,
-                    Tip = TipNotificare.PuncteAcordate,
-                    Mesaj = tranzactieBoost is null
-                        ? $"Ai primit {rezultat.TotalXp} XP pentru „{actiune.Titlu}”."
-                        : $"Ai primit {rezultat.TotalXp} XP pentru „{actiune.Titlu}”, inclusiv boost-ul de recunoaștere.",
-                    Link = "/containerul-meu",
-                    CreataLa = acum
-                });
+                notificari.Adauga(v, TipuriNotificare.ParticipareValidata,
+                    tranzactieBoost is null
+                        ? $"Participarea ta la „{actiune.Titlu}” a fost validată: ai primit {rezultat.TotalXp} XP."
+                        : $"Participarea ta la „{actiune.Titlu}” a fost validată: ai primit {rezultat.TotalXp} XP, inclusiv boost-ul de recunoaștere.",
+                    "/containerul-meu");
             }
         }
 
@@ -258,7 +264,8 @@ public class GamificareService(IGreenLootDbContext db, IConturiService conturi) 
             obtinute.Add(CoduriInsigne.Neobosit);
         }
 
-        if (participari.Any(x => EsteZiuaCurateniei(x.Inceput)))
+        // ziua de calendar se citește în fusul orar al aplicației, nu în UTC (CR-1.6 / C15)
+        if (participari.Any(x => EsteZiuaCurateniei(fus.InLocal(x.Inceput))))
         {
             obtinute.Add(CoduriInsigne.ZiuaCurateniei);
         }
@@ -269,7 +276,8 @@ public class GamificareService(IGreenLootDbContext db, IConturiService conturi) 
             obtinute.Add(CoduriInsigne.Apreciat);
         }
 
-        if (participari.Count >= 5 && await FiabilitateAsync(voluntarId, ct) >= 0.9m)
+        // același indice de fiabilitate ca cel afișat în progres (CR-1.7)
+        if (participari.Count >= 5 && await Fiabilitate.IndiceAsync(db, voluntarId, DateTime.UtcNow, ct) >= 0.9m)
         {
             obtinute.Add(CoduriInsigne.DeIncredere);
         }
@@ -292,14 +300,8 @@ public class GamificareService(IGreenLootDbContext db, IConturiService conturi) 
                 ObtinutaLa = acum
             });
 
-            db.Notificari.Add(new Notificare
-            {
-                UtilizatorId = voluntarId,
-                Tip = TipNotificare.InsignaObtinuta,
-                Mesaj = $"Ai obținut insigna „{insigna.Nume}”.",
-                Link = "/containerul-meu",
-                CreataLa = acum
-            });
+            notificari.Adauga(voluntarId, TipuriNotificare.InsignaObtinuta,
+                $"Ai obținut insigna „{insigna.Nume}”.", "/containerul-meu");
         }
     }
 
@@ -317,27 +319,6 @@ public class GamificareService(IGreenLootDbContext db, IConturiService conturi) 
             .OrderBy(r => r.AcordataLa)
             .ThenBy(r => r.Id)
             .FirstOrDefaultAsync(ct);
-
-    // Indicele de fiabilitate (3.5.7), pe ultimele 10 înscrieri încheiate:
-    // R = (V + 1) / (V + A + 0,5·T + 1), T = retrageri cu mai puțin de 24 h înainte.
-    private async Task<decimal> FiabilitateAsync(Guid voluntarId, CancellationToken ct)
-    {
-        var ultimele = await db.Inscrieri
-            .AsNoTracking()
-            .Where(i => i.VoluntarId == voluntarId
-                        && (i.Status == StatusInscriere.VALIDAT
-                            || i.Status == StatusInscriere.ABSENT
-                            || (i.Status == StatusInscriere.RETRAS && i.RetrasLa > i.Actiune.Inceput.AddHours(-24))))
-            .OrderByDescending(i => i.Actiune.Inceput)
-            .Take(10)
-            .Select(i => i.Status)
-            .ToListAsync(ct);
-
-        decimal v = ultimele.Count(s => s == StatusInscriere.VALIDAT);
-        decimal a = ultimele.Count(s => s == StatusInscriere.ABSENT);
-        decimal t = ultimele.Count(s => s == StatusInscriere.RETRAS);
-        return (v + 1) / (v + a + 0.5m * t + 1);
-    }
 
     // Materialul principal al unei acțiuni: cel cu cele mai multe kg; fără cantități, singurul material vizat.
     private async Task<Dictionary<int, int>> ParticipariPeMaterialPrincipalAsync(List<Guid> iduriActiuni, CancellationToken ct)
@@ -382,7 +363,8 @@ public class GamificareService(IGreenLootDbContext db, IConturiService conturi) 
         return rezultat;
     }
 
-    // a treia sâmbătă din septembrie (DOC7): sâmbăta dintre 15 și 21 septembrie
+    // a treia sâmbătă din septembrie (DOC7): sâmbăta dintre 15 și 21 septembrie.
+    // Data primită e ziua de calendar în fusul orar al aplicației, nu în UTC.
     private static bool EsteZiuaCurateniei(DateTime data) =>
         data.Month == 9 && data.DayOfWeek == DayOfWeek.Saturday && data.Day is >= 15 and <= 21;
 

@@ -42,11 +42,11 @@ public class CereriCoordonatorService(IGreenLootDbContext db, IConturiService co
             OrasId: cerere.OrasId,
             ConsimtamantLa: DateTime.UtcNow);
 
-        var strategie = db.Database.CreateExecutionStrategy();
-        return await strategie.ExecuteAsync(async () =>
+        // contul și profilul de coordonator se salvează într-o singură tranzacție, cu reîncercare la erorile
+        // trecătoare ale bazei: la a doua încercare contextul e curățat, ca profilul adăugat în încercarea
+        // eșuată să nu fie adăugat din nou (CR-1.3)
+        return await Tranzactii.CuReincercareAsync(db, async token =>
         {
-            await using var tranzactie = await db.Database.BeginTransactionAsync(ct);
-
             var creare = await conturi.CreeazaContAsync(contNou, cerere.Parola);
 
             if (creare.Cont is not null)
@@ -57,13 +57,13 @@ public class CereriCoordonatorService(IGreenLootDbContext db, IConturiService co
                     InstitutieId = cerere.InstitutieId,
                     StatusCerere = StatusCerereCoordonator.IN_ASTEPTARE
                 });
-                await db.SaveChangesAsync(ct);
-                await tranzactie.CommitAsync(ct);
+                await db.SaveChangesAsync(token);
                 return RezultatCerereCoordonator.Trimisa();
             }
 
             if (!creare.EmailFolosit)
             {
+                // datele nu sunt valide: contul nu s-a creat, deci nu e nimic de salvat
                 var eroriCont = new Dictionary<string, string[]>();
                 if (creare.EroriParola.Count > 0)
                 {
@@ -76,13 +76,9 @@ public class CereriCoordonatorService(IGreenLootDbContext db, IConturiService co
                 return RezultatCerereCoordonator.DateInvalide(eroriCont);
             }
 
-            var rezultat = await RetrimiteAsync(email, cerere, ct);
-            if (rezultat.Succes)
-            {
-                await tranzactie.CommitAsync(ct);
-            }
-            return rezultat;
-        });
+            // retrimirea salvează singură, doar când e acceptată; în celelalte cazuri nu e nimic de salvat
+            return await RetrimiteAsync(email, cerere, token);
+        }, ct);
     }
 
     // o cerere respinsă se poate trimite din nou, doar cu parola contului existent

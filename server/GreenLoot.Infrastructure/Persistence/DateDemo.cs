@@ -1,20 +1,23 @@
 using System.Security.Cryptography;
+using System.Text;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using GreenLoot.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace GreenLoot.Infrastructure.Persistence;
 
-// Date demonstrative pentru development (D1): conturi pentru fiecare rol, instituții și acțiuni.
-// Rulează la pornirea API-ului, doar în Development, și doar dacă baza de date nu are încă un ADMIN.
-// Toate conturile demo (în afară de SISTEM) au parola ParolaDemo.
+// Date demonstrative (D1): conturi pentru fiecare rol, instituții și acțiuni.
+// Rulează la pornirea API-ului, când seeding-ul e pornit (Demo:Seed), și doar dacă baza de date nu are încă un ADMIN.
+// Toate conturile demo (în afară de SISTEM) au parola din Demo:Parola: nu există nicio parolă implicită.
 public static class DateDemo
 {
-    public const string ParolaDemo = "Demo1234!";
+    // cheia din configurare pentru parola conturilor demo (în container: variabila de mediu Demo__Parola)
+    public const string CheieParola = "Demo:Parola";
 
     public static async Task InitializeazaAsync(IServiceProvider services)
     {
@@ -27,6 +30,8 @@ public static class DateDemo
             return;
         }
 
+        var parola = ParolaConturilorDemo(services);
+
         // cu EnableRetryOnFailure, o tranzacție proprie trebuie rulată prin strategia de reîncercare
         var strategie = db.Database.CreateExecutionStrategy();
         await strategie.ExecuteAsync(async () =>
@@ -35,21 +40,21 @@ public static class DateDemo
 
             // ---------- Conturi ----------
             var admin = await CreeazaContAsync(useri, "admin@greenloot.test", "Admin", "GreenLoot",
-                RolUtilizator.ADMIN, orasId: 1, ParolaDemo);
+                RolUtilizator.ADMIN, orasId: 1, parola);
 
             // contul tehnic pentru operațiile automate (jurnal, joburi); nu are parolă, deci nu se poate autentifica
             await CreeazaContAsync(useri, "sistem@greenloot.test", "Sistem", "GreenLoot",
                 RolUtilizator.SISTEM, orasId: 1, parola: null);
 
             var coord1 = await CreeazaContAsync(useri, "coordonator@greenloot.test", "Mihai", "Ionescu",
-                RolUtilizator.COORDONATOR, orasId: 1, ParolaDemo);
+                RolUtilizator.COORDONATOR, orasId: 1, parola);
             var coord2 = await CreeazaContAsync(useri, "coordonator2@greenloot.test", "Elena", "Dumitrescu",
-                RolUtilizator.COORDONATOR, orasId: 4, ParolaDemo);
+                RolUtilizator.COORDONATOR, orasId: 4, parola);
             var coord3 = await CreeazaContAsync(useri, "coordonator3@greenloot.test", "Andrei", "Stan",
-                RolUtilizator.COORDONATOR, orasId: 6, ParolaDemo);
+                RolUtilizator.COORDONATOR, orasId: 6, parola);
 
             var voluntar = await CreeazaContAsync(useri, "voluntar@greenloot.test", "Ana", "Popescu",
-                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
+                RolUtilizator.VOLUNTAR, orasId: 1, parola);
 
             // ---------- Instituții ----------
             var verdeUrban = new Institutie
@@ -119,20 +124,57 @@ public static class DateDemo
                     instructiuni: null, echipament: "Saci și mănuși asigurate.", tinuta: null,
                     materiale: [1, 4]),
 
-                // propusă, încă neaprobată: pentru moderarea din Sprint 2 (nu apare în lista publică)
+                // acțiunea E din scenariul 3: propusă de alt coordonator, încă neaprobată (nu apare în lista publică),
+                // cu date incomplete: ora și durata nu au fost completate (miezul nopții, o minut)
                 CreeazaActiune(coord2, orasId: 5, "Ecologizare pe malul Oltului", "malul-oltului-valcea",
-                    zile: 32, ora: 9, minute: 0, durataOre: 4, locuri: 20, lat: 45.099700m, lng: 24.369300m,
+                    zile: 32, ora: 0, minute: 0, durataOre: 0, locuri: 20, lat: 45.099700m, lng: 24.369300m,
                     descriere: "Curățăm malul Oltului în zona Râmnicu Vâlcea.",
                     instructiuni: null, echipament: null, tinuta: null,
-                    materiale: [1, 5], status: StatusActiune.PROPUSA)
+                    materiale: [1, 5], status: StatusActiune.PROPUSA, minuteDuratie: 1)
             );
             await db.SaveChangesAsync();
 
             await tranzactie.CommitAsync();
         });
 
-        log.LogInformation("Date demo create: 6 conturi, 3 instituții, 7 acțiuni. Parola conturilor demo: {Parola}", ParolaDemo);
+        // parola conturilor demo nu se scrie niciodată în jurnal (ajunge în log-urile containerului)
+        log.LogInformation("Date demo create: 6 conturi, 3 instituții, 7 acțiuni.");
     }
+
+    // Parola conturilor demo vine din configurare (Demo:Parola), în orice mediu. Fără ea nu se creează niciun cont:
+    // o parolă cunoscută (de exemplu cea publicată cândva în README) nu se folosește niciodată. Se cere abia când
+    // seeding-ul e pornit, deci o pornire fără date demo nu are nevoie de parolă.
+    public static string ParolaConturilorDemo(IServiceProvider services)
+    {
+        var dinConfigurare = services.GetRequiredService<IConfiguration>()[CheieParola];
+        if (string.IsNullOrWhiteSpace(dinConfigurare))
+        {
+            throw new InvalidOperationException(
+                $"Lipsește {CheieParola}: conturile demo nu se creează cu o parolă cunoscută. " +
+                "Seteaz-o o singură dată cu " +
+                $"dotnet user-secrets set \"{CheieParola}\" \"<o parolă care respectă politica>\" --project server/GreenLoot.Api " +
+                $"sau prin variabila de mediu Demo__Parola. " +
+                "Politica: cel puțin 8 caractere, cu majusculă, minusculă, cifră și simbol.");
+        }
+
+        // parola publicată cândva în README nu se acceptă nici măcar dacă cineva o setează la Demo:Parola
+        if (EsteAmprentaParoleiPublicata(dinConfigurare))
+        {
+            throw new InvalidOperationException(
+                $"{CheieParola} este parola demo care a fost publicată în README: conturile demo nu se creează " +
+                "cu o parolă cunoscută. Alege alta, care respectă politica.");
+        }
+
+        return dinConfigurare;
+    }
+
+    // Amprenta SHA-256 (hex, majuscule) a parolei demo din README-ul vechi; valoarea ei nu se scrie în cod,
+    // din același motiv ca la cheia JWT (vezi ValidareCheieJwt): se compară doar amprenta.
+    private static bool EsteAmprentaParoleiPublicata(string parola) =>
+        string.Equals(
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(parola))),
+            "7DBB7F051B44D7D54584A7BC6C32F00DA5A3B5E6973485B9FB176FE56346B3E3",
+            StringComparison.Ordinal);
 
     private static async Task<ApplicationUser> CreeazaContAsync(
         UserManager<ApplicationUser> useri, string email, string prenume, string nume,
@@ -157,8 +199,12 @@ public static class DateDemo
 
         if (!rezultat.Succeeded)
         {
+            // descrierile erorilor Identity nu conțin parola
             var erori = string.Join("; ", rezultat.Errors.Select(e => e.Description));
-            throw new InvalidOperationException($"Contul demo {email} nu a putut fi creat: {erori}");
+            var indicatie = parola is null
+                ? ""
+                : $" (verifică {CheieParola}: cel puțin 8 caractere, cu majusculă, minusculă, cifră și simbol)";
+            throw new InvalidOperationException($"Contul demo {email} nu a putut fi creat: {erori}{indicatie}");
         }
 
         return cont;
@@ -183,6 +229,8 @@ public static class DateDemo
             return;
         }
 
+        var parola = ParolaConturilorDemo(services);
+
         var strategie = db.Database.CreateExecutionStrategy();
         await strategie.ExecuteAsync(async () =>
         {
@@ -195,7 +243,7 @@ public static class DateDemo
 
             // cerere de cont de coordonator în așteptare (W10, tab-ul „Cereri coordonator”)
             var coordNou = await CreeazaContAsync(useri, "coordonator.nou@greenloot.test", "Ioana", "Marin",
-                RolUtilizator.COORDONATOR, orasId: 1, ParolaDemo);
+                RolUtilizator.COORDONATOR, orasId: 1, parola);
             db.ProfiluriCoordonator.Add(new ProfilCoordonator
             {
                 UtilizatorId = coordNou.Id,
@@ -205,24 +253,26 @@ public static class DateDemo
 
             // încă doi voluntari, ca validarea să aibă pe cine bifa
             var vol2 = await CreeazaContAsync(useri, "voluntar2@greenloot.test", "Radu", "Georgescu",
-                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
+                RolUtilizator.VOLUNTAR, orasId: 1, parola);
             var vol3 = await CreeazaContAsync(useri, "voluntar3@greenloot.test", "Maria", "Stoica",
-                RolUtilizator.VOLUNTAR, orasId: 1, ParolaDemo);
+                RolUtilizator.VOLUNTAR, orasId: 1, parola);
             db.ProfiluriVoluntar.AddRange(
                 new ProfilVoluntar { UtilizatorId = vol2.Id },
                 new ProfilVoluntar { UtilizatorId = vol3.Id });
 
-            // DESFASURATA de 2 zile, de validat (W09, Daria)
-            var deValidat = CreeazaActiune(coord1, 1, "Ecologizare în Parcul Herăstrău", "ecologizare-herastrau",
-                zile: -2, ora: 7, minute: 0, durataOre: 3, locuri: 10, lat: 44.4720m, lng: 26.0830m,
-                "Strângem deșeurile de pe malul lacului.", null, "Mănuși, saci", null,
+            // acțiunea A din scenariile de demo 7 și 8: Sibiu, 4 h, încheiată acum 2 zile, de validat (W09).
+            // Orașul e altul decât cele din istoricul Anei, ca validarea să acord bonusul „Explorator”.
+            var deValidat = CreeazaActiune(coord1, 6, "Curățenie pe malul Cibinului", "curatenie-malul-cibinului",
+                zile: -2, ora: 7, minute: 0, durataOre: 4, locuri: 10, lat: 45.7920m, lng: 24.1480m,
+                "Strângem deșeurile de pe malul râului Cibin.", null, "Mănuși, saci", null,
                 materiale, StatusActiune.DESFASURATA);
 
-            // APROBATA, terminată ieri: jobul o trece în DESFASURATA (Cezar)
-            var pentruJob = CreeazaActiune(coord1, 1, "Curățenie pe Valea Cascadelor", "curatenie-valea-cascadelor",
-                zile: -1, ora: 8, minute: 0, durataOre: 2, locuri: 8, lat: 44.4310m, lng: 26.0330m,
+            // acțiunea B din scenariul 9: București, 3 h, încheiată ieri. A început după acțiunea A,
+            // deci boost-ul primit la validarea lui A se poate folosi aici.
+            var deValidatIeri = CreeazaActiune(coord1, 1, "Curățenie pe Valea Cascadelor", "curatenie-valea-cascadelor",
+                zile: -1, ora: 8, minute: 0, durataOre: 3, locuri: 8, lat: 44.4310m, lng: 26.0330m,
                 "Igienizarea aleilor din cartier.", null, null, null,
-                materiale, StatusActiune.APROBATA);
+                materiale, StatusActiune.DESFASURATA);
 
             // DESFASURATA de 9 zile, nevalidată: jobul o trece în NEVALIDATA (Cezar)
             var expirata = CreeazaActiune(coord1, 1, "Colectare selectivă în Titan", "colectare-titan",
@@ -230,7 +280,7 @@ public static class DateDemo
                 "Sortarea deșeurilor din Parcul IOR.", null, null, null,
                 materiale, StatusActiune.DESFASURATA);
 
-            db.Actiuni.AddRange(deValidat, pentruJob, expirata);
+            db.Actiuni.AddRange(deValidat, deValidatIeri, expirata);
 
             foreach (var v in new[] { voluntar, vol2, vol3 })
             {
@@ -241,12 +291,16 @@ public static class DateDemo
                     InscrisLa = deValidat.Inceput.AddDays(-3)
                 });
             }
-            db.Inscrieri.Add(new Inscriere
+            // la B: Ana (cu boost-ul din scenariul 7) și voluntar2 (cu boost expirat, excepția din scenariul 9)
+            foreach (var v in new[] { voluntar, vol2 })
             {
-                ActiuneId = pentruJob.Id,
-                VoluntarId = vol2.Id,
-                InscrisLa = pentruJob.Inceput.AddDays(-3)
-            });
+                db.Inscrieri.Add(new Inscriere
+                {
+                    ActiuneId = deValidatIeri.Id,
+                    VoluntarId = v.Id,
+                    InscrisLa = deValidatIeri.Inceput.AddDays(-3)
+                });
+            }
             db.Inscrieri.Add(new Inscriere
             {
                 ActiuneId = expirata.Id,
@@ -262,7 +316,7 @@ public static class DateDemo
         ApplicationUser coordonator, int orasId, string titlu, string slugBaza,
         int zile, int ora, int minute, int durataOre, int locuri, decimal lat, decimal lng,
         string descriere, string? instructiuni, string? echipament, string? tinuta,
-        int[] materiale, StatusActiune status = StatusActiune.APROBATA)
+        int[] materiale, StatusActiune status = StatusActiune.APROBATA, int minuteDuratie = 0)
     {
         // ora este în UTC (în România: +2 iarna)
         var inceput = DateTime.UtcNow.Date.AddDays(zile).AddHours(ora).AddMinutes(minute);
@@ -279,7 +333,7 @@ public static class DateDemo
             Lat = lat,
             Lng = lng,
             Inceput = inceput,
-            Sfarsit = inceput.AddHours(durataOre),
+            Sfarsit = inceput.AddHours(durataOre).AddMinutes(minuteDuratie),
             NrLocuri = locuri,
             Status = status,
             Slug = $"{slugBaza}-{inceput:ddMM}",

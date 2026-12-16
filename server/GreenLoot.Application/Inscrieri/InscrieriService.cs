@@ -1,5 +1,7 @@
 ﻿using GreenLoot.Application.Common;
 using GreenLoot.Application.Evaluari;
+using GreenLoot.Application.Notificari;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -13,27 +15,24 @@ public interface IInscrieriService
     Task<InscrieriMeleDto> ActiunileMeleAsync(Guid voluntarId, CancellationToken ct);
 }
 
-public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
+public class InscrieriService(IGreenLootDbContext db, INotificariService notificari, FusOrar? fusOrar = null) : IInscrieriService
 {
-    public async Task<RezultatInscriere> InscrieAsync(Guid actiuneId, Guid voluntarId, CancellationToken ct)
-    {
-        var strategie = db.Database.CreateExecutionStrategy();
+    private readonly FusOrar fus = fusOrar ?? FusOrar.Prestabilit;
 
-        return await strategie.ExecuteAsync(async () =>
+    public Task<RezultatInscriere> InscrieAsync(Guid actiuneId, Guid voluntarId, CancellationToken ct) =>
+        Tranzactii.CuReincercareAsync(db, async token =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-
             // 1. blochează rândul acțiunii: a doua înscriere simultană așteaptă aici
             var gasite = await db.Actiuni
                 .FromSql($"SELECT * FROM actiune WHERE id = {actiuneId} FOR UPDATE")
-                .ToListAsync(ct);
+                .ToListAsync(token);
             var actiune = gasite.SingleOrDefault();
             if (actiune is null) return RezultatInscriere.Negasita();
 
             // 2. blochează profilul voluntarului
             var profil = await db.ProfiluriVoluntar
                 .FromSql($"SELECT * FROM profil_voluntar WHERE utilizator_id = {voluntarId} FOR UPDATE")
-                .ToListAsync(ct);
+                .ToListAsync(token);
             if (profil.Count == 0)
                 return RezultatInscriere.Conflict("Doar voluntarii se pot înscrie la acțiuni.");
 
@@ -43,33 +42,36 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
 
             // 4. înscrierea existentă la aceeași acțiune
             var existenta = await db.Inscrieri
-                .SingleOrDefaultAsync(i => i.ActiuneId == actiuneId && i.VoluntarId == voluntarId, ct);
+                .SingleOrDefaultAsync(i => i.ActiuneId == actiuneId && i.VoluntarId == voluntarId, token);
             if (existenta is not null && existenta.Status != StatusInscriere.RETRAS)
                 return RezultatInscriere.Conflict("Ești deja înscris la această acțiune.");
 
             // 5. locuri libere
             var ocupate = await db.Inscrieri
-                .CountAsync(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS, ct);
+                .CountAsync(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS, token);
             if (ocupate >= actiune.NrLocuri)
-                return RezultatInscriere.Conflict("Nu mai sunt locuri libere la această acțiune.");
+                throw EroareRegulaAfaceri.Invalid("Nu mai sunt locuri libere la această acțiune.");
 
-            // 6. suprapunere cu alte înscrieri active
+            // 6. suprapunere cu alte înscrieri active. PREZENT_NEVALIDAT și coloanele de check-in
+            //    se folosesc abia în EPIC 2 (prezența prin QR); până atunci nu sunt scrise nicăieri.
+            //    O înscriere la o acțiune anulată nu contează: este sau devine ANULAT (CR-1.1).
             var suprapusa = await db.Inscrieri
                 .Where(i => i.VoluntarId == voluntarId
                     && i.ActiuneId != actiuneId
                     && (i.Status == StatusInscriere.INSCRIS || i.Status == StatusInscriere.PREZENT_NEVALIDAT)
+                    && i.Actiune.Status != StatusActiune.ANULATA
                     && i.Actiune.Inceput < actiune.Sfarsit
                     && actiune.Inceput < i.Actiune.Sfarsit)
                 .Select(i => i.Actiune.Titlu)
-                .FirstOrDefaultAsync(ct);
+                .FirstOrDefaultAsync(token);
             if (suprapusa is not null)
-                return RezultatInscriere.Conflict($"Ești deja înscris la „{suprapusa}” în același interval.");
+                throw EroareRegulaAfaceri.Invalid($"Ești deja înscris la „{suprapusa}” în același interval.");
 
             // 7. scrierea: reînscriere sau înscriere nouă
             if (existenta is not null)
             {
                 existenta.Status = StatusInscriere.INSCRIS;
-                existenta.RetrasLa = null;
+                // retras_la nu se șterge la reînscriere: o retragere târzie din trecut rămâne înregistrată (SEC-15)
                 existenta.InscrisLa = DateTime.UtcNow;
             }
             else
@@ -77,14 +79,19 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
                 db.Inscrieri.Add(new Inscriere { ActiuneId = actiuneId, VoluntarId = voluntarId });
             }
 
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
+            // înscrierea intră în jurnalul de audit, ca și retragerea (SEC-15)
+            db.Jurnalizeaza(voluntarId, OperatiiAudit.InscriereActiune, EntitatiAudit.Actiune, actiuneId,
+                new { reinscriere = existenta is not null });
 
-            // TODO Sprint 3: notificare de confirmare + reamintire cu 24 h înainte (CF-V10)
+            // confirmarea ajunge în clopoțel odată cu înscrierea (CF-V10)
+            notificari.Adauga(voluntarId, TipuriNotificare.InscriereConfirmata,
+                $"Te-ai înscris la acțiunea „{actiune.Titlu}” din data de {fus.InLocal(actiune.Inceput):dd.MM.yyyy HH:mm}.",
+                $"/a/{actiune.Slug}");
+
+            await db.SaveChangesAsync(token);
 
             return RezultatInscriere.Ok("INSCRIS", actiune.NrLocuri - ocupate - 1);
-        });
-    }
+        }, ct);
 
     public async Task<RezultatInscriere> RetrageAsync(Guid actiuneId, Guid voluntarId, CancellationToken ct)
     {
@@ -103,17 +110,33 @@ public class InscrieriService(IGreenLootDbContext db) : IInscrieriService
         if (inscriere.Status != StatusInscriere.INSCRIS)
             return RezultatInscriere.Conflict("Nu ești înscris la această acțiune.");
 
-        if (inscriere.Actiune.Inceput <= DateTime.UtcNow)
+        var acum = DateTime.UtcNow;
+        if (inscriere.Actiune.Inceput <= acum)
             return RezultatInscriere.Conflict("Acțiunea a început deja, nu te mai poți retrage.");
 
+        // retragerea cu mai puțin de 24 de ore înainte de început e permisă, dar se înregistrează
+        // ca tardivă (RetrasLa rămâne în baza); punctele nu se schimbă la retragere
+        var limitaTarzie = inscriere.Actiune.Inceput - TimeSpan.FromHours(24);
+        var tarzie = acum > limitaTarzie;
+
         inscriere.Status = StatusInscriere.RETRAS;
-        inscriere.RetrasLa = DateTime.UtcNow;
+        // retras_la nu se șterge la reînscriere, iar o retragere târzie deja înregistrată nu e acoperită
+        // de una la timp: indicele de fiabilitate trebuie să o vadă în continuare (SEC-15)
+        if (inscriere.RetrasLa is null || inscriere.RetrasLa <= limitaTarzie)
+        {
+            inscriere.RetrasLa = acum;
+        }
+
+        // retragerea intră în jurnalul de audit, cu mențiunea dacă a fost tardivă (SEC-15)
+        db.Jurnalizeaza(voluntarId, OperatiiAudit.RetragereActiune, EntitatiAudit.Actiune, actiuneId,
+            new { tarzie });
+
         await db.SaveChangesAsync(ct);
 
         var ocupate = await db.Inscrieri
             .CountAsync(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS, ct);
 
-        return RezultatInscriere.Ok("RETRAS", inscriere.Actiune.NrLocuri - ocupate);
+        return RezultatInscriere.Ok("RETRAS", inscriere.Actiune.NrLocuri - ocupate, tarzie);
     }
 
     public async Task<InscrieriMeleDto> ActiunileMeleAsync(Guid voluntarId, CancellationToken ct)

@@ -38,6 +38,7 @@ public class ModerareController(IModerareService moderare) : ControllerBase
     public async Task<IActionResult> ActiuniNevalidate(CancellationToken ct) =>
         Ok(await moderare.ActiuniNevalidateAsync(ct));
 
+    // regulile de afaceri aruncate de serviciu (EroareRegulaAfaceri) ajung la handlerul global de excepții
     private IActionResult Raspuns(RezultatModerare r) => r.Tip switch
     {
         TipRezultatModerare.Ok => Ok(new { mesaj = r.Mesaj }),

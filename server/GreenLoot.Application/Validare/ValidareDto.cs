@@ -1,4 +1,5 @@
 ﻿using GreenLoot.Application.Actiuni;
+using System.ComponentModel.DataAnnotations;
 
 namespace GreenLoot.Application.Validare;
 
@@ -52,10 +53,17 @@ public class RecunoastereRequest
     public string? Mesaj { get; set; }
 }
 
+// listele sunt obligatorii în cerere (un JSON cu null cauza eroare 500 în serviciu: CR-1.4);
+// pot fi goale, iar orele, kilogramele și recunoașterile se verifică în serviciu, cu baza de date
 public class ValidareRequest
 {
+    [Required(ErrorMessage = "Lista deciziilor este obligatorie.")]
     public List<DecizieInscriere> Decizii { get; set; } = new();
+
+    [Required(ErrorMessage = "Lista cantităților este obligatorie.")]
     public List<CantitateRequest> Cantitati { get; set; } = new();
+
+    [Required(ErrorMessage = "Lista recunoașterilor este obligatorie.")]
     public List<RecunoastereRequest> Recunoasteri { get; set; } = new();
 }
 

@@ -1,5 +1,6 @@
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.Moderare;
 
-public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : IModerareService
+public class ModerareService(IGreenLootDbContext db, IConturiService conturi, INotificariService notificari) : IModerareService
 {
     public async Task<IReadOnlyList<CerereCoordonatorDto>> CereriCoordonatorAsync(CancellationToken ct = default)
     {
@@ -67,13 +68,23 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             profil!.StatusCerere = StatusCerereCoordonator.APROBAT;
             profil.AprobatDeId = adminId;
             db.Jurnalizeaza(adminId, OperatiiAudit.AprobareCoordonator, EntitatiAudit.ProfilCoordonator, utilizatorId);
+            notificari.Adauga(utilizatorId, TipuriNotificare.CerereAprobata,
+                "Cererea ta de cont de coordonator a fost aprobată. Te poți autentifica și poți propune acțiuni.",
+                "/coordonator");
 
             return RezultatModerare.Ok("Cererea a fost aprobată. Coordonatorul se poate autentifica.");
         }, ct);
 
     public Task<RezultatModerare> RespingeCoordonatorAsync(Guid utilizatorId, Guid adminId, string motiv,
-        CancellationToken ct = default) =>
-        InTranzactieAsync(async () =>
+        CancellationToken ct = default)
+    {
+        // respingerea cere un motiv; spațiile singure nu sunt un motiv (SEC-05, C4)
+        if (string.IsNullOrWhiteSpace(motiv))
+        {
+            throw EroareRegulaAfaceri.Invalid("Motivul respingerii este obligatoriu.");
+        }
+
+        return InTranzactieAsync(async () =>
         {
             var profil = await BlocheazaCerereaAsync(utilizatorId, ct);
             var refuz = VerificaCererea(profil);
@@ -86,9 +97,13 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             profil.AprobatDeId = null;
             db.Jurnalizeaza(adminId, OperatiiAudit.RespingereCoordonator, EntitatiAudit.ProfilCoordonator, utilizatorId,
                 new { motiv = motiv.Trim() });
+            notificari.Adauga(utilizatorId, TipuriNotificare.CerereRespinsa,
+                $"Cererea ta de cont de coordonator a fost respinsă. Motiv: {motiv.Trim()}",
+                "/cerere-coordonator");
 
             return RezultatModerare.Ok("Cererea a fost respinsă.");
         }, ct);
+    }
 
     public async Task<IReadOnlyList<ActiunePropusaDto>> ActiuniPropuseAsync(CancellationToken ct = default)
     {
@@ -152,13 +167,22 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
 
             actiune.Status = StatusActiune.APROBATA;
             db.Jurnalizeaza(adminId, OperatiiAudit.AprobareActiune, EntitatiAudit.Actiune, actiuneId);
+            notificari.Adauga(actiune.CoordonatorId, TipuriNotificare.ActiuneAprobata,
+                $"Acțiunea „{actiune.Titlu}” a fost aprobată și apare în lista publică.", "/coordonator");
 
             return RezultatModerare.Ok("Acțiunea a fost aprobată și apare în lista publică.");
         }, ct);
 
     public Task<RezultatModerare> RespingeActiuneAsync(Guid actiuneId, Guid adminId, string motiv,
-        CancellationToken ct = default) =>
-        InTranzactieAsync(async () =>
+        CancellationToken ct = default)
+    {
+        // respingerea cere un motiv; spațiile singure nu sunt un motiv (SEC-05, C4)
+        if (string.IsNullOrWhiteSpace(motiv))
+        {
+            throw EroareRegulaAfaceri.Invalid("Motivul respingerii este obligatoriu.");
+        }
+
+        return InTranzactieAsync(async () =>
         {
             var actiune = await BlocheazaActiuneaAsync(actiuneId, ct);
             var refuz = VerificaActiunea(actiune);
@@ -170,9 +194,12 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
             actiune!.Status = StatusActiune.RESPINSA;
             db.Jurnalizeaza(adminId, OperatiiAudit.RespingereActiune, EntitatiAudit.Actiune, actiuneId,
                 new { motiv = motiv.Trim() });
+            notificari.Adauga(actiune.CoordonatorId, TipuriNotificare.ActiuneRespinsa,
+                $"Acțiunea „{actiune.Titlu}” a fost respinsă. Motiv: {motiv.Trim()}", "/coordonator");
 
             return RezultatModerare.Ok("Acțiunea a fost respinsă.");
         }, ct);
+    }
 
     public async Task<IReadOnlyList<ActiuneNevalidataDto>> ActiuniNevalidateAsync(CancellationToken ct = default)
     {
@@ -239,22 +266,17 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi) : 
         _ => RezultatModerare.Conflict("Acțiunea nu mai așteaptă moderarea.")
     };
 
-    // salvează decizia și intrarea din jurnal împreună, doar dacă decizia a fost acceptată
-    private Task<RezultatModerare> InTranzactieAsync(Func<Task<RezultatModerare>> decizie, CancellationToken ct)
-    {
-        var strategie = db.Database.CreateExecutionStrategy();
-        return strategie.ExecuteAsync(async () =>
+    // salvează decizia, notificarea și intrarea din jurnal împreună, doar dacă decizia a fost acceptată;
+    // la o reîncercare contextul e curățat, ca intrarea din jurnal și notificarea să nu se dubleze (CR-1.3)
+    private Task<RezultatModerare> InTranzactieAsync(Func<Task<RezultatModerare>> decizie, CancellationToken ct) =>
+        Tranzactii.CuReincercareAsync(db, async token =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-
             var rezultat = await decizie();
             if (rezultat.Tip == TipRezultatModerare.Ok)
             {
-                await db.SaveChangesAsync(ct);
-                await tx.CommitAsync(ct);
+                await db.SaveChangesAsync(token);
             }
 
             return rezultat;
-        });
-    }
+        }, ct);
 }

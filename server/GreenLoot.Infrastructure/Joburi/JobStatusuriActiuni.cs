@@ -44,8 +44,8 @@ public sealed class JobStatusuriActiuni(
             var rezultat = await actualizare.RuleazaAsync(DateTime.UtcNow, ct);
             if (rezultat.Total > 0)
             {
-                log.LogInformation("Jobul de statusuri: {Desfasurate} acțiuni trecute în DESFASURATA, {Nevalidate} în NEVALIDATA",
-                    rezultat.Desfasurate, rezultat.Nevalidate);
+                log.LogInformation("Jobul de statusuri: {Desfasurate} acțiuni trecute în DESFASURATA, {Nevalidate} în NEVALIDATA, {Reamintiri} reamintiri trimise",
+                    rezultat.Desfasurate, rezultat.Nevalidate, rezultat.Reamintiri);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

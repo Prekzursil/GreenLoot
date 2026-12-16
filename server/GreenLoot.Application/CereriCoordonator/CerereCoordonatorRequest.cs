@@ -18,6 +18,7 @@ public class CerereCoordonatorRequest
     public string Email { get; set; } = "";
 
     [Required(ErrorMessage = "Parola este obligatorie.")]
+    [MaxLength(128, ErrorMessage = "Parola poate avea cel mult 128 de caractere.")]
     public string Parola { get; set; } = "";
 
     [Range(1, int.MaxValue, ErrorMessage = "Alege orașul de reședință.")]

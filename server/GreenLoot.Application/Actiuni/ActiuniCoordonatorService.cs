@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
@@ -19,10 +20,11 @@ public interface IActiuniCoordonatorService
     Task<List<MaterialDto>> MaterialeAsync(CancellationToken ct);
 }
 
-public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordonatorService
+public class ActiuniCoordonatorService(IGreenLootDbContext db, INotificariService notificari, FusOrar? fusOrar = null)
+    : IActiuniCoordonatorService
 {
-    // retrimiterea unei acțiuni respinse; constanta o mut în OperatiiAudit după ce intră W10
-    private const string RetrimitereActiune = "RETRIMITERE_ACTIUNE";
+    private readonly FusOrar fus = fusOrar ?? FusOrar.Prestabilit;
+
     public async Task<RezultatActiune<RaspunsActiune>> CreeazaAsync(
         Guid coordonatorId, ActiuneRequest cerere, CancellationToken ct)
     {
@@ -39,6 +41,10 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
 
         var oras = await db.Orase.SingleAsync(o => o.Id == cerere.OrasId, ct);
 
+        // coordonatorul cu rangul „Păzitor al pădurii” își publică acțiunea direct, fără moderare
+        // (raport, 3.5.9; CF-A02); ceilalți trimit propunerea, ca înainte
+        var publicareDirecta = await AreRangPazitorAsync(coordonatorId, ct);
+
         var actiune = new Actiune
         {
             CoordonatorId = coordonatorId,
@@ -53,13 +59,25 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
             Inceput = cerere.Inceput,
             Sfarsit = cerere.Sfarsit,
             NrLocuri = cerere.NrLocuri,
-            Status = StatusActiune.PROPUSA,
-            Slug = await GenereazaSlugAsync(cerere.Titlu, oras.Nume, cerere.Inceput, ct),
+            Status = publicareDirecta ? StatusActiune.APROBATA : StatusActiune.PROPUSA,
+            // ziua din slug e ziua de început în fusul orar al aplicației, nu în UTC
+            Slug = await GenereazaSlugAsync(cerere.Titlu, oras.Nume, fus.InLocal(cerere.Inceput), ct),
             SecretQr = Convert.ToHexString(RandomNumberGenerator.GetBytes(32))
         };
 
         foreach (var materialId in cerere.MaterialeIds.Distinct())
             actiune.Materiale.Add(new ActiuneMaterial { MaterialId = materialId });
+
+        // propunerea intră în jurnalul de audit odată cu acțiunea (SEC-06)
+        db.Jurnalizeaza(coordonatorId, OperatiiAudit.PropunereActiune, EntitatiAudit.Actiune, actiune.Id,
+            new { titlu = actiune.Titlu, inceput = actiune.Inceput, sfarsit = actiune.Sfarsit, status = actiune.Status.ToString() });
+
+        // publicarea directă e o excepție de la moderare, deci se vede și separat în jurnal
+        if (publicareDirecta)
+        {
+            db.Jurnalizeaza(coordonatorId, OperatiiAudit.PublicareDirectaActiune, EntitatiAudit.Actiune, actiune.Id,
+                new { rang = RangCoordonator.PAZITOR.ToString() });
+        }
 
         db.Actiuni.Add(actiune);
         await db.SaveChangesAsync(ct);
@@ -97,6 +115,35 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
 
         var oras = await db.Orase.SingleAsync(o => o.Id == cerere.OrasId, ct);
 
+        // câmpurile care se schimbă, pentru jurnalul de audit (SEC-06)
+        var materialeNoi = cerere.MaterialeIds.Distinct().ToList();
+        var campuri = new List<string>();
+        if (actiune.Titlu != cerere.Titlu) campuri.Add(nameof(ActiuneRequest.Titlu));
+        if (actiune.OrasId != oras.Id) campuri.Add(nameof(ActiuneRequest.OrasId));
+        if (actiune.Descriere != (cerere.Descriere ?? "")) campuri.Add(nameof(ActiuneRequest.Descriere));
+        if (actiune.Instructiuni != cerere.Instructiuni) campuri.Add(nameof(ActiuneRequest.Instructiuni));
+        if (actiune.Echipament != cerere.Echipament) campuri.Add(nameof(ActiuneRequest.Echipament));
+        if (actiune.Tinuta != cerere.Tinuta) campuri.Add(nameof(ActiuneRequest.Tinuta));
+        if (actiune.Lat != (cerere.Lat ?? oras.Lat) || actiune.Lng != (cerere.Lng ?? oras.Lng)) campuri.Add("punctDeIntalnire");
+        if (actiune.Inceput != cerere.Inceput || actiune.Sfarsit != cerere.Sfarsit) campuri.Add("program");
+        if (actiune.NrLocuri != cerere.NrLocuri) campuri.Add(nameof(ActiuneRequest.NrLocuri));
+        if (!actiune.Materiale.Select(m => m.MaterialId).Order().SequenceEqual(materialeNoi.Order()))
+            campuri.Add(nameof(ActiuneRequest.MaterialeIds));
+
+        // valorile de dinainte, pentru notificarea voluntarilor înscriși la o acțiune publicată
+        var publicata = actiune.Status == StatusActiune.APROBATA;
+        var programVechi = (actiune.Inceput, actiune.Sfarsit);
+        var punctVechi = (actiune.OrasId, actiune.Lat, actiune.Lng);
+
+        // la o acțiune publicată, reprogramarea nu poate lăsa un voluntar înscris cu două înscrieri care se
+        // suprapun: aceeași regulă ca la înscriere (CR-1.5, SEC-06)
+        if (publicata && programVechi != (cerere.Inceput, cerere.Sfarsit)
+            && await AreInscrieriSuprapuseAsync(actiune.Id, cerere.Inceput, cerere.Sfarsit, ct))
+        {
+            return RezultatActiune<RaspunsActiune>.Conflict(
+                "Acțiunea nu poate fi reprogramată: un voluntar înscris are deja o înscriere care se suprapune cu noul interval.");
+        }
+
         actiune.Titlu = cerere.Titlu;
         actiune.OrasId = oras.Id;
         actiune.Descriere = cerere.Descriere ?? "";
@@ -111,7 +158,6 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
 
         // slug-ul rămâne la fel, ca să nu se strice linkurile deja trimise
 
-        var materialeNoi = cerere.MaterialeIds.Distinct().ToList();
         var deSters = actiune.Materiale.Where(m => !materialeNoi.Contains(m.MaterialId)).ToList();
         db.ActiuniMateriale.RemoveRange(deSters);
         foreach (var materialId in materialeNoi.Where(id => actiune.Materiale.All(m => m.MaterialId != id)))
@@ -121,7 +167,44 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
         if (actiune.Status == StatusActiune.RESPINSA)
         {
             actiune.Status = StatusActiune.PROPUSA;
-            db.Jurnalizeaza(coordonatorId, RetrimitereActiune, EntitatiAudit.Actiune, actiune.Id);
+            db.Jurnalizeaza(coordonatorId, OperatiiAudit.RetrimitereActiune, EntitatiAudit.Actiune, actiune.Id);
+        }
+
+        // orice modificare intră în jurnalul de audit, inclusiv la o acțiune aprobată, care rămâne aprobată (SEC-06)
+        db.Jurnalizeaza(coordonatorId, OperatiiAudit.ModificareActiune, EntitatiAudit.Actiune, actiune.Id,
+            new
+            {
+                status = actiune.Status.ToString(),
+                campuri,
+                inceput = actiune.Inceput,
+                sfarsit = actiune.Sfarsit,
+                nrLocuri = actiune.NrLocuri
+            });
+
+        // la o acțiune publicată, voluntarii înscriși află din notificare că programul sau punctul
+        // de întâlnire s-a schimbat; notificarea se salvează odată cu modificarea
+        if (publicata)
+        {
+            var schimbari = new List<string>();
+            if (programVechi != (actiune.Inceput, actiune.Sfarsit))
+                schimbari.Add($"noul program este {fus.InLocal(actiune.Inceput):dd.MM.yyyy HH:mm}–{fus.InLocal(actiune.Sfarsit):dd.MM.yyyy HH:mm}");
+            if (punctVechi != (actiune.OrasId, actiune.Lat, actiune.Lng))
+                schimbari.Add("punctul de întâlnire a fost schimbat");
+
+            if (schimbari.Count > 0)
+            {
+                var voluntari = await db.Inscrieri
+                    .Where(i => i.ActiuneId == actiune.Id && i.Status == StatusInscriere.INSCRIS)
+                    .Select(i => i.VoluntarId)
+                    .ToListAsync(ct);
+
+                foreach (var voluntarId in voluntari)
+                {
+                    notificari.Adauga(voluntarId, TipuriNotificare.ActiuneModificata,
+                        $"Acțiunea „{actiune.Titlu}” la care ești înscris a fost modificată: {string.Join(" și ", schimbari)}.",
+                        $"/a/{actiune.Slug}");
+                }
+            }
         }
 
         await db.SaveChangesAsync(ct);
@@ -181,15 +264,18 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
         Status = a.Status.ToString()
     };
 
-    private static void Normalizeaza(ActiuneRequest c)
+    private void Normalizeaza(ActiuneRequest c)
     {
+        // „materialeIds”: null nu trebuie să ducă la o eroare de server (CR-1.4)
+        c.MaterialeIds ??= [];
         c.Titlu = c.Titlu?.Trim() ?? "";
         c.Descriere = c.Descriere?.Trim();
         c.Echipament = c.Echipament?.Trim();
         c.Tinuta = c.Tinuta?.Trim();
         c.Instructiuni = c.Instructiuni?.Trim();
-        c.Inceput = c.Inceput.ToUniversalTime();
-        c.Sfarsit = c.Sfarsit.ToUniversalTime();
+        // ora fără offset e în fusul orar al aplicației (Europe/Bucharest); cea cu offset sau în UTC se păstrează
+        c.Inceput = fus.InUtc(c.Inceput);
+        c.Sfarsit = fus.InUtc(c.Sfarsit);
     }
 
     private async Task<Dictionary<string, string[]>> ValideazaAsync(
@@ -198,10 +284,22 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
         // cheile sunt numele câmpurilor din formular, ca erorile să apară sub câmpul potrivit
         var erori = new Dictionary<string, string[]>();
 
+        // textele lungi au o limită, ca o acțiune să nu umple baza de date și paginile publice (SEC-05)
+        void Text(string? valoare, string camp, string nume)
+        {
+            if (valoare?.Length > LimiteActiune.TextLung)
+                erori[camp] = [$"{nume} poate avea cel mult {LimiteActiune.TextLung} de caractere."];
+        }
+
         if (c.Titlu.Length == 0)
             erori["titlu"] = ["Titlul este obligatoriu."];
-        else if (c.Titlu.Length > 120)
-            erori["titlu"] = ["Titlul poate avea cel mult 120 de caractere."];
+        else if (c.Titlu.Length > LimiteActiune.Titlu)
+            erori["titlu"] = [$"Titlul poate avea cel mult {LimiteActiune.Titlu} de caractere."];
+
+        Text(c.Descriere, "descriere", "Descrierea");
+        Text(c.Instructiuni, "instructiuni", "Instrucțiunile");
+        Text(c.Echipament, "echipament", "Echipamentul");
+        Text(c.Tinuta, "tinuta", "Ținuta");
 
         if (!await db.Orase.AnyAsync(o => o.Id == c.OrasId, ct))
             erori["orasId"] = ["Alege un oraș din listă."];
@@ -211,10 +309,12 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
 
         if (c.Sfarsit <= c.Inceput)
             erori["sfarsit"] = ["Sfârșitul trebuie să fie după început."];
+        else if ((c.Sfarsit - c.Inceput).TotalHours is < LimiteActiune.DurataMinimaOre or > LimiteActiune.DurataMaximaOre)
+            erori["sfarsit"] = [$"Acțiunea durează între {LimiteActiune.DurataMinimaOre} și {LimiteActiune.DurataMaximaOre} de ore."];
 
-        if (c.NrLocuri <= 0)
+        if (c.NrLocuri is < LimiteActiune.LocuriMinim or > LimiteActiune.LocuriMaxim)
         {
-            erori["nrLocuri"] = ["Numărul de locuri trebuie să fie mai mare ca 0."];
+            erori["nrLocuri"] = [$"Numărul de locuri trebuie să fie între {LimiteActiune.LocuriMinim} și {LimiteActiune.LocuriMaxim}."];
         }
         else if (actiuneId is Guid id)
         {
@@ -238,8 +338,30 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db) : IActiuniCoordon
         return erori;
     }
 
+    // rangul coordonatorului e cel din view-ul de scor (v_scor_coordonator), ca în PanouCoordonatorService:
+    // pragurile le aplică view-ul, din parametru_gamificare, cu valorile din raport (80 pentru „Păzitor al pădurii”)
+    // când rândul lipsește; un coordonator fără rând în view e „Nou”
+    private async Task<bool> AreRangPazitorAsync(Guid coordonatorId, CancellationToken ct) =>
+        await db.ScoruriCoordonatori.AsNoTracking()
+            .Where(x => x.CoordonatorId == coordonatorId)
+            .Select(x => (RangCoordonator?)x.Rang)
+            .FirstOrDefaultAsync(ct) == RangCoordonator.PAZITOR;
+
     private Task<int> NrInscrisiAsync(Guid actiuneId, CancellationToken ct) =>
         db.Inscrieri.CountAsync(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS, ct);
+
+    // true dacă vreun voluntar înscris la acțiune are o altă înscriere activă (nu la o acțiune anulată)
+    // care se suprapune cu intervalul dat
+    private Task<bool> AreInscrieriSuprapuseAsync(Guid actiuneId, DateTime inceput, DateTime sfarsit, CancellationToken ct) =>
+        db.Inscrieri.AnyAsync(i => i.ActiuneId == actiuneId
+                                   && i.Status == StatusInscriere.INSCRIS
+                                   && db.Inscrieri.Any(alta => alta.VoluntarId == i.VoluntarId
+                                                               && alta.ActiuneId != actiuneId
+                                                               && (alta.Status == StatusInscriere.INSCRIS
+                                                                   || alta.Status == StatusInscriere.PREZENT_NEVALIDAT)
+                                                               && alta.Actiune.Status != StatusActiune.ANULATA
+                                                               && alta.Actiune.Inceput < sfarsit
+                                                               && inceput < alta.Actiune.Sfarsit), ct);
 
     // motivul scris de admin la respingere e în jurnalul de audit, în câmpul detalii
     private async Task<string?> MotivRespingereAsync(Guid actiuneId, CancellationToken ct)
