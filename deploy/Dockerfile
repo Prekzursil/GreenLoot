@@ -60,7 +60,9 @@ COPY server/GreenLoot.Infrastructure/GreenLoot.Infrastructure.csproj server/Gree
 COPY server/GreenLoot.Api/GreenLoot.Api.csproj server/GreenLoot.Api/
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet restore server/GreenLoot.Api/GreenLoot.Api.csproj
-COPY server/ ./
+# The contents of server/ go under /src/server, where the project files above already are
+# (`./server/`, not `./`: that would put them straight into /src, next to the project files).
+COPY server/ ./server/
 # Development settings (the local connection string) never ship in an image, and are removed in
 # the layer that publishes them: deleting the file in a later layer would still leave it in the
 # layers below. build-host-artifacts.sh does the same for the host-built artifacts.
