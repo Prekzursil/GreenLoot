@@ -136,6 +136,8 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
             e.HasKey(p => p.UtilizatorId);
             e.Property(p => p.Rol).HasConversion<string>().HasMaxLength(20);
             e.Property(p => p.StatusCerere).HasConversion<string>().HasMaxLength(20);
+            // permisiunea de a publica fără moderare lipsește până când i-o dă administratorul: coloana e NOT NULL, cu implicit false
+            e.Property(p => p.PoatePublicaDirect).HasDefaultValue(false);
 
             e.HasOne<ApplicationUser>().WithOne()
                 .HasForeignKey<ProfilCoordonator>(p => new { p.UtilizatorId, p.Rol })

@@ -28,10 +28,13 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db, INotificariServic
     public async Task<RezultatActiune<RaspunsActiune>> CreeazaAsync(
         Guid coordonatorId, ActiuneRequest cerere, CancellationToken ct)
     {
-        // verific statusul din baza de date, nu doar rolul din token
-        var aprobat = await db.ProfiluriCoordonator.AnyAsync(
-            p => p.UtilizatorId == coordonatorId && p.StatusCerere == StatusCerereCoordonator.APROBAT, ct);
-        if (!aprobat)
+        // verific statusul din baza de date, nu doar rolul din token; din aceeași interogare iau și permisiunea de
+        // a publica direct, ca decizia de mai jos să nu aibă un drum în plus până la baza de date
+        var profilAprobat = await db.ProfiluriCoordonator
+            .Where(p => p.UtilizatorId == coordonatorId && p.StatusCerere == StatusCerereCoordonator.APROBAT)
+            .Select(p => new { p.PoatePublicaDirect })
+            .FirstOrDefaultAsync(ct);
+        if (profilAprobat is null)
             return RezultatActiune<RaspunsActiune>.Interzis("Contul tău de coordonator nu este aprobat.");
 
         Normalizeaza(cerere);
@@ -41,9 +44,11 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db, INotificariServic
 
         var oras = await db.Orase.SingleAsync(o => o.Id == cerere.OrasId, ct);
 
-        // coordonatorul cu rangul „Păzitor al pădurii” își publică acțiunea direct, fără moderare
-        // (raport, 3.5.9; CF-A02); ceilalți trimit propunerea, ca înainte
-        var publicareDirecta = await AreRangPazitorAsync(coordonatorId, ct);
+        // acțiunea se publică direct, fără moderare, numai când coordonatorul are amândouă: permisiunea dată
+        // explicit de administrator și rangul „Păzitor al pădurii” (raport, 3.5.9; CF-A02; găsirea R-31);
+        // altfel trimite propunerea, ca orice coordonator
+        var publicareDirecta = ReguliPublicareDirecta.Permite(
+            profilAprobat.PoatePublicaDirect, await AreRangPazitorAsync(coordonatorId, ct));
 
         var actiune = new Actiune
         {

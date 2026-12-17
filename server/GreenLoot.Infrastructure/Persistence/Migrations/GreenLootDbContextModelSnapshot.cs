@@ -1117,6 +1117,12 @@ namespace GreenLoot.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("institutie_id");
 
+                    b.Property<bool>("PoatePublicaDirect")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("poate_publica_direct");
+
                     b.Property<string>("Rol")
                         .IsRequired()
                         .HasMaxLength(20)

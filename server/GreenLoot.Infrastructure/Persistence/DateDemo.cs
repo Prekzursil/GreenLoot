@@ -75,10 +75,13 @@ public static class DateDemo
             await db.SaveChangesAsync();
 
             // ---------- Profiluri ----------
+            // permisiunea de a publica fără moderare e decizia administratorului, nu a datelor: în datele demo
+            // ea stă pentru decizia lui și o are doar coordonatorul cu rangul „Păzitor al pădurii”
+            // (coordonator3@greenloot.test); ceilalți doi coordonatori nu o primesc
             db.ProfiluriCoordonator.AddRange(
                 ProfilAprobat(coord1, verdeUrban, admin),
                 ProfilAprobat(coord2, olteniaCurata, admin),
-                ProfilAprobat(coord3, sibiuVerde, admin));
+                ProfilAprobat(coord3, sibiuVerde, admin, poatePublicaDirect: true));
             db.ProfiluriVoluntar.Add(new ProfilVoluntar { UtilizatorId = voluntar.Id });
             await db.SaveChangesAsync();
 
@@ -209,12 +212,14 @@ public static class DateDemo
         return cont;
     }
 
-    private static ProfilCoordonator ProfilAprobat(ApplicationUser cont, Institutie institutie, ApplicationUser admin) => new()
+    private static ProfilCoordonator ProfilAprobat(
+        ApplicationUser cont, Institutie institutie, ApplicationUser admin, bool poatePublicaDirect = false) => new()
     {
         UtilizatorId = cont.Id,
         InstitutieId = institutie.Id,
         StatusCerere = StatusCerereCoordonator.APROBAT,
-        AprobatDeId = admin.Id
+        AprobatDeId = admin.Id,
+        PoatePublicaDirect = poatePublicaDirect
     };
 
     // Date pentru Sprint 2. Separat de cele inițiale, ca să apară și în bazele de date deja create.
