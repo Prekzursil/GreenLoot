@@ -1,18 +1,51 @@
-﻿namespace GreenLoot.Application.Actiuni;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace GreenLoot.Application.Actiuni;
+
+// Limitele câmpurilor unei acțiuni (SEC-05), aceleași ca în baza de date.
+public static class LimiteActiune
+{
+    public const int Titlu = 200;
+    // descriere, instrucțiuni, echipament și ținută
+    public const int TextLung = 2000;
+    public const int LocuriMinim = 1;
+    public const int LocuriMaxim = 10000;
+    public const int DurataMinimaOre = 1;
+    public const int DurataMaximaOre = 24;
+}
 
 // Ce trimite formularul W08, la propunere și la modificare.
-// Datele Inceput și Sfarsit vin în UTC.
+// Datele Inceput și Sfarsit pot veni ca momente UTC (cu „Z”) sau ca ore locale fără offset,
+// citite atunci în fusul orar al aplicației.
 public class ActiuneRequest
 {
+    [Required(ErrorMessage = "Titlul este obligatoriu.")]
+    [StringLength(LimiteActiune.Titlu, ErrorMessage = "Titlul poate avea cel mult 200 de caractere.")]
     public string Titlu { get; set; } = "";
     public int OrasId { get; set; }
+
+    [StringLength(LimiteActiune.TextLung, ErrorMessage = "Descrierea poate avea cel mult 2000 de caractere.")]
     public string? Descriere { get; set; }
     public DateTime Inceput { get; set; }
     public DateTime Sfarsit { get; set; }
+
+    [Range(LimiteActiune.LocuriMinim, LimiteActiune.LocuriMaxim,
+        ErrorMessage = "Numărul de locuri trebuie să fie între 1 și 10000.")]
     public int NrLocuri { get; set; }
+
+    // [Required] refuză „materialeIds”: null, iar [MinLength(1)] refuză lista goală: [Required] singur
+    // lasă o listă goală să treacă (D1). Serviciul verifică și el regula, cu același mesaj.
+    [Required(ErrorMessage = "Alege cel puțin un material.")]
+    [MinLength(1, ErrorMessage = "Alege cel puțin un material.")]
     public List<int> MaterialeIds { get; set; } = new();
+
+    [StringLength(LimiteActiune.TextLung, ErrorMessage = "Echipamentul poate avea cel mult 2000 de caractere.")]
     public string? Echipament { get; set; }
+
+    [StringLength(LimiteActiune.TextLung, ErrorMessage = "Ținuta poate avea cel mult 2000 de caractere.")]
     public string? Tinuta { get; set; }
+
+    [StringLength(LimiteActiune.TextLung, ErrorMessage = "Instrucțiunile pot avea cel mult 2000 de caractere.")]
     public string? Instructiuni { get; set; }
 
     // punctul de întâlnire; dacă lipsește, se folosesc coordonatele orașului

@@ -9,6 +9,8 @@ export type StatusInscriere =
 export interface RaspunsInscriere {
   statusInscriere: StatusInscriere;
   locuriLibere: number;
+  // la retragere: adevărat când a fost făcută la mai puțin de 24 de ore înainte de începutul acțiunii
+  retragereTarzie?: boolean;
 }
 
 export interface InscriereMea {

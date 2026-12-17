@@ -58,7 +58,7 @@
                     </p>
                   }
 
-                  @if (a.poateModifica || a.poateAnula || a.poateValida) {
+                  @if (a.poateModifica || a.poateAnula || a.poateValida || a.status === 'APROBATA') {
                     <div class="butoane">
                       @if (a.poateValida) {
                         <a mat-flat-button [routerLink]="['/coordonator/validare', a.id]">Validează</a>
@@ -70,6 +70,9 @@
                       }
                       @if (a.poateAnula) {
                         <button mat-stroked-button class="anuleaza" [disabled]="inLucru() !== null" (click)="anuleaza(a)">Anulează</button>
+                      }
+                      @if (a.status === 'APROBATA') {
+                        <button mat-stroked-button [disabled]="inLucru() !== null" (click)="anunta(a)">Anunță voluntarii</button>
                       }
                     </div>
                   }

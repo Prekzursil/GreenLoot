@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using GreenLoot.Application.Auth;
 
 namespace GreenLoot.Application.ContulMeu;
 
@@ -39,10 +40,15 @@ public class ModificareContRequest
 
 public class SchimbareParolaRequest
 {
+    // parola are și o lungime maximă, ca la înregistrare și la cererea de coordonator (SEC-14)
+    private const int LungimeMaximaParola = 128;
+
     [Required(ErrorMessage = "Introdu parola curentă.")]
+    [MaxLength(LungimeMaximaParola, ErrorMessage = "Parola poate avea cel mult 128 de caractere.")]
     public string ParolaCurenta { get; set; } = "";
 
     [Required(ErrorMessage = "Parola nouă este obligatorie.")]
+    [MaxLength(LungimeMaximaParola, ErrorMessage = "Parola poate avea cel mult 128 de caractere.")]
     public string ParolaNoua { get; set; } = "";
 }
 
@@ -56,6 +62,9 @@ public enum EroareContulMeu
 public class RezultatContulMeu
 {
     public ContulMeuDto? Cont { get; private init; }
+
+    // tokenul proaspăt de după schimbarea parolei (Cont e atunci null)
+    public TokenGenerat? TokenNou { get; private init; }
     public EroareContulMeu? Eroare { get; private init; }
     public string Mesaj { get; private init; } = "";
     public IDictionary<string, string[]> Erori { get; private init; } = new Dictionary<string, string[]>();
@@ -63,6 +72,8 @@ public class RezultatContulMeu
     public bool Succes => Eroare is null;
 
     public static RezultatContulMeu Reusit(ContulMeuDto? cont) => new() { Cont = cont };
+
+    public static RezultatContulMeu ParolaSchimbata(TokenGenerat token) => new() { TokenNou = token };
 
     public static RezultatContulMeu DateInvalide(string camp, IEnumerable<string> mesaje) => new()
     {

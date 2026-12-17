@@ -5,6 +5,37 @@
 // custom components at https://material.angular.dev/guide/theming
 @use '@angular/material' as mat;
 
+// Fonturile aplicației (Roboto vine din pachetul @fontsource/roboto, prin angular.json).
+// Iconițele Material Symbols sunt și ele servite din aplicație, nu de la Google (SEC-17).
+// `font-display: block`, ca la Google Fonts: până se încarcă fontul, numele iconițelor
+// nu apare ca text în locul lor.
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../node_modules/@fontsource/material-symbols-outlined/files/material-symbols-outlined-latin-400-normal.woff2')
+    format('woff2');
+}
+
+
+// Regula pe care foaia de stil de la Google Fonts o aducea împreună cu fontul: <mat-icon> primește
+// clasa material-symbols-outlined, iar fontul se aplică pe clasă. Au fost luate doar caracterele
+// fontului, fără această regulă, așa că fiecare iconiță apărea ca numele ei în engleză („place”,
+// „event”, „view_list”) în versiunea publicată (R-44). Dimensiunea și alinierea rămân la .mat-icon.
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
 html {
   height: 100%;
   @include mat.theme(
@@ -42,6 +73,14 @@ body {
 // Se schimbă doar aici, ex. #1b5e20 pentru un verde mai închis
 html {
   --gl-culoare-principala: #2e7d32;
+}
+
+// Panoul clopoțelului (meniul de notificări) se deschide deasupra paginii, în afara componentei, unde
+// stilurile ei nu ajung; biblioteca limitează un panou de meniu la 280 px, iar mesajele sunt mai late,
+// așa că textele erau tăiate și apărea o bară de derulare orizontală (găsit la verificarea în browser).
+.mat-mdc-menu-panel.meniu-notificari {
+  min-width: min(360px, calc(100vw - 16px));
+  max-width: min(420px, calc(100vw - 16px));
 }
 
 // ascund 'ochiul' pentru vizualizarea parolei pentru Edge (care adauga inca unul by default)

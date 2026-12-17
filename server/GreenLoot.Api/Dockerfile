@@ -1,6 +1,11 @@
 # See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
+# Production notes: the app runs as the non-root user $APP_UID of the base image and listens on
+# plain HTTP only (ASPNETCORE_HTTP_PORTS, 8080 by default); TLS is terminated by the reverse proxy
+# in front of it, so no HTTPS port or certificate is needed. Port 8081 is used only by the Visual
+# Studio container tools, for the development certificate. Liveness: GET /api/health
+# (?complet=true also checks the database).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 USER $APP_UID
 WORKDIR /app

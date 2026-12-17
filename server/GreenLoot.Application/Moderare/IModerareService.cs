@@ -11,4 +11,12 @@ public interface IModerareService
     Task<RezultatModerare> RespingeActiuneAsync(Guid actiuneId, Guid adminId, string motiv, CancellationToken ct = default);
 
     Task<IReadOnlyList<ActiuneNevalidataDto>> ActiuniNevalidateAsync(CancellationToken ct = default);
+
+    // acțiunile publicate direct de coordonatori, retragerea uneia dintre ele și permisiunea de a publica direct (CF-A02)
+    Task<IReadOnlyList<ActiunePublicataDirectDto>> ActiuniPublicateDirectAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<CoordonatorAdminDto>> CoordonatoriAsync(CancellationToken ct = default);
+    // permite: null când cererea nu spune dacă permisiunea se dă sau se ia (400)
+    Task<RezultatModerare> SeteazaPublicareDirectaAsync(
+        Guid utilizatorId, Guid adminId, bool? permite, CancellationToken ct = default);
+    Task<RezultatModerare> RetrageActiuneAsync(Guid actiuneId, Guid adminId, string? motiv, CancellationToken ct = default);
 }

@@ -429,3 +429,8 @@ FodyWeavers.xsd
 .angular/
 node_modules/
 dist/
+# Deployment build outputs (deploy/scripts/build-host-artifacts.sh, fetch-runtime-packages.sh)
+deploy/.build/
+deploy/.pkgs/
+deploy/.pkgs-prev/
+deploy/.env

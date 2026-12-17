@@ -20,6 +20,8 @@ public class InregistrareRequest
 
     
     [Required(ErrorMessage = "Parola este obligatorie.")]
+    // și aici o lungime maximă, ca la cererea de coordonator și la schimbarea parolei (SEC-14)
+    [MaxLength(128, ErrorMessage = "Parola poate avea cel mult 128 de caractere.")]
     public string Parola { get; set; } = "";
 
     [Range(1, int.MaxValue, ErrorMessage = "Alege orașul de reședință.")]

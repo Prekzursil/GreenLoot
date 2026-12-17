@@ -6,10 +6,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.ContulMeu;
 
-public class ContulMeuService(IGreenLootDbContext db, IConturiService conturi) : IContulMeuService
+public class ContulMeuService(
+    IGreenLootDbContext db,
+    IConturiService conturi,
+    IJwtTokenService tokenuri,
+    IStareContActuala stareCont) : IContulMeuService
 {
     // orașul de reședință decide bonusul Explorator la validare (raport, 3.5.3), deci se schimbă cel mult o dată la 30 de zile
     private static readonly TimeSpan IntervalSchimbareOras = TimeSpan.FromDays(30);
+
+    // protecție la ghicirea parolei curente prin PUT /api/cont/parola (SEC-14): cel mult 5 încercări greșite
+    // în 10 minute, per cont. Numărătoarea e în memoria API-ului, deci se pierde la repornirea lui.
+    private const int MaximIncercariParolaGresita = 5;
+    private static readonly TimeSpan FereastraIncercariParola = TimeSpan.FromMinutes(10);
+    private static readonly LimitaIncercariParola IncercariParola =
+        new(MaximIncercariParolaGresita, FereastraIncercariParola);
 
     public async Task<ContulMeuDto?> DateleAsync(Guid utilizatorId, CancellationToken ct = default)
     {
@@ -79,10 +90,44 @@ public class ContulMeuService(IGreenLootDbContext db, IConturiService conturi) :
                 ["Parola nouă trebuie să fie diferită de cea curentă."]);
         }
 
+        // locul din cele cinci încercări se ia ÎNAINTE de verificarea parolei: cererile trimise odată
+        // primesc rând pe rând un loc, iar cele rămase fără loc primesc 429 (prin handlerul global de
+        // excepții) fără să se mai verifice vreo parolă; după cinci greșite se așteaptă până la capătul
+        // ferestrei de 10 minute
+        var acum = DateTime.UtcNow;
+        if (IncercariParola.Rezerva(utilizatorId, acum) is DateTime reiaLa)
+        {
+            var asteptare = reiaLa - acum;
+            var minute = Math.Max(1, (int)Math.Ceiling(asteptare.TotalMinutes));
+            throw EroareRegulaAfaceri.PreaMulteCereri("Prea multe încercări cu parola curentă greșită. Încearcă din nou peste "
+                + (minute == 1 ? "un minut" : $"{minute} minute") + ".", asteptare);
+        }
+
         db.Jurnalizeaza(cont.Id, OperatiiAudit.SchimbareParola, EntitatiAudit.Utilizator, cont.Id);
 
-        var rezultat = await conturi.SchimbaParolaAsync(cont.Id, cerere.ParolaCurenta, cerere.ParolaNoua);
-        return rezultat.Reusit ? RezultatContulMeu.Reusit(null) : DinEroare(rezultat);
+        var schimbare = await conturi.SchimbaParolaAsync(cont.Id, cerere.ParolaCurenta, cerere.ParolaNoua);
+
+        // locul se eliberează cât timp parola curentă a fost dovedită corectă, nu doar când schimbarea
+        // reușește: o parolă nouă refuzată de reguli nu e o încercare de ghicire a celei curente
+        if (schimbare.Refuz is not { Eroare: EroareModificareCont.ParolaCurentaGresita })
+        {
+            IncercariParola.Elibereaza(utilizatorId);
+        }
+
+        if (schimbare.Refuz is { } refuz)
+        {
+            return DinEroare(refuz);
+        }
+
+        // parola nouă a adus o ștampă nouă. Starea contului de după schimbare se scrie în cache, nu doar se
+        // șterge cea veche: o citire pornită înainte de commit și terminată după ștergere ar putea-o pune pe
+        // cea veche înapoi, iar atunci tokenul proaspăt din răspuns ar primi 401. Așa, din răspuns înainte,
+        // tokenul de dinainte de schimbare e refuzat din prima cerere de după (celelalte sesiuni ale contului
+        // se încheie aici), iar dispozitivul pe care s-a schimbat parola primește un token nou, cu ștampa de
+        // acum, și rămâne autentificat
+        stareCont.Scrie(utilizatorId, StareCont.Din(schimbare.Cont!));
+
+        return RezultatContulMeu.ParolaSchimbata(tokenuri.Genereaza(schimbare.Cont!));
     }
 
     private async Task<ProfilCont?> ContActivAsync(Guid id, CancellationToken ct)

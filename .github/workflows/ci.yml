@@ -1,0 +1,108 @@
+# Continuous integration for GreenLoot.
+#
+#   api      builds the .NET API in Release and runs the unit tests
+#   client   installs, builds and unit-tests the Angular client
+#   docker   builds the all-in-one image and runs the black-box smoke test
+#            against a started container (deploy/scripts/smoke-test.sh)
+#   suites   builds the API image (the target `api` of deploy/Dockerfile) and
+#            runs the scenario suites of tests/ against it on a throw-away
+#            database (tests/run-suites.sh)
+#
+# The scenario suites in tests/*.mjs need a seeded instance with the demo data:
+# the suites job gives them one (MySQL and the API in Development, published on
+# the loopback address only); tests/sp2-toate.ps1 runs the same groups by hand
+# against the Visual Studio set-up.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API (build + unit tests)
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore server/GreenLoot.Api/GreenLoot.Api.csproj
+      - name: Build (Release)
+        run: dotnet build server/GreenLoot.Api/GreenLoot.Api.csproj --no-restore -c Release
+      - name: Unit tests
+        run: |
+          set -euo pipefail
+          projects="$(find server/tests -name '*.csproj' 2> /dev/null)"
+          [ -n "$projects" ] || { echo "no test project under server/tests" >&2; exit 1; }
+          printf '%s\n' "$projects" | xargs -n1 dotnet test -c Release
+
+  client:
+    name: Client (build + unit tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+      # Angular CLI 22 requires Node ^22.22.3 || ^24.15.0 || >=26.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Build (production, budgets enforced)
+        run: npm run build -- --configuration production
+      - name: Unit tests
+        run: npm test -- --watch=false
+
+  docker:
+    name: Docker image + smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the all-in-one image
+        run: docker build -f deploy/Dockerfile -t greenloot:ci .
+      - name: Start a container
+        run: docker run -d --name greenloot-ci -p 127.0.0.1:8080:8080 greenloot:ci
+      # The image generates a random password for the demo accounts at first start and keeps
+      # it next to the database; the smoke test reads it from there through the container
+      # name (it is never logged and never enters the workflow's environment).
+      - name: Smoke test
+        run: bash deploy/scripts/smoke-test.sh http://127.0.0.1:8080 600 greenloot-ci
+      - name: Container log
+        if: always()
+        run: docker logs greenloot-ci 2>&1 | tail -n 200
+
+  suites:
+    name: Scenario suites (API image + tests/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # The suites are plain Node scripts without dependencies (no package.json in tests/).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the API image
+        run: docker build -f deploy/Dockerfile --target api -t greenloot-api:ci .
+      # The script starts its own MySQL and API containers on the loopback address, draws the
+      # passwords and the key it needs from /dev/urandom (never printed) and removes its
+      # containers when it ends, also after a failure. It needs no secret.
+      - name: Run the scenario suites
+        run: bash tests/run-suites.sh greenloot-api:ci

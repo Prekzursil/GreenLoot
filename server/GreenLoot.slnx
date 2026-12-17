@@ -6,4 +6,5 @@
   <Project Path="GreenLoot.Application/GreenLoot.Application.csproj" />
   <Project Path="GreenLoot.Domain/GreenLoot.Domain.csproj" />
   <Project Path="GreenLoot.Infrastructure/GreenLoot.Infrastructure.csproj" />
+  <Project Path="tests/GreenLoot.Application.Tests/GreenLoot.Application.Tests.csproj" />
 </Solution>

@@ -1,4 +1,6 @@
 using GreenLoot.Application.Common;
+using GreenLoot.Application.Gamificare;
+using GreenLoot.Application.Notificari;
 using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
@@ -6,8 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.PanouCoordonator;
 
-public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonatorService
+public class PanouCoordonatorService(IGreenLootDbContext db, INotificariService notificari, FusOrar? fusOrar = null)
+    : IPanouCoordonatorService
 {
+    private readonly FusOrar fus = fusOrar ?? FusOrar.Prestabilit;
+
     public async Task<IReadOnlyList<ActiuneCoordonatorDto>> ActiunileAsync(Guid coordonatorId, CancellationToken ct = default)
     {
         var actiuni = await db.Actiuni
@@ -35,7 +40,8 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
             .Where(a => a.Status == StatusActiune.RESPINSA)
             .Select(a => a.Id.ToString())
             .ToList();
-        var motive = await db.UltimeleMotiveAsync(OperatiiAudit.RespingereActiune, respinse, ct);
+        // motivul arătat la o acțiune respinsă e al deciziei din urmă a administratorului: a respingerii sau a retragerii
+        var motive = await db.UltimeleMotiveAsync(InterogariJurnal.DeciziiAsupraActiunii, respinse, ct);
 
         var acum = DateTime.UtcNow;
         return actiuni.Select(a =>
@@ -74,15 +80,12 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
         }
         var motivAnulare = Enum.Parse<MotivAnulare>(motiv);
 
-        var strategie = db.Database.CreateExecutionStrategy();
-        return await strategie.ExecuteAsync(async () =>
+        return await Tranzactii.CuReincercareAsync(db, async token =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-
             // rândul rămâne blocat până la commit, ca anularea să nu se suprapună cu jobul de statusuri
             var actiune = (await db.Actiuni
                     .FromSql($"SELECT * FROM actiune WHERE id = {actiuneId} FOR UPDATE")
-                    .ToListAsync(ct))
+                    .ToListAsync(token))
                 .SingleOrDefault();
 
             var refuz = VerificaAnularea(actiune, coordonatorId);
@@ -101,19 +104,43 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
             db.Jurnalizeaza(coordonatorId, OperatiiAudit.AnulareActiune, EntitatiAudit.Actiune, actiuneId,
                 new { motiv, oreInainte });
 
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
+            // înscrierile active se anulează odată cu acțiunea, ca voluntarii să se poată înscrie
+            // mai departe la alte acțiuni din același interval, și fiecare primește o notificare (CR-1.1, SEC-15)
+            var inscrieri = await db.Inscrieri
+                .Where(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS)
+                .ToListAsync(token);
+            foreach (var inscriere in inscrieri)
+            {
+                inscriere.Status = StatusInscriere.ANULAT;
+                notificari.Adauga(inscriere.VoluntarId, TipuriNotificare.ActiuneAnulata,
+                    $"Acțiunea „{actiune.Titlu}” din data de {fus.InLocal(actiune.Inceput):dd.MM.yyyy HH:mm} a fost anulată de coordonator.",
+                    $"/a/{actiune.Slug}");
+            }
+
+            await db.SaveChangesAsync(token);
             return RezultatAnulare.Ok();
-        });
+        }, ct);
     }
 
-    // pragurile rangurilor (raport, 3.5.9), aceleași ca în v_scor_coordonator
-    private const int PragSilvicultor = 60;
-    private const int PragPazitor = 80;
-    private const int ActiuniPentruScor = 2;
+    // pragurile rangurilor (raport, 3.5.9) vin din parametru_gamificare, ca și în v_scor_coordonator (CR-2.2);
+    // dacă tabela nu are încă aceste valori, rămân cele din raport, ca panoul coordonatorului să nu cadă
+    private const int PragSilvicultorImplicit = 60;
+    private const int PragPazitorImplicit = 80;
+    private const int ActiuniMinimeScorImplicit = 2;
 
     public async Task<ScorCoordonatorDto> ScorAsync(Guid coordonatorId, CancellationToken ct = default)
     {
+        (int PragSilvicultor, int PragPazitor, int ActiuniMinimeScor) praguri;
+        try
+        {
+            var p = await Parametri.IncarcaAsync(db, ct);
+            praguri = (p.PragSilvicultor, p.PragPazitor, p.ActiuniMinimeScor);
+        }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("Lipsește parametrul", StringComparison.Ordinal))
+        {
+            praguri = (PragSilvicultorImplicit, PragPazitorImplicit, ActiuniMinimeScorImplicit);
+        }
+
         var s = await db.ScoruriCoordonatori
             .AsNoTracking()
             .Where(x => x.CoordonatorId == coordonatorId)
@@ -125,14 +152,14 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
             {
                 Scor = 50,
                 Rang = nameof(RangCoordonator.NOU),
-                ActiuniLipsa = ActiuniPentruScor
+                ActiuniLipsa = praguri.ActiuniMinimeScor
             };
         }
 
         var (urmator, prag) = s.Rang switch
         {
-            RangCoordonator.GRADINAR => (RangCoordonator.SILVICULTOR.ToString(), PragSilvicultor),
-            RangCoordonator.SILVICULTOR => (RangCoordonator.PAZITOR.ToString(), PragPazitor),
+            RangCoordonator.GRADINAR => (RangCoordonator.SILVICULTOR.ToString(), praguri.PragSilvicultor),
+            RangCoordonator.SILVICULTOR => (RangCoordonator.PAZITOR.ToString(), praguri.PragPazitor),
             _ => ((string?)null, 0)
         };
 
@@ -153,7 +180,7 @@ public class PanouCoordonatorService(IGreenLootDbContext db) : IPanouCoordonator
             },
             RangUrmator = urmator,
             PuncteLipsa = urmator is null ? null : Math.Max(prag - s.Scor, 1),
-            ActiuniLipsa = s.Rang == RangCoordonator.NOU ? Math.Max(ActiuniPentruScor - s.NrActiuniValidate, 1) : null
+            ActiuniLipsa = s.Rang == RangCoordonator.NOU ? Math.Max(praguri.ActiuniMinimeScor - s.NrActiuniValidate, 1) : null
         };
     }
 

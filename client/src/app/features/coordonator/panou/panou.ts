@@ -12,6 +12,8 @@ import { PanouCoordonatorService } from '../../../core/api/panou-coordonator.ser
 import { ActiuneCoordonator, MotivAnulare, StatusActiuneCoordonator } from '../../../core/models/panou-coordonator';
 import { mesajEroare } from '../../../core/util/erori-api';
 import { AnulareDialog, DateAnulare } from './anulare-dialog';
+import { AnuntDialog, DateAnunt } from './anunt-dialog';
+import { mesajAnuntTrimis } from './anunt-logica';
 import { ETICHETE_MOTIV_ANULARE, ETICHETE_STATUS } from './etichete';
 import { ScorCoordonatorCaseta } from './scor-coordonator';
 
@@ -93,5 +95,19 @@ export class PanouCoordonator implements OnInit {
             }
           });
       });
+  }
+
+  // anunț către voluntarii înscriși la o acțiune aprobată (CF-C08); dialogul trimite anunțul
+  // și întoarce câți voluntari au primit notificarea, iar erorile serverului le arată sub câmp
+  protected anunta(a: ActiuneCoordonator): void {
+    this.dialog
+      .open<AnuntDialog, DateAnunt, number>(AnuntDialog, {
+        data: { actiuneId: a.id, titlu: a.titlu, nrInscrisi: a.nrInscrisi },
+        width: '520px',
+        maxWidth: '95vw'
+      })
+      .afterClosed()
+      .pipe(filter((n): n is number => typeof n === 'number'))
+      .subscribe(n => this.snackBar.open(mesajAnuntTrimis(n), 'OK', { duration: 5000 }));
   }
 }

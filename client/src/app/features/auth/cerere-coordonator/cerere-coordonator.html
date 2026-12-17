@@ -62,7 +62,8 @@
 
         <mat-form-field appearance="outline">
           <mat-label>Parolă</mat-label>
-          <input matInput [type]="parolaVizibila() ? 'text' : 'password'" formControlName="parola" autocomplete="new-password">
+          <input matInput [type]="parolaVizibila() ? 'text' : 'password'" formControlName="parola"
+                 autocomplete="new-password" [maxlength]="lungimeParola">
           <button mat-icon-button matIconSuffix type="button"
                   (click)="parolaVizibila.set(!parolaVizibila())"
                   [attr.aria-label]="parolaVizibila() ? 'Ascunde parola' : 'Arată parola'">
@@ -70,6 +71,8 @@
           </button>
           @if (formular.controls.parola.hasError('required')) {
             <mat-error>Parola este obligatorie.</mat-error>
+          } @else if (formular.controls.parola.hasError('maxlength')) {
+            <mat-error>Parola poate avea cel mult {{ lungimeParola }} de caractere.</mat-error>
           } @else if (formular.controls.parola.hasError('reguliParola')) {
             <mat-error>Parola nu respectă toate regulile de mai jos.</mat-error>
           } @else if (formular.controls.parola.hasError('server')) {

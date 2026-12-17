@@ -10,8 +10,10 @@ import { CasetaBoost } from './caseta-boost/caseta-boost';
 import { PROGRES_INITIAL, ProgresVoluntar } from '../../core/models/progres';
 import { InsignaVoluntar } from '../../core/models/insigna';
 import { ProgresService } from '../../core/api/progres.service';
+import { AuthService } from '../../core/auth/auth.service';
 
-// ce a văzut voluntarul la ultima vizită, ținut minte în browser: sticlele, nivelul și insignele
+// ce a văzut voluntarul la ultima vizită, ținut minte în browser: sticlele, nivelul și insignele.
+// Cheile sunt pe cont (id-ul utilizatorului logat), nu pe prenume.
 const CHEIE_STICLE_VAZUTE = 'greenloot.sticleVazute.';
 const CHEIE_NIVEL_VAZUT = 'greenloot.nivelVazut.';
 const CHEIE_INSIGNE_VAZUTE = 'greenloot.insigneVazute.';
@@ -42,6 +44,7 @@ const CULORI_MATERIAL: Record<string, string> = {
 })
 export class ContainerulMeu {
   private readonly api = inject(ProgresService);
+  private readonly auth = inject(AuthService);
 
   readonly progres = signal<ProgresVoluntar>(PROGRES_INITIAL);
   readonly sticleNoi = signal(0);
@@ -95,7 +98,7 @@ export class ContainerulMeu {
         this.pregatesteAnimatia(p);
         this.progres.set(p);
         this.stare.set('gata');
-        this.incarcaInsigne(p.nume);
+        this.incarcaInsigne();
       },
       error: (e: HttpErrorResponse) => {
         this.stare.set('eroare');
@@ -123,11 +126,11 @@ export class ContainerulMeu {
   // se umple până sus, se golește și apoi cad sticlele de după golire.
   // La prima vizită cad sticlele de la ultima participare validată.
   private pregatesteAnimatia(p: ProgresVoluntar): void {
-    const vazute = this.citeste(CHEIE_STICLE_VAZUTE + p.nume);
-    this.scrie(CHEIE_STICLE_VAZUTE + p.nume, String(p.sticleTotal));
+    const vazute = this.citeste(CHEIE_STICLE_VAZUTE);
+    this.scrie(CHEIE_STICLE_VAZUTE, String(p.sticleTotal));
 
-    const nivelVazut = this.citeste(CHEIE_NIVEL_VAZUT + p.nume);
-    this.scrie(CHEIE_NIVEL_VAZUT + p.nume, String(p.nivel));
+    const nivelVazut = this.citeste(CHEIE_NIVEL_VAZUT);
+    this.scrie(CHEIE_NIVEL_VAZUT, String(p.nivel));
     this.nivelNou.set(nivelVazut !== null && p.nivel > Number(nivelVazut));
 
     if (vazute === undefined) {
@@ -150,12 +153,12 @@ export class ContainerulMeu {
     }
   }
 
-  private incarcaInsigne(nume: string): void {
+  private incarcaInsigne(): void {
     this.api.insigne().subscribe({
       next: lista => {
         const obtinute = lista.filter(i => i.obtinuta).map(i => i.cod);
-        const vazute = this.citeste(CHEIE_INSIGNE_VAZUTE + nume);
-        this.scrie(CHEIE_INSIGNE_VAZUTE + nume, JSON.stringify(obtinute));
+        const vazute = this.citeste(CHEIE_INSIGNE_VAZUTE);
+        this.scrie(CHEIE_INSIGNE_VAZUTE, JSON.stringify(obtinute));
 
         // la prima vizită nu marcăm nimic ca nou
         if (vazute) {
@@ -173,18 +176,24 @@ export class ContainerulMeu {
     });
   }
 
-  // null = cheia nu există; undefined = browserul nu permite stocarea
+  // Starea e ținută pe cont: la cheie se adaugă id-ul utilizatorului logat, ca să nu se amestece
+  // între doi voluntari cu același prenume (pe prenume se ținea până acum).
+  // null = cheia nu există; undefined = browserul nu permite stocarea sau nu știm încă utilizatorul
   private citeste(cheie: string): string | null | undefined {
+    const id = this.auth.utilizator()?.id;
+    if (!id) return undefined;
     try {
-      return localStorage.getItem(cheie);
+      return localStorage.getItem(cheie + id);
     } catch {
       return undefined;
     }
   }
 
   private scrie(cheie: string, valoare: string): void {
+    const id = this.auth.utilizator()?.id;
+    if (!id) return;
     try {
-      localStorage.setItem(cheie, valoare);
+      localStorage.setItem(cheie + id, valoare);
     } catch {
       // fără stocare: animațiile și marcajele „nou” nu mai apar, restul paginii merge
     }

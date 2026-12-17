@@ -11,12 +11,15 @@
 param([switch]$FaraReset)
 
 $teste = $PSScriptRoot
-$env:NODE_TLS_REJECT_UNAUTHORIZED = '0'
+# TLS: fiecare script .mjs accepta certificatul de dezvoltare doar pentru localhost;
+# mai jos se face la fel, numai pentru apelul catre 127.0.0.1.
 
 # fiecare grup ruleaza pe o baza de date proaspata
 $grupuri = @(
   @('api-smoke.mjs', 'sp2-progres.mjs', 'sp2-moderare.mjs'),
-  @('sp2-panou-coordonator.mjs', 'sp2-flux.mjs')
+  @('sp2-panou-coordonator.mjs', 'sp2-flux.mjs'),
+  @('admin-conturi.mjs'),
+  @('admin-moderare.mjs')
 )
 
 function Get-ContainerDb {
@@ -27,7 +30,7 @@ function Get-ContainerDb {
 }
 
 function Test-Api {
-  node -e "fetch('https://127.0.0.1:7080/api/regiuni').then(r => r.json()).then(j => process.exit(Array.isArray(j) && j.length > 0 ? 0 : 1)).catch(() => process.exit(1))" 2>$null
+  node -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; fetch('https://127.0.0.1:7080/api/regiuni').then(r => r.json()).then(j => process.exit(Array.isArray(j) && j.length > 0 ? 0 : 1)).catch(() => process.exit(1))" 2>$null
   return ($LASTEXITCODE -eq 0)
 }
 
@@ -46,11 +49,22 @@ function Reset-Baza {
   $c = Get-ContainerDb
   if (-not $c) { throw 'Nu gasesc containerul MySQL pe portul 3307. Porneste Docker si API-ul din Visual Studio.' }
   Write-Host "`nResetez baza de date (container $c)..." -ForegroundColor Cyan
-  docker exec -i $c mysql -ugreenloot -pgreenloot_dev -e "DROP DATABASE IF EXISTS greenloot; CREATE DATABASE greenloot CHARACTER SET utf8mb4;" 2>$null
+  # parola nu apare pe linia de comandă a docker: -e MYSQL_PWD (fără valoare) o ia din mediul
+  # procesului și o dă containerului; variabila se șterge după reset
+  $parolaVeche = $env:MYSQL_PWD
+  $env:MYSQL_PWD = if ($env:PAROLA_BD) { $env:PAROLA_BD } else { 'greenloot_dev' }
+  docker exec -i -e MYSQL_PWD $c mysql -ugreenloot -e "DROP DATABASE IF EXISTS greenloot; CREATE DATABASE greenloot CHARACTER SET utf8mb4;" 2>$null
+  $env:MYSQL_PWD = $parolaVeche
   if ($LASTEXITCODE -ne 0) { throw 'Resetarea bazei de date a esuat.' }
   Write-Host 'Baza de date e goala. Reporneste ACUM API-ul din Visual Studio (Stop, apoi Run),' -ForegroundColor Yellow
   Read-Host 'apoi apasa Enter aici'
   if (-not (Wait-Api)) { throw 'API-ul nu a pornit.' }
+}
+
+# parola conturilor demo nu are o valoare prestabilita (Demo:Parola): se da prin mediul procesului
+if (-not $env:PAROLA_DEMO) {
+  Write-Host 'Lipseste PAROLA_DEMO (parola conturilor demo = Demo:Parola). Seteaz-o inainte:  $env:PAROLA_DEMO="..."' -ForegroundColor Red
+  exit 1
 }
 
 if (-not (Test-Api)) {

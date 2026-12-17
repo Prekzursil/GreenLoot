@@ -1,34 +1,17 @@
 <mat-sidenav-container class="shell">
-  <!-- meniul lateral, folosit doar pe telefon -->
+  <!-- meniul lateral, folosit doar pe telefon; se încarcă după primul desen, ca lista din el
+       (și tot ce aduce după ea) să nu apese deschiderea paginilor -->
   <mat-sidenav #meniu mode="over" class="meniu-lateral">
-    <mat-nav-list>
-      @for (link of linkuri(); track link.ruta) {
-        <a mat-list-item
-           [routerLink]="link.ruta"
-           routerLinkActive="activ"
-           [routerLinkActiveOptions]="{ exact: link.ruta === '/' }"
-           (click)="meniu.close()">
-          <mat-icon matListItemIcon>{{ link.icon }}</mat-icon>
-          <span matListItemTitle>{{ link.eticheta }}</span>
-        </a>
-      }
-      @if (utilizator(); as u) {
-        <div mat-subheader>{{ u.prenume }} {{ u.nume }}</div>
-        <a mat-list-item routerLink="/cont" routerLinkActive="activ" (click)="meniu.close()">
-          <mat-icon matListItemIcon>manage_accounts</mat-icon>
-          <span matListItemTitle>Contul meu</span>
-        </a>
-        <button mat-list-item (click)="iesire(); meniu.close()">
-          <mat-icon matListItemIcon>logout</mat-icon>
-          <span matListItemTitle>Ieșire</span>
-        </button>
-      } @else {
-        <a mat-list-item routerLink="/autentificare" (click)="meniu.close()">
-          <mat-icon matListItemIcon>login</mat-icon>
-          <span matListItemTitle>Autentificare</span>
-        </a>
-      }
-    </mat-nav-list>
+    @defer (on immediate) {
+      <app-meniu-lateral
+        [linkuri]="linkuri()"
+        [utilizator]="utilizator()"
+        (inchide)="meniu.close()"
+        (iesire)="iesire()"
+      />
+    } @placeholder {
+      <p class="se-incarca">Se încarcă meniul…</p>
+    }
   </mat-sidenav>
 
   <mat-sidenav-content>
@@ -42,9 +25,14 @@
       <a routerLink="/" class="logo">GreenLoot</a>
       <span class="spatiu"></span>
 
-      <!-- clopoțelul apare și pe telefon, nu doar în bara de pe desktop -->
+      <!-- clopoțelul apare și pe telefon, nu doar în bara de pe desktop; se încarcă după primul
+           desen, ca meniul de notificări să nu apese deschiderea paginilor -->
       @if (utilizator()) {
-        <app-clopotel />
+        @defer (on immediate) {
+          <app-clopotel />
+        } @placeholder {
+          <span class="loc-clopotel" aria-hidden="true"></span>
+        }
       }
 
       @if (!peTelefon()) {

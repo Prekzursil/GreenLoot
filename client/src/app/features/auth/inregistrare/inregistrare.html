@@ -50,6 +50,8 @@
       </button>
       @if (formular.controls.parola.hasError('required')) {
         <mat-error>Parola este obligatorie.</mat-error>
+      } @else if (formular.controls.parola.hasError('maxlength')) {
+        <mat-error>Parola poate avea cel mult {{ lungimeParola }} de caractere.</mat-error>
       } @else if (formular.controls.parola.hasError('reguliParola')) {
         <mat-error>Parola nu respectă toate regulile de mai jos.</mat-error>
       } @else if (formular.controls.parola.hasError('server')) {

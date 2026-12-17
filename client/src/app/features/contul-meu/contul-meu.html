@@ -122,7 +122,7 @@
           <mat-form-field appearance="outline">
             <mat-label>Parola curentă</mat-label>
             <input matInput [type]="parolaCurentaVizibila() ? 'text' : 'password'" formControlName="parolaCurenta"
-                   autocomplete="current-password">
+                   autocomplete="current-password" [maxlength]="lungimeParola">
             <button mat-icon-button matIconSuffix type="button"
                     (click)="parolaCurentaVizibila.set(!parolaCurentaVizibila())"
                     [attr.aria-label]="parolaCurentaVizibila() ? 'Ascunde parola' : 'Arată parola'">
@@ -130,6 +130,8 @@
             </button>
             @if (formularParola.controls.parolaCurenta.hasError('required')) {
               <mat-error>Introdu parola curentă.</mat-error>
+            } @else if (formularParola.controls.parolaCurenta.hasError('maxlength')) {
+              <mat-error>Parola poate avea cel mult {{ lungimeParola }} de caractere.</mat-error>
             } @else if (formularParola.controls.parolaCurenta.hasError('server')) {
               <mat-error>{{ formularParola.controls.parolaCurenta.getError('server') }}</mat-error>
             }
@@ -138,7 +140,7 @@
           <mat-form-field appearance="outline">
             <mat-label>Parola nouă</mat-label>
             <input matInput [type]="parolaNouaVizibila() ? 'text' : 'password'" formControlName="parolaNoua"
-                   autocomplete="new-password">
+                   autocomplete="new-password" [maxlength]="lungimeParola">
             <button mat-icon-button matIconSuffix type="button"
                     (click)="parolaNouaVizibila.set(!parolaNouaVizibila())"
                     [attr.aria-label]="parolaNouaVizibila() ? 'Ascunde parola' : 'Arată parola'">
@@ -146,6 +148,8 @@
             </button>
             @if (formularParola.controls.parolaNoua.hasError('required')) {
               <mat-error>Parola nouă este obligatorie.</mat-error>
+            } @else if (formularParola.controls.parolaNoua.hasError('maxlength')) {
+              <mat-error>Parola poate avea cel mult {{ lungimeParola }} de caractere.</mat-error>
             } @else if (formularParola.controls.parolaNoua.hasError('reguliParola')) {
               <mat-error>Parola nu respectă toate regulile de mai jos.</mat-error>
             } @else if (formularParola.controls.parolaNoua.hasError('server')) {

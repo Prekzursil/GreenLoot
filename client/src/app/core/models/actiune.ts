@@ -33,6 +33,9 @@ export interface FiltreActiuni {
   orasId?: number;
   dataDe?: string;
   dataPana?: string;
+  // id-ul materialului colectat și, la adevărat, doar acțiunile care mai au locuri libere (CF-V02)
+  material?: number;
+  doarLocuriLibere?: boolean;
   ordonare?: OrdonareActiuni;
   pagina: number;
   dimensiunePagina: number;

@@ -7,10 +7,24 @@
 // (exemplul din raport, 3.5.11, fără boost și feedback). Dacă între timp au fost validate și alte
 // acțiuni la care e înscrisă, are mai mult; testul verifică atunci doar că nu are mai puțin.
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+// Verificarea certificatului se oprește (NODE_TLS_REJECT_UNAUTHORIZED=0) numai pentru o adresă de
+// loopback (certificatul de dezvoltare, semnat local) sau la cerere explicită, cu API_TLS_INSECUR=1;
+// pentru orice altă adresă Node verifică certificatele în mod normal (a se vedea NODE_EXTRA_CA_CERTS).
+{
+    let gazda = '';
+    try { gazda = new URL(process.env.BASE_URL ?? 'https://127.0.0.1').hostname; } catch { /* adresă invalidă: nu e loopback */ }
+    if (process.env.API_TLS_INSECUR === '1' || gazda === 'localhost' || gazda === '127.0.0.1' || gazda === '[::1]') {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
+}
 
 const BASE = (process.env.BASE_URL ?? 'https://127.0.0.1:7080').replace(/\/$/, '');
-const PAROLA_DEMO = process.env.PAROLA_DEMO ?? 'Demo1234!';
+// Parola conturilor demo (Demo:Parola) nu are o valoare prestabilită: se dă prin PAROLA_DEMO.
+if (!process.env.PAROLA_DEMO) {
+  console.error('Lipsește PAROLA_DEMO: parola conturilor demo (Demo:Parola), de ex. $env:PAROLA_DEMO="..."');
+  process.exit(2);
+}
+const PAROLA_DEMO = process.env.PAROLA_DEMO;
 const VERDE = '\x1b[32m', ROSU = '\x1b[31m', GRI = '\x1b[90m', RESET = '\x1b[0m';
 const rezultate = [];
 
@@ -32,7 +46,7 @@ async function cerere(metoda, cale, { body, token } = {}) {
 
 async function token(email) {
   const r = await cerere('POST', '/api/auth/autentificare', { body: { email, parola: PAROLA_DEMO } });
-  if (r.status !== 200) throw new Error(`Nu mă pot autentifica cu ${email}: ${r.status} ${r.text.slice(0, 200)}`);
+  if (r.status !== 200) throw new Error(`Nu mă pot autentifica cu ${email}: ${r.status} ${acopera(r.text).slice(0, 200)}`);
   return r.json.token;
 }
 
@@ -47,7 +61,7 @@ async function main() {
 
   console.log('\nProgresul Anei (date demo, raport 3.5.11)');
   const r = await cerere('GET', '/api/eu/progres', { token: await token('voluntar@greenloot.test') });
-  verifica('Ca voluntar dă 200', r.status === 200, `status ${r.status}: ${r.text.slice(0, 250)}`);
+  verifica('Ca voluntar dă 200', r.status === 200, `status ${r.status}: ${acopera(r.text).slice(0, 250)}`);
   const p = r.json ?? {};
   console.log(`  ${GRI}${JSON.stringify(p)}${RESET}`);
 
@@ -61,14 +75,14 @@ async function main() {
     p.sticleInContainer === p.sticleTotal % p.capacitate && p.golitDe === Math.floor(p.sticleTotal / p.capacitate));
   verifica('Sticlele sunt Frunzele (⌊XP / 10⌋ pe participare)', p.sticleTotal === p.frunze);
   verifica('Ultimele sticle conțin cele două acțiuni demo, cu câte 10 sticle',
-    ['Ecologizare în Parcul Carol', 'Curățenie pe malul Cibinului']
+    ['Ecologizare în Parcul Carol', 'Ecologizare în Parcul Titulescu']
       .every(t => p.ultimeleSticle?.some(s => s.actiune === t && s.sticle === 10)), JSON.stringify(p.ultimeleSticle));
   verifica('Fiabilitatea e între 0 și 1', p.fiabilitate > 0 && p.fiabilitate <= 1, `${p.fiabilitate}`);
 
   if (p.xp === 202) {
     console.log(`\n  ${GRI}Bază proaspătă: verific și valorile exacte din raport${RESET}`);
     verifica('Exact 202 XP și nivelul 2 (Răsad)', p.xp === 202 && p.nivel === 2 && p.numeNivel === 'Răsad');
-    verifica('Exact 20 de sticle, seria 2, fiabilitatea 1', p.sticleTotal === 20 && p.serieLuni === 2 && p.fiabilitate === 1,
+    verifica('Exact 20 de sticle, seria 1, fiabilitatea 1', p.sticleTotal === 20 && p.serieLuni === 1 && p.fiabilitate === 1,
       `sticle ${p.sticleTotal}, serie ${p.serieLuni}, R ${p.fiabilitate}`);
   }
 
@@ -80,3 +94,11 @@ async function main() {
 }
 
 main().catch(e => { console.log(`${ROSU}Eroare: ${e.message}${RESET}`); process.exit(1); });
+
+// What is printed on a failure goes to the console and to the suite's log: a session token and the
+// value of a password field are covered, as in audit-remediere.mjs
+function acopera(text) {
+  return String(text ?? '')
+    .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '<token>')
+    .replace(/"parola(?:Curenta|Noua)?"\s*:\s*"[^"]*"/gi, m => m.replace(/:\s*"[^"]*"$/, ':"<parolă>"'));
+}

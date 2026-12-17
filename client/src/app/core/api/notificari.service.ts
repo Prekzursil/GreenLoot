@@ -11,9 +11,14 @@ export class NotificariService {
   readonly necitite = signal(0);
   readonly elemente = signal<Notificare[]>([]);
 
+  // crește la încheierea sesiunii, ca să fie ignorate răspunsurile plecate înainte de logout
+  private generatie = 0;
+
   incarca(max = 20): Observable<ListaNotificari> {
+    const generatie = this.generatie;
     return this.http.get<ListaNotificari>('/api/eu/notificari', { params: { max } }).pipe(
       tap(l => {
+        if (generatie !== this.generatie) return;
         this.necitite.set(l.necitite);
         this.elemente.set(l.elemente);
       })
@@ -39,7 +44,9 @@ export class NotificariService {
     );
   }
 
+  // apelat de AuthService.iesire(), singura funcție de logout
   goleste(): void {
+    this.generatie++;
     this.necitite.set(0);
     this.elemente.set([]);
   }

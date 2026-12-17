@@ -34,7 +34,7 @@
     }
   </mat-form-field>
 
-  <mat-form-field appearance="outline">
+  <mat-form-field appearance="outline" class="perioada">
     <mat-label>Perioadă</mat-label>
     <mat-date-range-input [formGroup]="perioada" [rangePicker]="interval">
       <input matStartDate formControlName="de" placeholder="de la">
@@ -50,6 +50,27 @@
     <mat-datepicker-toggle matIconSuffix [for]="interval" />
     <mat-date-range-picker #interval (closed)="aplicaPerioada()" />
   </mat-form-field>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Material</mat-label>
+    <mat-select [value]="filtre().material ?? null" (valueChange)="schimbaMaterialul($event)">
+      <mat-option [value]="null">Toate materialele</mat-option>
+      @for (m of materiale(); track m.id) {
+        <mat-option [value]="m.id">{{ m.denumire }}</mat-option>
+      }
+    </mat-select>
+    @if (filtre().material) {
+      <button matIconSuffix mat-icon-button aria-label="Șterge materialul"
+              (click)="schimbaMaterialul(null); $event.stopPropagation()">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <mat-checkbox [checked]="filtre().doarLocuriLibere"
+                (change)="schimbaLocurileLibere($event.checked)">
+    Doar cu locuri libere
+  </mat-checkbox>
 
   @if (areFiltre()) {
     <button mat-button (click)="reseteaza()">
@@ -157,5 +178,13 @@
         [hidePageSize]="true"
         (page)="schimbaPagina($event)" />
     }
+  }
+}
+
+<!-- W02: „Coordonatori apreciați în regiunea ta” – doar pentru voluntarul logat și doar când în regiunea lui
+     există vreunul; cererea pleacă după primul desen, ca la meniul și clopoțelul din bara de sus -->
+@if (esteVoluntar()) {
+  @defer (on immediate) {
+    <app-coordonatori-apreciati />
   }
 }

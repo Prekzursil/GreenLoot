@@ -21,10 +21,13 @@ public class ContController(IContulMeuService contulMeu) : ControllerBase
     public async Task<IActionResult> Modifica(ModificareContRequest cerere, CancellationToken ct) =>
         Raspuns(await contulMeu.ModificaAsync(User.UtilizatorId(), cerere, ct), r => Ok(r.Cont));
 
-    // o parolă curentă greșită dă 400, nu 401: clientul deconectează utilizatorul la orice 401
+    // o parolă curentă greșită dă 400, nu 401: clientul deconectează utilizatorul la orice 401. Schimbarea
+    // reușită răspunde 200 cu { token, expiraLa }, nu 204: parola nouă a schimbat și ștampa contului, deci
+    // tokenul de dinainte nu mai e primit, iar clientul îl ține pe cel din răspuns (R-67)
     [HttpPut("parola")]
     public async Task<IActionResult> SchimbaParola(SchimbareParolaRequest cerere, CancellationToken ct) =>
-        Raspuns(await contulMeu.SchimbaParolaAsync(User.UtilizatorId(), cerere, ct), _ => NoContent());
+        Raspuns(await contulMeu.SchimbaParolaAsync(User.UtilizatorId(), cerere, ct),
+            r => Ok(new { token = r.TokenNou!.Token, expiraLa = r.TokenNou.ExpiraLa }));
 
     private IActionResult Raspuns(RezultatContulMeu rezultat, Func<RezultatContulMeu, IActionResult> succes) =>
         rezultat.Eroare switch

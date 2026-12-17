@@ -11,7 +11,16 @@
 // Creează conturi de test noi la fiecare rulare (test.<timp>@greenloot.test) și își anulează
 // înscrierile la final, ca să nu rămână locuri ocupate.
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // certificat de dezvoltare pe localhost
+// Verificarea certificatului se oprește (NODE_TLS_REJECT_UNAUTHORIZED=0) numai pentru o adresă de
+// loopback (certificatul de dezvoltare, semnat local) sau la cerere explicită, cu API_TLS_INSECUR=1;
+// pentru orice altă adresă Node verifică certificatele în mod normal (a se vedea NODE_EXTRA_CA_CERTS).
+{
+    let gazda = '';
+    try { gazda = new URL(process.env.BASE_URL ?? 'https://127.0.0.1').hostname; } catch { /* adresă invalidă: nu e loopback */ }
+    if (process.env.API_TLS_INSECUR === '1' || gazda === 'localhost' || gazda === '127.0.0.1' || gazda === '[::1]') {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
+}
 
 const BASE = (process.env.BASE_URL ?? 'https://localhost:7080').replace(/\/$/, '');
 const PAROLA_TEST = process.env.PAROLA_TEST ?? 'Test1234!Aa';
@@ -66,7 +75,7 @@ async function cerere(metoda, cale, { body, auth } = {}) {
 }
 
 const e2xx = (r) => r.status >= 200 && r.status < 300;
-const scurt = (r) => `status ${r.status}${r.text ? `: ${r.text.slice(0, 200)}` : ''}`;
+const scurt = (r) => `status ${r.status}${r.text ? `: ${acopera(r.text).slice(0, 200)}` : ''}`;
 
 // lista poate veni ca array simplu sau într-un obiect de paginare ({ items: [...] }, { elemente: [...] } etc.)
 function elemente(json) {
@@ -102,13 +111,18 @@ function rezolva(spec, schema) {
 const areTip = (p, tip) => p?.type === tip || (Array.isArray(p?.type) && p.type.includes(tip));
 
 function gasesteRuta(spec, metoda, includ, exclud = []) {
+  // dintre potrivirile din OpenAPI ia calea cea mai scurtă: „regiun” se potrivește și la
+  // /api/clasamente/regiuni, dar ruta căutată e /api/regiuni
+  let ceaMaiScurta = null;
   for (const [cale, ops] of Object.entries(spec?.paths ?? {})) {
     const c = cale.toLowerCase();
     if (ops[metoda] && includ.some((x) => c.includes(x)) && !exclud.some((x) => c.includes(x))) {
-      return { cale, op: ops[metoda] };
+      if (!ceaMaiScurta || cale.split('/').length < ceaMaiScurta.cale.split('/').length) {
+        ceaMaiScurta = { cale, op: ops[metoda] };
+      }
     }
   }
-  return null;
+  return ceaMaiScurta;
 }
 
 function construiesteBody(spec, op, { email, parola }) {
@@ -199,7 +213,7 @@ async function main() {
   for (const [nume, qs] of [
     ['pagina=0 → 400', 'pagina=0&dimensiunePagina=10'],
     ['dimensiunePagina=0 → 400', 'pagina=1&dimensiunePagina=0'],
-    ['dimensiunePagina=51 → 400', 'pagina=1&dimensiunePagina=51'],
+    ['dimensiunePagina=101 → 400 (limita e 100)', 'pagina=1&dimensiunePagina=101'],
     ['dataDe > dataPana → 400', 'pagina=1&dimensiunePagina=10&dataDe=2026-12-31&dataPana=2026-12-01'],
   ]) {
     const r = await cerere('GET', `${RUTE.actiuni}?${qs}`);
@@ -278,7 +292,7 @@ async function main() {
   const logheaza = (u) => cerere('POST', rutaLogin.cale, { body: construiesteBody(spec, rutaLogin.op, u) });
 
   const reg = await inregistreaza(user1);
-  if (!verifica('Înregistrare cont nou → 2xx', e2xx(reg), `${scurt(reg)}\n         body trimis: ${JSON.stringify(construiesteBody(spec, rutaRegister.op, user1))}`)) {
+  if (!verifica('Înregistrare cont nou → 2xx', e2xx(reg), `${scurt(reg)}\n         body trimis: ${acopera(JSON.stringify(construiesteBody(spec, rutaRegister.op, user1)))}`)) {
     sari('Restul testelor de auth și înscriere', 'înregistrarea a eșuat – verifică body-ul de mai sus');
     return;
   }
@@ -423,3 +437,11 @@ if (n('fail')) {
 }
 console.log(GRI + 'Notă: conturile de test (test.*@greenloot.test) rămân în DB și pot fi șterse oricând.' + RESET);
 process.exit(n('fail') ? 1 : 0);
+
+// What is printed on a failure goes to the console and to the suite's log: a session token and the
+// value of a password field are covered, as in audit-remediere.mjs
+function acopera(text) {
+  return String(text ?? '')
+    .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '<token>')
+    .replace(/"parola(?:Curenta|Noua)?"\s*:\s*"[^"]*"/gi, m => m.replace(/:\s*"[^"]*"$/, ':"<parolă>"'));
+}

@@ -8,7 +8,8 @@ public class EvaluareRequest
     [Range(1, 5, ErrorMessage = "Alege o notă de la 1 la 5.")]
     public int Nota { get; set; }
 
-    [MaxLength(500, ErrorMessage = "Comentariul poate avea cel mult 500 de caractere.")]
+    // aceeași limită ca în coloana feedback.comentariu
+    [MaxLength(1000, ErrorMessage = "Comentariul poate avea cel mult 1000 de caractere.")]
     public string? Comentariu { get; set; }
 }
 

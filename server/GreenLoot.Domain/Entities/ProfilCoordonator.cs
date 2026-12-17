@@ -17,5 +17,9 @@ public class ProfilCoordonator
     // administratorul care a aprobat cererea
     public Guid? AprobatDeId { get; set; }
 
+    // permisiunea explicită a administratorului de a publica acțiuni fără moderare: o dă doar administratorul,
+    // retragerea unei acțiuni publicate direct de el o revocă, iar rangul „Păzitor al pădurii” singur nu ajunge
+    public bool PoatePublicaDirect { get; set; }
+
     public List<Actiune> Actiuni { get; set; } = new();
 }

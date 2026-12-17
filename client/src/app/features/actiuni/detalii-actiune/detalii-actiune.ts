@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatDialog } from '@angular/material/dialog';
 import { ActiuniService } from '../../../core/api/actiuni.service';
 import { ActiuneDetalii } from '../../../core/models/actiune';
 import { culoareMaterial } from '../../../core/util/materiale';
@@ -19,8 +20,9 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { InscrieriService } from '../../../core/api/inscrieri.service';
 import { RaspunsInscriere } from '../../../core/models/inscriere';
 import { mesajEroare } from '../../../core/util/erori-api';
-import { mesajConfirmareRetragere } from '../../../core/util/retragere';
+import { mesajConfirmareRetragere, mesajRetragere } from '../../../core/util/retragere';
 import { InsignaRang } from '../../../shared/insigna-rang/insigna-rang';
+import { cereConfirmare } from '../../../shared/confirmare-dialog/confirmare-dialog';
 
 @Component({
   selector: 'app-detalii-actiune',
@@ -40,6 +42,7 @@ export class DetaliiActiune {
   protected readonly istoric = inject(IstoricNavigare);
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
   private readonly inscrieriService = inject(InscrieriService);
 
   protected readonly seTrimite = signal(false);
@@ -133,19 +136,34 @@ export class DetaliiActiune {
   protected retrage(): void {
     const a = this.actiune();
     if (!a || this.seTrimite()) return;
-    if (!confirm(mesajConfirmareRetragere(a.inceput))) return;
 
+    // retragerea e ireversibilă: confirmarea într-un dialog, nu în confirm() al browserului.
+    // Butoanele paginii stau blocate cât timp dialogul e deschis.
     this.seTrimite.set(true);
-    this.inscrieriService
-      .retrage(a.id)
-      .pipe(finalize(() => this.seTrimite.set(false)))
-      .subscribe({
-        next: (r) => {
-          this.aplicaRaspuns(r);
-          this.snackBar.open('Te-ai retras de la acțiune.', 'OK', { duration: 4000 });
-        },
-        error: (e: HttpErrorResponse) => this.laEroare(e)
-      });
+    cereConfirmare(this.dialog, {
+      titlu: 'Retrage-te din acțiune',
+      subiect: a.titlu,
+      mesaj: mesajConfirmareRetragere(a.inceput),
+      etichetaConfirmare: 'Retrage-te'
+    }).subscribe(confirma => {
+      if (!confirma) {
+        this.seTrimite.set(false);
+        return;
+      }
+
+      this.inscrieriService
+        .retrage(a.id)
+        .pipe(finalize(() => this.seTrimite.set(false)))
+        .subscribe({
+          next: (r) => {
+            this.aplicaRaspuns(r);
+            // mesajul unei retrageri târzie e mai lung, deci stă mai mult pe ecran
+            const durata = r.retragereTarzie ? 9000 : 4000;
+            this.snackBar.open(mesajRetragere(r.retragereTarzie), 'OK', { duration: durata });
+          },
+          error: (e: HttpErrorResponse) => this.laEroare(e)
+        });
+    });
   }
 
   private aplicaRaspuns(r: RaspunsInscriere): void {
@@ -157,7 +175,9 @@ export class DetaliiActiune {
   private laEroare(e: HttpErrorResponse): void {
     this.snackBar.open(mesajEroare(e), 'OK', { duration: 6000 });
 
-    if (e.status === 409) {
+    // acțiune plină sau interval suprapus (400) și dublă înscriere (409): starea acțiunii de pe
+    // pagină s-a putut schimba între timp, deci se recitește
+    if (e.status === 400 || e.status === 409) {
       this.actiuniService.detalii(this.slug()).subscribe((a) => this.actiune.set(a));
     }
   }

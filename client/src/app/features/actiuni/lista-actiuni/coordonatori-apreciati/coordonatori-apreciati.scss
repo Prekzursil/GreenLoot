@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  margin-top: 32px;
+}
+
+h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.explicatie {
+  margin: 0 0 12px;
+  color: #555;
+  font-size: 0.875rem;
+}
+
+.carduri {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+
+.nume {
+  margin: 0;
+  font-weight: 500;
+}
+
+.unde {
+  margin: 2px 0 8px;
+  color: #555;
+  font-size: 0.875rem;
+}

@@ -1,0 +1,37 @@
+# Needs Docker Engine 23 or newer (BuildKit); no `# syntax=` line on purpose (see
+# Dockerfile).
+#
+# Checksum-pinned alternative to the `runtime-base` stage in ./Dockerfile, for
+# hosts where the build containers cannot reach the package repositories (proxy
+# only, air-gapped, throttled egress): the packages are downloaded and verified
+# on the host first, then installed here.
+#
+#   bash deploy/scripts/fetch-runtime-packages.sh        # into deploy/.pkgs
+#   docker build --pull=false --network=none -f deploy/Dockerfile.runtime-base \
+#       --build-arg DOTNET_SHA512="$(cat deploy/.pkgs/aspnetcore-runtime.sha512)" \
+#       -t greenloot-base:local deploy/.pkgs
+#   docker build --pull=false --network=none -f deploy/Dockerfile \
+#       --build-arg MYSQL_IMAGE=greenloot-base:local \
+#       --build-arg RUNTIME_BASE=greenloot-base:local -t greenloot .
+#
+# Packages are verified before installation: the .NET tarball by SHA-512 from
+# Microsoft's release metadata, the RPMs by their detached signatures.
+
+FROM mysql:8.4
+ARG DOTNET_SHA512
+COPY aspnetcore-runtime-linux-x64.tar.gz /tmp/dotnet.tar.gz
+COPY libicu.el9.x86_64.rpm nginx-*.rpm nginx_signing.key /tmp/rpms/
+
+RUN echo "$DOTNET_SHA512 */tmp/dotnet.tar.gz" | sha512sum -c - \
+ && rpm --import /tmp/rpms/nginx_signing.key \
+ && rpm -K /tmp/rpms/libicu.el9.x86_64.rpm /tmp/rpms/nginx-*.rpm \
+ && rpm -ivh /tmp/rpms/libicu.el9.x86_64.rpm \
+ # nginx.org's package hard-requires systemd, which a container does not have;
+ # every native library it needs is checked below instead.
+ && rpm -ivh --nodeps --noscripts /tmp/rpms/nginx-*.rpm \
+ && mkdir -p /usr/share/dotnet \
+ && tar -xzf /tmp/dotnet.tar.gz -C /usr/share/dotnet \
+ && ln -sf /usr/share/dotnet/dotnet /usr/bin/dotnet \
+ && rm -rf /tmp/dotnet.tar.gz /tmp/rpms \
+ && ! ldd /usr/sbin/nginx | grep -q 'not found' \
+ && /usr/bin/dotnet --list-runtimes

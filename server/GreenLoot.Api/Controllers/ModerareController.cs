@@ -38,6 +38,24 @@ public class ModerareController(IModerareService moderare) : ControllerBase
     public async Task<IActionResult> ActiuniNevalidate(CancellationToken ct) =>
         Ok(await moderare.ActiuniNevalidateAsync(ct));
 
+    // acțiunile publicate direct de coordonatori, retragerea uneia și permisiunea de a publica direct (CF-A02)
+    [HttpGet("actiuni-publicate-direct")]
+    public async Task<IActionResult> ActiuniPublicateDirect(CancellationToken ct) =>
+        Ok(await moderare.ActiuniPublicateDirectAsync(ct));
+
+    [HttpGet("coordonatori")]
+    public async Task<IActionResult> Coordonatori(CancellationToken ct) =>
+        Ok(await moderare.CoordonatoriAsync(ct));
+
+    [HttpPost("coordonatori/{id:guid}/publicare-directa")]
+    public async Task<IActionResult> PublicareDirecta(Guid id, PublicareDirectaRequest cerere, CancellationToken ct) =>
+        Raspuns(await moderare.SeteazaPublicareDirectaAsync(id, User.UtilizatorId(), cerere.Permite, ct));
+
+    [HttpPost("actiuni/{id:guid}/retragere")]
+    public async Task<IActionResult> Retragere(Guid id, RetragereRequest cerere, CancellationToken ct) =>
+        Raspuns(await moderare.RetrageActiuneAsync(id, User.UtilizatorId(), cerere.Motiv, ct));
+
+    // regulile de afaceri aruncate de serviciu (EroareRegulaAfaceri) ajung la handlerul global de excepții
     private IActionResult Raspuns(RezultatModerare r) => r.Tip switch
     {
         TipRezultatModerare.Ok => Ok(new { mesaj = r.Mesaj }),

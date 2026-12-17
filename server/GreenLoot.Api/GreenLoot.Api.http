@@ -1,7 +1,14 @@
 # API-ul pornit din Visual Studio cu Docker Compose
 @Api = https://localhost:7080
 
-# ---------- A1: autentificare (conturi demo, parola Demo1234!) ----------
+# Cheia JWT nu e în repository: în Development vine din user secrets
+#   dotnet user-secrets set "Jwt:Cheie" "<cel puțin 64 de caractere aleatorii>" --project GreenLoot.Api
+# Parola conturilor demo e cea din Demo:Parola (tot user secrets sau variabila de mediu Demo__Parola).
+# Nu există o valoare prestabilită. Completează aici parola ta locală înainte de a trimite
+# o cerere cu conturi demo:
+@parolaDemo =
+
+# ---------- A1: autentificare (conturi demo; parola = @parolaDemo, de mai sus) ----------
 
 # @name loginVoluntar
 POST {{Api}}/api/auth/autentificare
@@ -9,7 +16,7 @@ Content-Type: application/json
 
 {
   "email": "voluntar@greenloot.test",
-  "parola": "Demo1234!"
+  "parola": "{{parolaDemo}}"
 }
 
 ###
@@ -20,7 +27,7 @@ Content-Type: application/json
 
 {
   "email": "admin@greenloot.test",
-  "parola": "Demo1234!"
+  "parola": "{{parolaDemo}}"
 }
 
 ###
@@ -42,7 +49,7 @@ Content-Type: application/json
 
 {
   "email": "sistem@greenloot.test",
-  "parola": "Demo1234!"
+  "parola": "{{parolaDemo}}"
 }
 
 ###
@@ -259,7 +266,7 @@ Content-Type: application/json
 
 {
   "email": "coordonator@greenloot.test",
-  "parola": "Demo1234!"
+  "parola": "{{parolaDemo}}"
 }
 
 ###
@@ -416,7 +423,7 @@ Content-Type: application/json
 
 {
   "email": "coordonator@greenloot.test",
-  "parola": "Demo1234!"
+  "parola": "{{parolaDemo}}"
 }
 
 ###
@@ -427,7 +434,7 @@ Content-Type: application/json
 
 {
   "email": "coordonator2@greenloot.test",
-  "parola": "Demo1234!"
+  "parola": "{{parolaDemo}}"
 }
 
 ###

@@ -11,7 +11,6 @@ namespace GreenLoot.Application.Progres;
 public class ProgresService(IGreenLootDbContext db, IConturiService conturi) : IProgresService
 {
     private const int UltimeleParticipari = 5;
-    private const int FereastraFiabilitate = 10;
 
     public async Task<ProgresDto> ProgresAsync(Guid voluntarId, CancellationToken ct = default)
     {
@@ -54,33 +53,20 @@ public class ProgresService(IGreenLootDbContext db, IConturiService conturi) : I
             .Take(UltimeleParticipari)
             .ToList();
 
-        // înscrierile încheiate, pentru serie și fiabilitate
-        var inscrieri = await db.Inscrieri
+        // înscrierile validate, pentru serie
+        var luniValidate = await db.Inscrieri
             .AsNoTracking()
-            .Where(i => i.VoluntarId == voluntarId
-                        && (i.Status == StatusInscriere.VALIDAT
-                            || i.Status == StatusInscriere.ABSENT
-                            || i.Status == StatusInscriere.RETRAS))
-            .Select(i => new { i.Status, i.RetrasLa, i.Actiune.Inceput })
+            .Where(i => i.VoluntarId == voluntarId && i.Status == StatusInscriere.VALIDAT)
+            .Select(i => i.Actiune.Inceput)
             .ToListAsync(ct);
 
         var acum = DateTime.UtcNow;
-        var serie = SerieLunara.Actuala(
-            inscrieri.Where(i => i.Status == StatusInscriere.VALIDAT).Select(i => i.Inceput), acum);
+        var serie = SerieLunara.Actuala(luniValidate, acum);
 
-        // R = (V + 1) / (V + A + 0,5·T + 1), pe ultimele 10 înscrieri încheiate (raport, 3.5.7);
-        // T = retrageri cu mai puțin de 24 h înainte de început
-        var incheiate = inscrieri
-            .Where(i => i.Status != StatusInscriere.RETRAS
-                        || (i.RetrasLa is not null && i.RetrasLa > i.Inceput.AddHours(-24)))
-            .Where(i => i.Inceput <= acum)
-            .OrderByDescending(i => i.Inceput)
-            .Take(FereastraFiabilitate)
-            .ToList();
-        var validate = incheiate.Count(i => i.Status == StatusInscriere.VALIDAT);
-        var absente = incheiate.Count(i => i.Status == StatusInscriere.ABSENT);
-        var tarzii = incheiate.Count(i => i.Status == StatusInscriere.RETRAS);
-        var fiabilitate = (validate + 1m) / (validate + absente + 0.5m * tarzii + 1m);
+        // R = (V + 1) / (V + A + 0,5·T + 1), pe ultimele 10 înscrieri încheiate (raport, 3.5.7), cu T =
+        // retrageri cu mai puțin de 24 h înainte de început: aceeași implementare și aceleași filtre
+        // ca la insigna „De încredere” (CR-1.7)
+        var fiabilitate = await Fiabilitate.IndiceAsync(db, voluntarId, acum, ct);
 
         var cont = (await conturi.DateConturiAsync([voluntarId], ct)).GetValueOrDefault(voluntarId);
 

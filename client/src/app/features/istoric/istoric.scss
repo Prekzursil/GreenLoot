@@ -19,6 +19,19 @@ h1 {
   margin: 4px 0 16px;
 }
 
+.antet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 4px 0 16px;
+}
+
+.antet h1 {
+  margin: 0;
+}
+
 .sumar {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

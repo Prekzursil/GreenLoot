@@ -103,7 +103,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
         b.Entity<Institutie>(e =>
         {
             e.ToTable("institutie");
-            e.Property(i => i.Denumire).HasMaxLength(150).IsRequired();
+            e.Property(i => i.Denumire).HasMaxLength(200).IsRequired();
             e.Property(i => i.Cui).HasMaxLength(15).IsRequired();
             e.HasIndex(i => i.Cui).IsUnique();
             e.Property(i => i.EmailContact).HasMaxLength(120);
@@ -136,6 +136,8 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
             e.HasKey(p => p.UtilizatorId);
             e.Property(p => p.Rol).HasConversion<string>().HasMaxLength(20);
             e.Property(p => p.StatusCerere).HasConversion<string>().HasMaxLength(20);
+            // permisiunea de a publica fără moderare lipsește până când i-o dă administratorul: coloana e NOT NULL, cu implicit false
+            e.Property(p => p.PoatePublicaDirect).HasDefaultValue(false);
 
             e.HasOne<ApplicationUser>().WithOne()
                 .HasForeignKey<ProfilCoordonator>(p => new { p.UtilizatorId, p.Rol })
@@ -156,7 +158,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
         b.Entity<Material>(e =>
         {
             e.ToTable("material");
-            e.Property(m => m.Denumire).HasMaxLength(40).IsRequired();
+            e.Property(m => m.Denumire).HasMaxLength(100).IsRequired();
             e.Property(m => m.CuloareFrunza).HasMaxLength(7);
         });
 
@@ -175,9 +177,14 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
                     "status IN ('PROPUSA','APROBATA','RESPINSA','ANULATA','DESFASURATA','VALIDATA','NEVALIDATA')");
                 t.HasCheckConstraint("ck_actiune_validata", "status <> 'VALIDATA' OR validata_la IS NOT NULL");
             });
-            e.Property(a => a.Titlu).HasMaxLength(120).IsRequired();
-            e.Property(a => a.Descriere).IsRequired();
-            e.Property(a => a.Slug).HasMaxLength(80).IsRequired();
+            // textele au lungime maximă și în baza de date, aceeași pe care o verifică cererile (SEC-05):
+            // fără ea, un text de orice lungime ajungea într-o coloană longtext și se trimitea mai departe întreg
+            e.Property(a => a.Titlu).HasMaxLength(200).IsRequired();
+            e.Property(a => a.Descriere).HasMaxLength(2000).IsRequired();
+            e.Property(a => a.Instructiuni).HasMaxLength(2000);
+            e.Property(a => a.Echipament).HasMaxLength(2000);
+            e.Property(a => a.Tinuta).HasMaxLength(2000);
+            e.Property(a => a.Slug).HasMaxLength(220).IsRequired();
             e.HasIndex(a => a.Slug).IsUnique();
             e.Property(a => a.SecretQr).HasMaxLength(64).IsRequired();
             e.Property(a => a.Lat).HasPrecision(9, 6);
@@ -186,6 +193,10 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
             e.Property(a => a.MotivAnulare).HasConversion<string>().HasMaxLength(20);
             // index pentru căutare (6.6)
             e.HasIndex(a => new { a.OrasId, a.Status, a.Inceput });
+            // jobul de statusuri caută după status și sfârșit, sub FOR UPDATE (CR-3.1);
+            // al doilea susține lista publică, după status și început
+            e.HasIndex(a => new { a.Status, a.Sfarsit });
+            e.HasIndex(a => new { a.Status, a.Inceput });
 
             e.HasOne(a => a.Coordonator).WithMany(c => c.Actiuni)
                 .HasForeignKey(a => a.CoordonatorId)
@@ -263,6 +274,8 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
 
             // pentru „care e motivul respingerii acțiunii X”
             e.HasIndex(j => new { j.Entitate, j.EntitateId });
+            // căutarea ultimei intrări a unei entități pentru o operație (InterogariJurnal, CR-3.2)
+            e.HasIndex(j => new { j.Operatie, j.EntitateId });
 
             e.HasOne<ApplicationUser>().WithMany()
                 .HasForeignKey(j => j.ActorId)
@@ -340,6 +353,10 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
             e.HasIndex(x => new { x.UtilizatorId, x.Moneda });
             // profil, plafonul zilnic și clasamente (raport, 6.6)
             e.HasIndex(x => new { x.UtilizatorId, x.CreataLa });
+
+            // o participare primește o singură dată fiecare fel de puncte (SEC-16): două validări simultane
+            // sau o reîncercare nu pot scrie de două ori aceeași tranzacție, chiar dacă verificarea din cod trece
+            e.HasIndex(x => new { x.InscriereId, x.Moneda, x.Motiv }).IsUnique();
 
             // (id, inscriere_id, utilizator_id) unic: ținta cheii compuse din folosire_boost (raport, 6.1)
             e.HasAlternateKey(x => new { x.Id, x.InscriereId, x.UtilizatorId });
@@ -437,7 +454,7 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
         b.Entity<Feedback>(e =>
         {
             e.ToTable("feedback", t => t.HasCheckConstraint("ck_feedback_nota", "nota BETWEEN 1 AND 5"));
-            e.Property(x => x.Comentariu).HasMaxLength(500);
+            e.Property(x => x.Comentariu).HasMaxLength(1000);
             e.HasIndex(x => x.InscriereId).IsUnique();
 
             e.HasOne(x => x.Inscriere).WithMany()
@@ -449,7 +466,9 @@ public class GreenLootDbContext : IdentityUserContext<ApplicationUser, Guid>, IG
         {
             e.ToTable("notificare");
             e.Property(x => x.Tip).HasMaxLength(40).IsRequired();
-            e.Property(x => x.Mesaj).HasColumnType("text").IsRequired();
+            // mesajele sunt scurte (titlul acțiunii + un text fix); cel mai lung e anunțul către înscriși,
+            // de până la 500 de caractere plus titlul, deci limita nu taie niciun mesaj scris de aplicație
+            e.Property(x => x.Mesaj).HasMaxLength(1000).IsRequired();
             e.Property(x => x.Link).HasMaxLength(500);
             // clopoțelul: ultimele notificări ale utilizatorului
             e.HasIndex(x => new { x.UtilizatorId, x.Citita, x.CreataLa });

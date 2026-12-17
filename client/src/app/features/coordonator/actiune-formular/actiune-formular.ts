@@ -13,13 +13,18 @@ import { ActiuniCoordonatorService } from '../../../core/api/actiuni-coordonator
 import { RegiuniService } from '../../../core/api/regiuni.service';
 import { ActiuneFormular, ActiuneRequest } from '../../../core/models/actiune-coordonator';
 import { eroriPeCampuri, mesajEroare } from '../../../core/util/erori-api';
+import { celPutinUnMaterial, mesajSalvareActiune } from './validari-formular';
 
 const ORA_MS = 60 * 60 * 1000;
 
-// "2026-12-20T10:00" (ora locală din câmp) devine data UTC trimisă la server
-function dinLocalInIso(valoare: string): string {
-  return new Date(valoare).toISOString();
-}
+// aceleași limite ca pe server (LimiteActiune, GreenLoot.Application/Actiuni, SEC-05): titlul de
+// cel mult 200 de caractere; durata în ore întregi, între 1 și 24; cel mult 10000 de locuri;
+// descrierea, echipamentul, ținuta și instrucțiunile de cel mult 2000 de caractere
+const DURATA_MINIMA = 1;
+const DURATA_MAXIMA = 24;
+const LOCURI_MAXIME = 10000;
+const LUNGIME_TITLU = 200;
+const LUNGIME_TEXT_ACTIUNE = 2000;
 
 // invers: data UTC de la server devine ora locală pentru câmpul datetime-local
 function dinIsoInLocal(iso: string): string {
@@ -48,6 +53,13 @@ export class ActiuneFormularPagina implements OnInit {
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 
+  // pentru șablon: limitele câmpurilor
+  protected readonly lungimeTitlu = LUNGIME_TITLU;
+  protected readonly lungimeText = LUNGIME_TEXT_ACTIUNE;
+  protected readonly durataMinima = DURATA_MINIMA;
+  protected readonly durataMaxima = DURATA_MAXIMA;
+  protected readonly locuriMaxime = LOCURI_MAXIME;
+
   // vine din ruta /coordonator/actiune/:id/modifica; lipsește la propunere
   readonly id = input<string>();
 
@@ -55,16 +67,27 @@ export class ActiuneFormularPagina implements OnInit {
   readonly materiale = toSignal(this.serviciu.materiale(), { initialValue: [] });
 
   readonly formular = new FormGroup({
-    titlu: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(120)] }),
+    titlu: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(LUNGIME_TITLU)] }),
     orasId: new FormControl<number | null>(null, { validators: [Validators.required] }),
-    descriere: new FormControl('', { nonNullable: true }),
+    descriere: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(LUNGIME_TEXT_ACTIUNE)] }),
     inceput: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-    durataOre: new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(0.5)] }),
-    nrLocuri: new FormControl<number | null>(null, { validators: [Validators.required, Validators.min(1)] }),
-    materialeIds: new FormControl<number[]>([], { nonNullable: true, validators: [Validators.required] }),
-    echipament: new FormControl('', { nonNullable: true }),
-    tinuta: new FormControl('', { nonNullable: true }),
-    instructiuni: new FormControl('', { nonNullable: true }),
+    // număr întreg de ore (pattern), între 1 și 24
+    durataOre: new FormControl<number | null>(null, {
+      validators: [
+        Validators.required,
+        Validators.min(DURATA_MINIMA),
+        Validators.max(DURATA_MAXIMA),
+        Validators.pattern(/^[0-9]+$/)
+      ]
+    }),
+    nrLocuri: new FormControl<number | null>(null, {
+      validators: [Validators.required, Validators.min(1), Validators.max(LOCURI_MAXIME)]
+    }),
+    // regula „cel puțin un material” verifică lungimea listei, nu doar că există valoare
+    materialeIds: new FormControl<number[]>([], { nonNullable: true, validators: [celPutinUnMaterial] }),
+    echipament: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(LUNGIME_TEXT_ACTIUNE)] }),
+    tinuta: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(LUNGIME_TEXT_ACTIUNE)] }),
+    instructiuni: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(LUNGIME_TEXT_ACTIUNE)] }),
     lat: new FormControl<number | null>(null),
     lng: new FormControl<number | null>(null)
   });
@@ -150,9 +173,7 @@ export class ActiuneFormularPagina implements OnInit {
 
     apel.subscribe({
       next: r => {
-        const mesaj =
-          r.status === 'PROPUSA' ? 'Acțiunea a fost trimisă spre aprobare.' : 'Modificările au fost salvate.';
-        this.snackBar.open(mesaj, 'OK', { duration: 5000 });
+        this.snackBar.open(mesajSalvareActiune(r.status, !!id), 'OK', { duration: 5000 });
         this.router.navigateByUrl('/coordonator');
       },
       error: e => {

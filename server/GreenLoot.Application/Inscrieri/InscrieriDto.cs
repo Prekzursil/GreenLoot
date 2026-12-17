@@ -11,8 +11,11 @@ public class RezultatInscriere
     public string? StatusInscriere { get; private init; }
     public int LocuriLibere { get; private init; }
 
-    public static RezultatInscriere Ok(string status, int locuriLibere) =>
-        new() { Tip = TipRezultat.Ok, StatusInscriere = status, LocuriLibere = locuriLibere };
+    // la retragere: a fost făcută cu mai puțin de 24 de ore înainte de începutul acțiunii
+    public bool RetragereTarzie { get; private init; }
+
+    public static RezultatInscriere Ok(string status, int locuriLibere, bool retragereTarzie = false) =>
+        new() { Tip = TipRezultat.Ok, StatusInscriere = status, LocuriLibere = locuriLibere, RetragereTarzie = retragereTarzie };
 
     public static RezultatInscriere Negasita(string mesaj = "Acțiunea nu a fost găsită.") =>
         new() { Tip = TipRezultat.Negasit, Mesaj = mesaj };

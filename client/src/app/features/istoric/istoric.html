@@ -1,6 +1,21 @@
 <section class="pagina">
   <a mat-button routerLink="/containerul-meu" class="inapoi">Containerul meu</a>
-  <h1>Istoricul meu</h1>
+
+  <div class="antet">
+    <h1>Istoricul meu</h1>
+    @if (date(); as d) {
+      @if (d.participari.length > 0) {
+        <button mat-stroked-button type="button" (click)="exporta()" [disabled]="seExporta()">
+          <mat-icon>download</mat-icon>
+          Exportă CSV
+        </button>
+      }
+    }
+  </div>
+
+  @if (eroareExport(); as mesajExport) {
+    <p class="eroare" role="alert">{{ mesajExport }}</p>
+  }
 
   @if (eroare(); as mesaj) {
     <p class="eroare" role="alert">{{ mesaj }}</p>

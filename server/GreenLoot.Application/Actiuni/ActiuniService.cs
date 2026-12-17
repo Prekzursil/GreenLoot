@@ -14,24 +14,37 @@ public interface IActiuniService
     Task<ActiuneDetaliiDto?> DetaliiAsync(string slug, Guid? voluntarId, CancellationToken ct);
 }
 
-public class ActiuniService(IGreenLootDbContext db, IConturiService conturi) : IActiuniService
+public class ActiuniService(IGreenLootDbContext db, IConturiService conturi, FusOrar? fusOrar = null) : IActiuniService
 {
     private const int MaximPeHarta = 500;
 
+    private readonly FusOrar fus = fusOrar ?? FusOrar.Prestabilit;
+
     public async Task<PaginaRezultate<ActiuneSumarDto>> ListaAsync(ActiuniFiltru filtru, Guid? utilizatorId, CancellationToken ct)
     {
+        // limitele paginării se verifică aici, nu doar în controller: un număr de pagină foarte mare
+        // ar deborda numărul de rânduri sărite în interogare (SEC-19)
+        if (filtru.Pagina is < LimitePaginare.PaginaMinima or > LimitePaginare.PaginaMaxima)
+            throw EroareRegulaAfaceri.Invalid(
+                $"Pagina trebuie să fie între {LimitePaginare.PaginaMinima} și {LimitePaginare.PaginaMaxima}.");
+        if (filtru.DimensiunePagina is < LimitePaginare.DimensiuneMinima or > LimitePaginare.DimensiuneMaxima)
+            throw EroareRegulaAfaceri.Invalid(
+                $"Dimensiunea paginii trebuie să fie între {LimitePaginare.DimensiuneMinima} și {LimitePaginare.DimensiuneMaxima}.");
+
         var interogare = Disponibile(filtru);
 
         var total = await interogare.CountAsync(ct);
         var scoruri = await ScoruriAsync(ct);
         var ordonare = filtru.Ordonare ?? OrdonareActiuni.Relevanta;
+        // calculat pe 64 de biți, ca produsul să nu debordeze chiar și la limite (SEC-19)
+        var sare = (int)((long)(filtru.Pagina - 1) * filtru.DimensiunePagina);
 
         List<ActiuneSumarDto> elemente;
         if (ordonare == OrdonareActiuni.Data)
         {
             elemente = await CaSumar(interogare
                     .OrderBy(a => a.Inceput)
-                    .Skip((filtru.Pagina - 1) * filtru.DimensiunePagina)
+                    .Skip(sare)
                     .Take(filtru.DimensiunePagina))
                 .ToListAsync(ct);
         }
@@ -45,7 +58,7 @@ public class ActiuniService(IGreenLootDbContext db, IConturiService conturi) : I
 
             var iduri = OrdonareActiuni
                 .Ordoneaza(candidati, ordonare, origine, scoruri.ToDictionary(x => x.Key, x => x.Value.Scor), DateTime.UtcNow)
-                .Skip((filtru.Pagina - 1) * filtru.DimensiunePagina)
+                .Skip(sare)
                 .Take(filtru.DimensiunePagina)
                 .ToList();
 
@@ -159,17 +172,28 @@ public class ActiuniService(IGreenLootDbContext db, IConturiService conturi) : I
         if (filtru.OrasId is int orasId)
             interogare = interogare.Where(a => a.OrasId == orasId);
 
+        // zilele din filtru sunt zile de calendar în fusul orar al aplicației, nu în UTC:
+        // o acțiune care începe la 01:00 ora României face parte din ziua ei locală (CR-1.6)
         if (filtru.DataDe is DateOnly de)
         {
-            var deLa = de.ToDateTime(TimeOnly.MinValue);
+            var deLa = fus.ZiuaInUtc(de).DeLa;
             interogare = interogare.Where(a => a.Inceput >= deLa);
         }
 
         if (filtru.DataPana is DateOnly pana)
         {
-            var panaLa = pana.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            var panaLa = fus.ZiuaInUtc(pana).PanaLa;
             interogare = interogare.Where(a => a.Inceput < panaLa);
         }
+
+        // materialul ales (CF-V02): doar acțiunile care îl colectează
+        if (filtru.Material is int materialId)
+            interogare = interogare.Where(a => a.Materiale.Any(m => m.MaterialId == materialId));
+
+        // doar acțiunile cu locuri libere (CF-V02). Aceeași regulă ca la LocuriLibere din CaSumar și din
+        // DetaliiAsync (capacitatea minus înscrierile INSCRIS), ca filtrul și cardul să nu diferă niciodată
+        if (filtru.DoarLocuriLibere)
+            interogare = interogare.Where(a => a.NrLocuri - a.Inscrieri.Count(i => i.Status == StatusInscriere.INSCRIS) > 0);
 
         return interogare;
     }

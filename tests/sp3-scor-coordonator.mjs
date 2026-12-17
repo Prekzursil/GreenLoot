@@ -6,14 +6,28 @@
 //
 // Opțional, în PowerShell înainte de rulare:
 //   $env:BASE_URL="https://127.0.0.1:7080"
-//   $env:PAROLA_DEMO="Demo1234!"
+//   $env:PAROLA_DEMO="<parola conturilor demo = Demo:Parola>"
 //
 // Scriptul doar citește datele, deci se poate rula oricând, fără reset.
 
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+// Verificarea certificatului se oprește (NODE_TLS_REJECT_UNAUTHORIZED=0) numai pentru o adresă de
+// loopback (certificatul de dezvoltare, semnat local) sau la cerere explicită, cu API_TLS_INSECUR=1;
+// pentru orice altă adresă Node verifică certificatele în mod normal (a se vedea NODE_EXTRA_CA_CERTS).
+{
+    let gazda = '';
+    try { gazda = new URL(process.env.BASE_URL ?? 'https://127.0.0.1').hostname; } catch { /* adresă invalidă: nu e loopback */ }
+    if (process.env.API_TLS_INSECUR === '1' || gazda === 'localhost' || gazda === '127.0.0.1' || gazda === '[::1]') {
+        process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+    }
+}
 
 const BASE = (process.env.BASE_URL ?? 'https://127.0.0.1:7080').replace(/\/$/, '');
-const PAROLA_DEMO = process.env.PAROLA_DEMO ?? 'Demo1234!';
+// Parola conturilor demo (Demo:Parola) nu are o valoare prestabilită: se dă prin PAROLA_DEMO.
+if (!process.env.PAROLA_DEMO) {
+  console.error('Lipsește PAROLA_DEMO: parola conturilor demo (Demo:Parola), de ex. $env:PAROLA_DEMO="..."');
+  process.exit(2);
+}
+const PAROLA_DEMO = process.env.PAROLA_DEMO;
 
 // orașul Anei în datele demo (București)
 const ORAS_ANA = { lat: 44.4268, lng: 26.1025 };
@@ -128,7 +142,7 @@ async function main() {
   verifica('Administrator: 403', (await cerere('GET', '/api/coordonator/scor', { token: admin })).status === 403);
 
   const scoruri = {};
-  for (const [nume, tok, asteptat] of [['Mihai', mihai, 'PAZITOR'], ['Andrei', andrei, 'SILVICULTOR'], ['Elena', elena, 'NOU']]) {
+  for (const [nume, tok, asteptat] of [['Mihai', mihai, 'NOU'], ['Andrei', andrei, 'PAZITOR'], ['Elena', elena, 'NOU']]) {
     const r = await cerere('GET', '/api/coordonator/scor', { token: tok });
     if (!verifica(`${nume}: 200`, r.status === 200, detalii(r))) continue;
     const s = r.json;

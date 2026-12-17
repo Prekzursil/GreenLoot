@@ -18,6 +18,7 @@ import {
   RaspunsModerare
 } from '../../../core/models/moderare';
 import { mesajEroare } from '../../../core/util/erori-api';
+import { cereConfirmare } from '../../../shared/confirmare-dialog/confirmare-dialog';
 import { DateRespingere, RespingereDialog } from './respingere-dialog';
 
 @Component({
@@ -75,8 +76,22 @@ export class Moderare implements OnInit {
   }
 
   protected aprobaCoordonator(c: CerereCoordonatorModerare): void {
-    if (this.inLucru() || !confirm(`Aprobi cererea de coordonator a lui ${c.prenume} ${c.nume}?`)) return;
-    this.trimiteDecizia(c.utilizatorId, this.moderare.aprobaCoordonator(c.utilizatorId));
+    if (this.inLucru()) return;
+
+    // aprobarea nu se poate anula: confirmarea într-un dialog, nu în confirm() al browserului
+    this.inLucru.set(c.utilizatorId);
+    cereConfirmare(this.dialog, {
+      titlu: 'Aprobă cererea de coordonator',
+      subiect: `${c.prenume} ${c.nume} (${c.email})`,
+      mesaj: 'Cererea va fi aprobată, iar coordonatorul se va putea autentifica.',
+      etichetaConfirmare: 'Aprobă'
+    }).subscribe(confirma => {
+      if (!confirma) {
+        this.inLucru.set(null);
+        return;
+      }
+      this.trimiteDecizia(c.utilizatorId, this.moderare.aprobaCoordonator(c.utilizatorId));
+    });
   }
 
   protected respingeCoordonator(c: CerereCoordonatorModerare): void {
@@ -87,8 +102,22 @@ export class Moderare implements OnInit {
   }
 
   protected aprobaActiune(a: ActiunePropusa): void {
-    if (this.inLucru() || !confirm(`Aprobi acțiunea „${a.titlu}”? Va apărea în lista publică.`)) return;
-    this.trimiteDecizia(a.id, this.moderare.aprobaActiune(a.id));
+    if (this.inLucru()) return;
+
+    // acțiunea devine publică: confirmarea într-un dialog, nu în confirm() al browserului
+    this.inLucru.set(a.id);
+    cereConfirmare(this.dialog, {
+      titlu: 'Aprobă acțiunea',
+      subiect: a.titlu,
+      mesaj: 'Va apărea în lista publică, în rezultatele căutării și pe hartă.',
+      etichetaConfirmare: 'Aprobă'
+    }).subscribe(confirma => {
+      if (!confirma) {
+        this.inLucru.set(null);
+        return;
+      }
+      this.trimiteDecizia(a.id, this.moderare.aprobaActiune(a.id));
+    });
   }
 
   protected respingeActiune(a: ActiunePropusa): void {

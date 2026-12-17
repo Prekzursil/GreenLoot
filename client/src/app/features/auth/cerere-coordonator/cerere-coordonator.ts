@@ -15,7 +15,7 @@ import { RegiuniService } from '../../../core/api/regiuni.service';
 import { InstitutiiService } from '../../../core/api/institutii.service';
 import { CereriCoordonatorService } from '../../../core/api/cereri-coordonator.service';
 import { eroriPeCampuri, mesajEroare } from '../../../core/util/erori-api';
-import { REGULI_PAROLA, parolaValida } from '../../../core/util/reguli-parola';
+import { LUNGIME_MAXIMA_PAROLA, REGULI_PAROLA, parolaValida } from '../../../core/util/reguli-parola';
 
 @Component({
   selector: 'app-cerere-coordonator',
@@ -42,7 +42,10 @@ export class CerereCoordonator {
       nonNullable: true,
       validators: [Validators.required, Validators.email, Validators.maxLength(256)]
     }),
-    parola: new FormControl('', { nonNullable: true, validators: [Validators.required, parolaValida] }),
+    parola: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(LUNGIME_MAXIMA_PAROLA), parolaValida]
+    }),
     orasId: new FormControl<number | null>(null, { validators: [Validators.required] }),
     institutieId: new FormControl<number | null>(null, { validators: [Validators.required] }),
     consimtamantGdpr: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] })
@@ -55,6 +58,7 @@ export class CerereCoordonator {
   });
 
   readonly parolaVizibila = signal(false);
+  readonly lungimeParola = LUNGIME_MAXIMA_PAROLA;
 
   readonly seTrimite = signal(false);
   readonly eroare = signal<string | null>(null);

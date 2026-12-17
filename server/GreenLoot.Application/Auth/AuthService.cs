@@ -133,6 +133,7 @@ public class AuthService : IAuthService
         {
             Token = token.Token,
             ExpiraLa = token.ExpiraLa,
+            TrebuieSchimbataParola = StampaCont.CereSchimbareaParolei(cont.Stampa),
             Utilizator = new UtilizatorAutentificat
             {
                 Id = cont.Id,

@@ -20,7 +20,8 @@ export interface DateEvaluare {
 export type RezultatEvaluare = EvaluareRaspuns | 'reincarca';
 
 const ETICHETE_NOTA = ['Slabă', 'Acceptabilă', 'Bună', 'Foarte bună', 'Excelentă'];
-const LUNGIME_MAXIMA = 500;
+// aceeași limită ca pe server (EvaluareRequest.Comentariu, ca și coloana din baza de date)
+const LUNGIME_MAXIMA = 1000;
 
 @Component({
   selector: 'app-evaluare-dialog',
