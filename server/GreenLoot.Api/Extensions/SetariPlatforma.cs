@@ -1,4 +1,5 @@
 using System.Net;
+using GreenLoot.Infrastructure.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 
 namespace GreenLoot.Api.Extensions;
@@ -8,7 +9,8 @@ namespace GreenLoot.Api.Extensions;
 // - Demo:Seed: implicit pornit în Development; în afara Development nu are efect (nu se creează
 //   niciodată date demo),
 // - Database:MigreazaLaPornire (true) și Https:Redirection (false): aceeași valoare implicită în orice mediu,
-// - Proxy:ReteleDeIncredere (nimic) și Proxy:Niveluri (1): pentru rularea în spatele unui reverse proxy.
+// - Proxy:ReteleDeIncredere (nimic) și Proxy:Niveluri (1): pentru rularea în spatele unui reverse proxy,
+// - Admin:Email și Admin:Parola (nimic): primul administrator al unei baze de date fără niciunul.
 public static class SetariPlatforma
 {
     // expunerea documentației API (OpenAPI + Scalar)
@@ -54,6 +56,11 @@ public static class SetariPlatforma
 
     public static bool MigreazaLaPornire(IConfiguration configuratie) =>
         configuratie.GetValue(CheieMigrariLaPornire, true);
+
+    // primul administrator al unei baze de date fără niciunul (ContInitial): adresa și parola din configurație,
+    // amândouă sau niciunul. Când e dată numai una, pornirea eșuează cu un mesaj care le numește pe amândouă
+    public static (string? Email, string? Parola) AdministratorInitial(IConfiguration configuratie) =>
+        ContInitial.Setarile(configuratie[ContInitial.CheieEmail], configuratie[ContInitial.CheieParola]);
 
     // datele demo se creează numai în Development și numai când Demo:Seed nu e oprit;
     // în orice alt mediu conturile demo nu au ce căuta, deci comutatorul nu se mai citește

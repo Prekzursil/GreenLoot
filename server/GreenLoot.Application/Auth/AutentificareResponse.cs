@@ -7,6 +7,11 @@ public class AutentificareResponse
     public DateTime ExpiraLa { get; init; }
 
     public UtilizatorAutentificat Utilizator { get; init; } = null!;
+
+    // true când parola contului a fost generată de administrator (o resetare sau un cont creat de el) și nu a
+    // fost încă schimbată: până atunci, din căile autorizate trec numai pagina contului, schimbarea parolei și
+    // notificările, iar celelalte primesc 403 (StareContMiddleware)
+    public bool TrebuieSchimbataParola { get; init; }
 }
 
 public class UtilizatorAutentificat

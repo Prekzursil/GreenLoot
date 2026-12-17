@@ -23,7 +23,7 @@ public sealed class StareContActualaService(UserManager<ApplicationUser> useri, 
             var stare = await useri.Users
                 .AsNoTracking()
                 .Where(u => u.Id == id)
-                .Select(u => new StareCont(u.Rol, u.Status))
+                .Select(u => new StareCont(u.Rol, u.Status, u.SecurityStamp))
                 .FirstOrDefaultAsync(ct);
 
             return new Valoare(stare);

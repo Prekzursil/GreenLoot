@@ -2,10 +2,12 @@
 
 namespace GreenLoot.Application.Auth;
 
-// Rolul și starea curentă ale unui cont.
-// Token-ul JWT reține rolul de la autentificare, deci după suspendarea unui cont sau după
-// schimbarea rolului lui token-ul vechi nu mai trebuie acceptat (vezi StareContMiddleware).
-public record StareCont(RolUtilizator Rol, StatusUtilizator Status);
+// Rolul, starea și ștampa curentă ale unui cont.
+// Token-ul JWT reține rolul și ștampa de la emitere, deci după suspendarea unui cont, după
+// schimbarea rolului lui sau după o schimbare de parolă token-ul vechi nu mai trebuie
+// acceptat (vezi StareContMiddleware).
+// Stampa e opțională (null) la construcții, ca să rămână valabile cele cu două argumente.
+public record StareCont(RolUtilizator Rol, StatusUtilizator Status, string? Stampa = null);
 
 public interface IStareContActuala
 {
@@ -13,6 +15,7 @@ public interface IStareContActuala
     Task<StareCont?> ActualaAsync(Guid id, CancellationToken ct = default);
 
     // șterge starea contului din cache, după o schimbare făcută de administrator (suspendare, reactivare,
-    // resetarea parolei): următoarea cerere a contului o citește din baza de date, fără să mai aștepte
+    // resetarea parolei) sau după ce contul și-a schimbat singur parola: următoarea cerere a contului o
+    // citește din baza de date, fără să mai aștepte
     void Invalidateaza(Guid id);
 }

@@ -128,7 +128,29 @@ public class ConturiService : IConturiService
             ConsimtamantLa = null
         };
 
-        return await CreeazaAsync(user, parola);
+        var creare = await CreeazaAsync(user, parola);
+
+        if (creare.Cont is null)
+        {
+            return creare;
+        }
+
+        // parola e generată, deci cunoscută de administrator: ștampa contului marchează „parola trebuie
+        // schimbată” (StampaCont). Identity scrie la creare o ștampă nouă, care ar înlocui orice valoare pusă
+        // înainte, deci marcajul se scrie după creare, în aceeași tranzacție cu jurnalul operației
+        user.SecurityStamp = StampaCont.CuParolaDeSchimbat();
+        var marcare = await _useri.UpdateAsync(user);
+
+        if (!marcare.Succeeded)
+        {
+            // descrierile erorilor Identity nu conțin parola
+            throw new InvalidOperationException(
+                $"Contul de administrator {email} nu a putut fi marcat cu parola de schimbat: " +
+                string.Join("; ", marcare.Errors.Select(e => e.Description)));
+        }
+
+        // contul din rezultat are ștampa de acum, nu cea scrisă de Identity la creare
+        return creare with { Cont = CaCont(user) };
     }
 
     // creează contul cu parola lui prin Identity (o singură scriere) și desparte erorile Identity
@@ -209,15 +231,21 @@ public class ConturiService : IConturiService
         return CaRezultat(await _useri.UpdateAsync(user));
     }
 
-    public async Task<RezultatModificareCont> SchimbaParolaAsync(Guid id, string parolaCurenta, string parolaNoua)
+    // ChangePasswordAsync scrie o ștampă nouă, nemarcată: o poartă și contul din rezultat, deci tokenul emis
+    // cu el e primit, iar cele emise înainte de schimbare nu mai sunt
+    public async Task<RezultatSchimbareParola> SchimbaParolaAsync(Guid id, string parolaCurenta, string parolaNoua)
     {
         var user = await _useri.FindByIdAsync(id.ToString());
         if (user is null)
         {
-            return new RezultatModificareCont(EroareModificareCont.ContInexistent, []);
+            return new RezultatSchimbareParola(new RezultatModificareCont(EroareModificareCont.ContInexistent, []), null);
         }
 
-        return CaRezultat(await _useri.ChangePasswordAsync(user, parolaCurenta, parolaNoua));
+        var rezultat = await _useri.ChangePasswordAsync(user, parolaCurenta, parolaNoua);
+
+        return rezultat.Succeeded
+            ? new RezultatSchimbareParola(null, CaCont(user))
+            : new RezultatSchimbareParola(CaRezultat(rezultat), null);
     }
 
     // lista administratorului: fără contul SISTEM, ordonată după e-mail, cu căutarea și filtrele din cerere
@@ -307,6 +335,10 @@ public class ConturiService : IConturiService
 
         user!.PasswordHash = _useri.PasswordHasher.HashPassword(user, parola);
 
+        // parola e cunoscută de administrator, deci ștampa nouă a contului marchează „parola trebuie schimbată”
+        // (StampaCont). Ea e și o altă ștampă: tokenurile de dinainte de resetare nu mai sunt primite
+        user.SecurityStamp = StampaCont.CuParolaDeSchimbat();
+
         // parola dată de administrator scoate și blocarea contului: parolele greșite de dinainte nu mai contează
         user.AccessFailedCount = 0;
         user.LockoutEnd = null;
@@ -355,8 +387,9 @@ public class ConturiService : IConturiService
         return new RezultatModificareCont(tip, mesaje);
     }
 
+    // cu ștampa contului: tokenul emis cu contul acesta (la autentificare și la înregistrare) o poartă (StampaCont)
     private static ContUtilizator CaCont(ApplicationUser user) =>
-        new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status);
+        new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status, user.SecurityStamp);
 
     private static ContAdmin CaContAdmin(ApplicationUser user) =>
         new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status, user.CreatLa,

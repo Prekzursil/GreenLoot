@@ -8,7 +8,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace GreenLoot.Application.Tests.Identity;
 
-// The JWT the API issues (A1): signed with HMAC-SHA256, it carries the user id, e-mail and role.
+// The JWT the API issues (A1): signed with HMAC-SHA256, it carries the user id, e-mail and role, and the
+// security stamp of the account when it has one (R-67).
 // The claim names are a contract between this service (which writes them) and the API (which reads them):
 // Program.cs sets MapInboundClaims = false, NameClaimType = ClaimeToken.Email, RoleClaimType = ClaimeToken.Rol,
 // and ClaimsPrincipalExtensions reads ClaimeToken.Id.
@@ -57,6 +58,7 @@ public class JwtTokenServiceTests
         Assert.Equal("sub", ClaimeToken.Id);
         Assert.Equal("email", ClaimeToken.Email);
         Assert.Equal("role", ClaimeToken.Rol);
+        Assert.Equal("stamp", ClaimeToken.Stamp);
     }
 
     [Fact]
@@ -83,6 +85,44 @@ public class JwtTokenServiceTests
         var token = Citeste(Serviciu().Genereaza(Ana with { Rol = rol }).Token);
 
         Assert.Equal(text, Valoare(token, ClaimeToken.Rol));
+    }
+
+    // ---------- the security stamp (R-67) ----------
+
+    [Theory]
+    [InlineData("A1B2C3D4E5F6A7B8C9D0E1F2A3B4C5D")]
+    [InlineData("reset:A1B2C3D4E5F6A7B8C9D0E1F2A3B4C5D")]   // the mark of a generated password keeps its colon
+    public void Tokenul_ContineStampaContului_CandContulAreUna(string stampa)
+    {
+        var token = Citeste(Serviciu().Genereaza(Ana with { Stampa = stampa }).Token);
+
+        Assert.Equal(stampa, Valoare(token, ClaimeToken.Stamp));
+        Assert.Single(token.Claims, c => c.Type == ClaimeToken.Stamp);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Tokenul_NuAreClaimulDeStampa_CandContulNuAreStampa(string? stampa)
+    {
+        // the account built with six arguments, as before the stamp existed
+        var token = Citeste(Serviciu().Genereaza(Ana with { Stampa = stampa }).Token);
+
+        Assert.DoesNotContain(token.Claims, c => c.Type == ClaimeToken.Stamp);
+    }
+
+    [Fact]
+    public async Task StampaDinTokenulValidat_AjungeLaMijloculDeCerereCuNumeleEi()
+    {
+        // the API validates with MapInboundClaims = false: the claim keeps its raw name, which is what
+        // StareContMiddleware reads (the 401 of a token that lost its stamp needs it)
+        var handler = new JsonWebTokenHandler { MapInboundClaims = false };
+        var token = Serviciu().Genereaza(Ana with { Stampa = "reset:A1B2C3D4" }).Token;
+
+        var rezultat = await handler.ValidateTokenAsync(token, ParametriValidare(CheieDeTest));
+
+        Assert.True(rezultat.IsValid, rezultat.Exception?.ToString());
+        Assert.Equal("reset:A1B2C3D4", rezultat.ClaimsIdentity?.FindFirst(ClaimeToken.Stamp)?.Value);
     }
 
     [Fact]

@@ -34,6 +34,10 @@ builder.Services.Configure<JwtOptions>(sectiuneJwt);
 // (SetariPlatforma.DocumentatieApi)
 var documentatieApi = SetariPlatforma.DocumentatieApi(builder.Configuration, builder.Environment);
 
+// primul administrator al unei baze de date fără niciunul (Admin:Email și Admin:Parola): amândouă se citesc
+// la pornire, iar când e dată numai una pornirea eșuează aici (SetariPlatforma.AdministratorInitial)
+var administratorInitial = SetariPlatforma.AdministratorInitial(builder.Configuration);
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString, builder.Configuration);
 builder.Services.AddControllers(optiuni =>
@@ -161,6 +165,16 @@ if (SetariPlatforma.DateDemo(builder.Configuration, app.Environment))
     await DateDemoGamificare.InitializeazaAsync(scope.ServiceProvider);
     await DateDemoSprint3.InitializeazaAsync(scope.ServiceProvider);
     await DateDemoGamificare.CompleteazaInsigneAsync(scope.ServiceProvider);
+}
+
+// primul administrator (ContInitial): după migrări și după datele demo, în orice mediu, în faza în care se
+// aplică migrările. Datele demo își fac propriul administrator; cu amândouă setările, cel configurat se
+// adaugă lângă el
+if (SetariPlatforma.MigreazaLaPornire(builder.Configuration))
+{
+    using var scope = app.Services.CreateScope();
+
+    await ContInitial.AsiguraAsync(scope.ServiceProvider, administratorInitial);
 }
 
 // limita de cereri pentru autentificare, înregistrare și cererea de coordonator, înainte de

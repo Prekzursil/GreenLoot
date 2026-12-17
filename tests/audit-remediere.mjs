@@ -38,6 +38,9 @@ if (!process.env.PAROLA_DEMO) {
 const PAROLA_DEMO = process.env.PAROLA_DEMO;
 const PAROLA_BD = process.env.PAROLA_BD ?? '';            // utilizatorul greenloot din MySQL (doar pentru verificări directe)
 const PAROLA_NOUA = 'Noua-Parola-12345!';
+// parola cu care contul din verificarea schimbării parolei (R-67) își schimbă parola: alta decât cea cu care
+// s-a înregistrat, tot necunoscută în afara suitei
+const PAROLA_SCHIMBATA = `${PAROLA_NOUA}-schimbata`;
 const VERDE = '\x1b[32m', ROSU = '\x1b[31m', GALBEN = '\x1b[33m', GRI = '\x1b[90m', RESET = '\x1b[0m';
 
 let ok = 0, esuate = 0, sarite = 0;
@@ -71,7 +74,7 @@ async function api(metoda, cale, { token, body, brut = false } = {}) {
 // un token de sesiune, iar acest text ajunge în consolă și în jurnalul suitei
 const acopera = text => String(text ?? '')
   .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '<token>')
-  .replace(new RegExp([PAROLA_DEMO, PAROLA_NOUA].map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), '<parolă>');
+  .replace(new RegExp([PAROLA_DEMO, PAROLA_SCHIMBATA, PAROLA_NOUA].map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'), '<parolă>');
 const scurt = r => `${r.status} ${acopera(r.text).slice(0, 300)}`;
 // mesajul de validare al unui câmp, indiferent cum e scrisă cheia lui în răspuns
 const mesajEroare = (r, camp) => {
@@ -297,7 +300,7 @@ async function main() {
   // --------------------------------------------------------------- 4. cont: blocare, token, rol
   sectiune('4. Cont: blocare, schimbarea parolei, token-uri (SEC-01, SEC-03, SEC-11, SEC-14)');
   // înregistrarea are limita de 10 cereri pe minut și adresă, iar de aici și până la cei patru
-  // voluntari noi din secțiunea 5 această suită trimite unsprezece: fereastra care începe acum
+  // voluntari noi din secțiunea 5 această suită trimite douăsprezece: fereastra care începe acum
   // trebuie să se închidă înainte de ultimele patru
   const fereastraInregistrari = Date.now();
   r = await api('POST', '/api/auth/inregistrare', {
@@ -389,15 +392,57 @@ async function main() {
       r.status === 400 && areEroare(r, 'parolaCurenta'), scurt(r));
   }
 
+  // schimbarea parolei reușită (R-67): răspunsul e 200 cu { token, expiraLa }, nu 204. Parola nouă aduce o ștampă
+  // nouă a contului, pe care o poartă numai tokenul din răspuns; tokenurile deținute înainte de schimbare, ale
+  // tuturor sesiunilor contului, sunt refuzate din prima cerere de după, fără așteptare
+  {
+    const schimbata = await inregistreaza('schimbata');
+    const altaSesiune = schimbata.token ? await login(schimbata.email, PAROLA_NOUA) : null;
+    if (!verifica('Cont nou cu două sesiuni pentru verificarea schimbării parolei',
+      !!schimbata.token && !!altaSesiune && altaSesiune !== schimbata.token, schimbata.token ? '' : scurt(schimbata.r ?? {}))) {
+      sari('Schimbarea parolei și tokenurile de dinainte de ea', 'contul nou nu s-a putut crea sau autentifica');
+    } else {
+      r = await api('PUT', '/api/cont/parola', { token: schimbata.token, body: { parolaCurenta: PAROLA_NOUA, parolaNoua: PAROLA_SCHIMBATA } });
+      const proaspat = r.status === 200 ? r.json?.token : null;
+      verifica('Schimbarea parolei -> 200 cu { token, expiraLa } (nu 204), cu un token nou și termenul lui',
+        r.status === 200 && typeof proaspat === 'string' && proaspat.length > 20 && !Number.isNaN(Date.parse(r.json?.expiraLa)),
+        r.status === 200 ? `câmpuri: ${Object.keys(r.json ?? {}).join(',')}` : scurt(r));
+      r = await api('GET', '/api/cont', { token: schimbata.token });
+      verifica('Token-ul deținut înainte de schimbare e refuzat din prima cerere de după (401, fără așteptare)', r.status === 401, scurt(r));
+      r = await api('GET', '/api/cont', { token: altaSesiune });
+      verifica('Token-ul celeilalte sesiuni a contului, deschisă înainte de schimbare, e refuzat și el (401)', r.status === 401, scurt(r));
+      r = await api('GET', '/api/cont', { token: proaspat });
+      verifica('Token-ul din răspuns merge (200 la /api/cont)', r.status === 200, scurt(r));
+      r = await api('POST', '/api/auth/autentificare', { body: { email: schimbata.email, parola: PAROLA_NOUA } });
+      verifica('Cu parola veche nu se mai poate autentifica (401)', r.status === 401, scurt(r));
+      r = await api('POST', '/api/auth/autentificare', { body: { email: schimbata.email, parola: PAROLA_SCHIMBATA } });
+      verifica('Cu parola nouă autentificarea reușește și nu cere schimbarea parolei',
+        r.status === 200 && !!r.json?.token && r.json?.trebuieSchimbataParola === false,
+        r.status === 200 ? `trebuieSchimbataParola: ${JSON.stringify(r.json?.trebuieSchimbataParola)}` : scurt(r));
+      if (container) {
+        const idSchimbata = sql(`SELECT id FROM utilizator WHERE email = '${schimbata.email}'`);
+        const jurnal = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE operatie = 'SCHIMBARE_PAROLA' AND entitate_id = '${idSchimbata}'`);
+        verifica('Jurnalul are exact o intrare SCHIMBARE_PAROLA pentru cont', jurnal === '1', `găsite: ${acopera(jurnal)}`);
+      }
+    }
+  }
+
   if (process.env.CHEIE_API && process.env.CHEIE_VECHE) {
+    // tokenul poartă și ștampa contului (R-67): un token fără ea, cum erau cele emise înainte de această
+    // verificare, e refuzat pentru un cont care are ștampă. Ștampa se citește din baza de date și nu se tipărește
     const idAdmin = container ? sql("SELECT id FROM utilizator WHERE email = 'admin@greenloot.test'") : null;
-    if (idAdmin) {
-      const claims = { sub: idAdmin, email: 'admin@greenloot.test', role: 'ADMIN' };
-      r = await api('GET', '/api/admin/actiuni-propuse', { token: tokenSemnat(process.env.CHEIE_API, claims) });
+    const stampaAdmin = container ? sql("SELECT security_stamp FROM utilizator WHERE email = 'admin@greenloot.test'") : '';
+    const claims = { sub: idAdmin, email: 'admin@greenloot.test', role: 'ADMIN' };
+    if (idAdmin && /^[A-Za-z0-9-]{8,}$/.test(stampaAdmin)) {
+      r = await api('GET', '/api/admin/actiuni-propuse', { token: tokenSemnat(process.env.CHEIE_API, { ...claims, stamp: stampaAdmin }) });
       verifica('Martor pozitiv: token semnat cu cheia instanței -> acceptat (200)', r.status === 200, scurt(r));
-      r = await api('GET', '/api/admin/actiuni-propuse', { token: tokenSemnat(process.env.CHEIE_VECHE, claims) });
+      r = await api('GET', '/api/admin/actiuni-propuse', { token: tokenSemnat(process.env.CHEIE_API, claims) });
+      verifica('Același token, dar fără ștampa contului (cum erau cele emise înainte de verificarea ștampii) -> 401', r.status === 401, scurt(r));
+      r = await api('GET', '/api/admin/actiuni-propuse', { token: tokenSemnat(process.env.CHEIE_API, { ...claims, stamp: `${stampaAdmin}x` }) });
+      verifica('Token semnat cu cheia instanței, dar cu altă ștampă -> 401', r.status === 401, scurt(r));
+      r = await api('GET', '/api/admin/actiuni-propuse', { token: tokenSemnat(process.env.CHEIE_VECHE, { ...claims, stamp: stampaAdmin }) });
       verifica('Token de administrator semnat cu vechea cheie din repository -> 401', r.status === 401, scurt(r));
-    } else sari('Token-ul semnat cu vechea cheie', 'fără acces la baza de date (id-ul administratorului)');
+    } else sari('Token-ul semnat cu vechea cheie', 'fără acces la baza de date (id-ul sau ștampa administratorului)');
   } else sari('Token-ul semnat cu vechea cheie', 'CHEIE_API și CHEIE_VECHE nu sunt setate');
 
   if (container) {

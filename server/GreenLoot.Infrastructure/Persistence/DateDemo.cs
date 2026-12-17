@@ -187,8 +187,9 @@ public static class DateDemo
     }
 
     // Amprenta SHA-256 (hex, majuscule) a parolei demo din README-ul vechi; valoarea ei nu se scrie în cod,
-    // din același motiv ca la cheia JWT (vezi ValidareCheieJwt): se compară doar amprenta.
-    private static bool EsteAmprentaParoleiPublicata(string parola) =>
+    // din același motiv ca la cheia JWT (vezi ValidareCheieJwt): se compară doar amprenta. Aceeași parolă e
+    // refuzată și la primul administrator configurat (ContInitial)
+    internal static bool EsteAmprentaParoleiPublicata(string parola) =>
         string.Equals(
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(parola))),
             "7DBB7F051B44D7D54584A7BC6C32F00DA5A3B5E6973485B9FB176FE56346B3E3",

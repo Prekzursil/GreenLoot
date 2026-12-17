@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using GreenLoot.Application.Auth;
 
 namespace GreenLoot.Application.ContulMeu;
 
@@ -61,6 +62,9 @@ public enum EroareContulMeu
 public class RezultatContulMeu
 {
     public ContulMeuDto? Cont { get; private init; }
+
+    // tokenul proaspăt de după schimbarea parolei (Cont e atunci null)
+    public TokenGenerat? TokenNou { get; private init; }
     public EroareContulMeu? Eroare { get; private init; }
     public string Mesaj { get; private init; } = "";
     public IDictionary<string, string[]> Erori { get; private init; } = new Dictionary<string, string[]>();
@@ -68,6 +72,8 @@ public class RezultatContulMeu
     public bool Succes => Eroare is null;
 
     public static RezultatContulMeu Reusit(ContulMeuDto? cont) => new() { Cont = cont };
+
+    public static RezultatContulMeu ParolaSchimbata(TokenGenerat token) => new() { TokenNou = token };
 
     public static RezultatContulMeu DateInvalide(string camp, IEnumerable<string> mesaje) => new()
     {

@@ -6,7 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.ContulMeu;
 
-public class ContulMeuService(IGreenLootDbContext db, IConturiService conturi) : IContulMeuService
+public class ContulMeuService(
+    IGreenLootDbContext db,
+    IConturiService conturi,
+    IJwtTokenService tokenuri,
+    IStareContActuala stareCont) : IContulMeuService
 {
     // orașul de reședință decide bonusul Explorator la validare (raport, 3.5.3), deci se schimbă cel mult o dată la 30 de zile
     private static readonly TimeSpan IntervalSchimbareOras = TimeSpan.FromDays(30);
@@ -101,16 +105,26 @@ public class ContulMeuService(IGreenLootDbContext db, IConturiService conturi) :
 
         db.Jurnalizeaza(cont.Id, OperatiiAudit.SchimbareParola, EntitatiAudit.Utilizator, cont.Id);
 
-        var rezultat = await conturi.SchimbaParolaAsync(cont.Id, cerere.ParolaCurenta, cerere.ParolaNoua);
+        var schimbare = await conturi.SchimbaParolaAsync(cont.Id, cerere.ParolaCurenta, cerere.ParolaNoua);
 
         // locul se eliberează cât timp parola curentă a fost dovedită corectă, nu doar când schimbarea
         // reușește: o parolă nouă refuzată de reguli nu e o încercare de ghicire a celei curente
-        if (rezultat.Eroare != EroareModificareCont.ParolaCurentaGresita)
+        if (schimbare.Refuz is not { Eroare: EroareModificareCont.ParolaCurentaGresita })
         {
             IncercariParola.Elibereaza(utilizatorId);
         }
 
-        return rezultat.Reusit ? RezultatContulMeu.Reusit(null) : DinEroare(rezultat);
+        if (schimbare.Refuz is { } refuz)
+        {
+            return DinEroare(refuz);
+        }
+
+        // parola nouă a adus o ștampă nouă: starea contului iese din cache, deci tokenul de dinainte de schimbare
+        // e refuzat din prima cerere de după (celelalte sesiuni ale contului se încheie aici), iar dispozitivul
+        // pe care s-a schimbat parola primește un token nou, cu ștampa de acum, și rămâne autentificat
+        stareCont.Invalidateaza(utilizatorId);
+
+        return RezultatContulMeu.ParolaSchimbata(tokenuri.Genereaza(schimbare.Cont!));
     }
 
     private async Task<ProfilCont?> ContActivAsync(Guid id, CancellationToken ct)

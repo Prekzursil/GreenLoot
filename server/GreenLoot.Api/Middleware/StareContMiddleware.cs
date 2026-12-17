@@ -7,10 +7,14 @@ using Microsoft.AspNetCore.Mvc;
 namespace GreenLoot.Api.Middleware;
 
 // Verificarea contului la fiecare cerere autentificată către un endpoint cu [Authorize]:
-// rolul din token trebuie să fie același cu rolul curent al contului din baza de date, iar contul
-// nu are voie să fie SUSPENDAT sau STERS. Rolul și starea se recitesc cel mult o dată la 30 de
-// secunde pe utilizator (IStareContActuala); un token rămas de la înainte de suspendare sau de
-// la schimbarea rolului primește 401, ca utilizatorul să se autentifice din nou.
+// rolul din token trebuie să fie același cu rolul curent al contului din baza de date, ștampa din
+// token trebuie să fie cea a contului, iar contul nu are voie să fie SUSPENDAT sau STERS. Rolul,
+// starea și ștampa se recitesc cel mult o dată la 30 de secunde pe utilizator
+// (IStareContActuala); un token rămas de la înainte de suspendare, de la schimbarea rolului sau
+// de la o schimbare de parolă primește 401, ca utilizatorul să se autentifice din nou.
+// Un cont a cărui parolă a fost generată de administrator (ștampa cu prefixul din StampaCont) primește
+// 403 pe orice altă cale autorizată în afară de pagina contului, de schimbarea parolei și de notificări,
+// până își schimbă parola.
 public class StareContMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context)
@@ -21,14 +25,27 @@ public class StareContMiddleware(RequestDelegate next)
             var stari = context.RequestServices.GetRequiredService<IStareContActuala>();
             var stare = await StareaContuluiAsync(context, stari);
 
-            // cont dispărut, suspendat sau șters, ori token cu rolul de dinainte de schimbare
+            // cont dispărut, suspendat sau șters, ori token cu rolul de dinaintea schimbării sau cu o ștampă
+            // care nu mai e a contului (emis înaintea schimbării sau resetării parolei, ori fără ștampă)
             var respins = stare is null
                 || stare.Status is StatusUtilizator.SUSPENDAT or StatusUtilizator.STERS
-                || !string.Equals(stare.Rol.ToString(), context.User.FindFirstValue(ClaimeToken.Rol), StringComparison.Ordinal);
+                || !string.Equals(stare.Rol.ToString(), context.User.FindFirstValue(ClaimeToken.Rol), StringComparison.Ordinal)
+                || !StampaCont.Corespunde(context.User.FindFirstValue(ClaimeToken.Stamp), stare.Stampa);
 
             if (respins)
             {
                 await RespingeAsync(context);
+                return;
+            }
+
+            // parolă generată de administrator și neeschimbată: trec numai pagina contului, schimbarea parolei
+            // și notificările (StampaCont); celelalte căi autorizate primesc 403 cu marcajul după care îl
+            // recunoaște clientul. Căile anonime nu ajung aici (CereAutorizare). Starea nu e null aici: altfel
+            // contul ar fi fost respins mai sus
+            if (StampaCont.CereSchimbareaParolei(stare!.Stampa)
+                && !StampaCont.TreceCuParolaDeSchimbat(context.Request.Path.Value, context.Request.Method))
+            {
+                await RespingeCuParolaDeSchimbatAsync(context);
                 return;
             }
         }
@@ -69,6 +86,20 @@ public class StareContMiddleware(RequestDelegate next)
             Status = StatusCodes.Status401Unauthorized,
             Title = "Unauthorized",
             Detail = "Contul nu mai este valabil sau rolul lui s-a schimbat. Autentifică-te din nou."
+        });
+    }
+
+    // ca răspunsul pentru un cont blocat (HandlereErori.HandlerContBlocat): ProblemDetails cu mesajul propriu
+    // și în title, și în detail. Marcajul e câmpul prin care clientul deosebește refuzul ăsta de o lipsă de drept
+    private static async Task RespingeCuParolaDeSchimbatAsync(HttpContext context)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status403Forbidden,
+            Title = StampaCont.MesajParolaDeSchimbat,
+            Detail = StampaCont.MesajParolaDeSchimbat,
+            Extensions = { [StampaCont.CampMarcaj] = StampaCont.MarcajParolaDeSchimbat }
         });
     }
 }

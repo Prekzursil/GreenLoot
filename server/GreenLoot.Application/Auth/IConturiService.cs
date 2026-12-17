@@ -20,7 +20,9 @@ public interface IConturiService
 
     Task<RezultatModificareCont> ModificaDateleAsync(Guid id, string nume, string prenume, int orasId);
 
-    Task<RezultatModificareCont> SchimbaParolaAsync(Guid id, string parolaCurenta, string parolaNoua);
+    // schimbă parola după verificarea celei curente; rezultatul duce și contul de după schimbare, cu ștampa
+    // nouă scrisă de Identity la ea (cu ea se emite tokenul proaspăt: tokenurile de dinainte nu mai sunt primite)
+    Task<RezultatSchimbareParola> SchimbaParolaAsync(Guid id, string parolaCurenta, string parolaNoua);
 
     // administrarea conturilor de către administrator (AdminConturiService). Scrierile trec prin Identity, pe
     // același DbContext ca al cererii, deci intră în tranzacția deschisă de serviciu, împreună cu jurnalul
@@ -37,21 +39,27 @@ public interface IConturiService
     Task<RezultatModificareCont> ReactivazaAsync(Guid id);
     Task<RezultatModificareCont> DeblocheazaAsync(Guid id);
 
-    // parolă dată de administrator, fără cea curentă; șterge și blocarea contului
+    // parolă dată de administrator, fără cea curentă; șterge și blocarea contului și marchează contul cu
+    // parola de schimbat (StampaCont)
     Task<RezultatModificareCont> SeteazaParolaAsync(Guid id, string parola);
 
+    // parola administratorului nou e generată, deci contul e marcat cu parola de schimbat (StampaCont)
     Task<RezultatCreareCont> CreeazaAdministratorAsync(
         string nume, string prenume, string email, int orasId, string parola);
 }
 
 
+// ștampa de securitate a contului (StampaCont), pe care o poartă tokenul emis cu contul acesta. E ultimul
+// parametru și are valoare implicită, deci construcțiile cu șase argumente rămân valabile; un cont construit
+// fără ștampă dă un token fără ea, pe care API-ul îl refuză pentru un cont care are ștampă
 public record ContUtilizator(
     Guid Id,
     string Email,
     string Nume,
     string Prenume,
     RolUtilizator Rol,
-    StatusUtilizator Status);
+    StatusUtilizator Status,
+    string? Stampa = null);
 
 public record DateCont(
     Guid Id,
@@ -100,6 +108,13 @@ public enum EroareModificareCont
 public record RezultatModificareCont(EroareModificareCont? Eroare, IReadOnlyList<string> Mesaje)
 {
     public bool Reusit => Eroare is null;
+}
+
+// rezultatul schimbării parolei: refuzul (parola curentă greșită, parola nouă refuzată de reguli, cont
+// dispărut, conflict) sau contul așa cum este după schimbare, cu ștampa nouă scrisă de Identity
+public record RezultatSchimbareParola(RezultatModificareCont? Refuz, ContUtilizator? Cont)
+{
+    public bool Reusit => Refuz is null;
 }
 
 // un cont așa cum îl vede administratorul. BlocatPanaLa e termenul din coloană, chiar dacă a și trecut

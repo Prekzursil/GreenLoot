@@ -32,6 +32,9 @@ const PAROLA_DEMO = process.env.PAROLA_DEMO;
 const PAROLA_BD = process.env.PAROLA_BD ?? '';   // utilizatorul greenloot din MySQL (doar pentru verificări directe)
 // parola voluntarului nou pe care îl creează suita: alta la fiecare rulare, necunoscută în afara ei
 const PAROLA_NOUA = `GreenLoot-${randomBytes(12).toString('base64url')}!7a`;
+// parola cu care un cont cu parolă temporară (parola resetată sau administratorul creat) își schimbă parola în
+// această suită: tot alta la fiecare rulare, necunoscută în afara ei
+const PAROLA_SCHIMBATA = `${PAROLA_NOUA}-schimbata`;
 const VERDE = '\x1b[32m', ROSU = '\x1b[31m', GALBEN = '\x1b[33m', GRI = '\x1b[90m', RESET = '\x1b[0m';
 
 let ok = 0, esuate = 0, sarite = 0;
@@ -64,7 +67,7 @@ async function api(metoda, cale, { token, body, brut = false } = {}) {
 // începutul răspunsului pentru un mesaj de eșec, cu tokenele și parolele acoperite: un răspuns poate conține
 // un token de sesiune ori o parolă temporară, iar acest text ajunge în consolă și în jurnalul suitei.
 // SECRETE primește fiecare parolă temporară îndată ce sosește, înainte de orice verificare a răspunsului ei
-const SECRETE = [PAROLA_DEMO, PAROLA_NOUA];
+const SECRETE = [PAROLA_DEMO, PAROLA_SCHIMBATA, PAROLA_NOUA];
 const acopera = text => SECRETE.reduce((acoperit, secret) => acoperit.split(secret).join('<parola>'), String(text ?? ''))
   .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '<token>');
 const scurt = r => `${r.status} ${acopera(r.text).slice(0, 300)}`;
@@ -135,6 +138,59 @@ async function notificari(token) {
 }
 const tipuriNotificari = n => (n?.elemente ?? []).map(x => x.tip);
 const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+// ---------- parola generată de administrator: trebuie schimbată la prima autentificare ----------
+// marcajul (câmpul și valoarea) răspunsului 403 pentru un cont a cărui parolă a fost generată (StampaCont.cs):
+// după el recunoaște clientul refuzul și duce persoana la pagina contului
+const CAMP_MARCAJ = 'cod', MARCAJ_PAROLA_DE_SCHIMBAT = 'parola_de_schimbat';
+// un 403 al parolei generate: cu marcajul și cu un mesaj, ca răspunsul pentru un cont blocat (mesajul și în
+// title, și în detail), nu 403-ul gol al autorizării pe rol
+const eRefuzCuParolaDeSchimbat = r => r.status === 403 && r.json?.[CAMP_MARCAJ] === MARCAJ_PAROLA_DE_SCHIMBAT
+  && typeof r.json?.detail === 'string' && r.json.detail.length > 0 && r.json.detail === r.json.title;
+
+// pasul 1, cu parola temporară: autentificarea reușește și anunță trebuieSchimbataParola; tokenul ei citește
+// pagina contului și notificările, dar pe o altă cale autorizată primește 403 cu marcajul, iar tokenurile de
+// dinainte sunt refuzate din prima cerere. Întoarce tokenul temporar, sau null dacă autentificarea nu mai merge
+async function parolaGenerataRefuza(cine, email, parolaTemporara, cale, tokenuriVechi) {
+  const r = await autentifica(email, parolaTemporara);
+  const token = r.status === 200 ? r.json?.token ?? null : null;
+  if (!verifica(`${cine}: autentificarea cu parola temporară reușește și anunță trebuieSchimbataParola`,
+    r.status === 200 && !!token && r.json?.trebuieSchimbataParola === true,
+    r.status === 200 ? `are token: ${!!token}, trebuieSchimbataParola: ${JSON.stringify(r.json?.trebuieSchimbataParola)}` : scurt(r))) return null;
+
+  let x = await api('GET', '/api/cont', { token });
+  verifica(`${cine}: cu parola temporară pagina contului se citește (200)`, x.status === 200, scurt(x));
+  x = await api('GET', '/api/eu/notificari', { token });
+  verifica(`${cine}: cu parola temporară notificările se citesc (200)`, x.status === 200, scurt(x));
+  x = await api('GET', cale, { token });
+  verifica(`${cine}: cu parola temporară o altă cale autorizată e refuzată (403) cu marcajul parolei de schimbat`,
+    eRefuzCuParolaDeSchimbat(x), scurt(x));
+  for (const [i, vechi] of tokenuriVechi.entries()) {
+    x = await api('GET', '/api/cont', { token: vechi });
+    verifica(`${cine}: tokenul ${i + 1} de dinainte e refuzat din prima cerere (401, fără așteptare)`, x.status === 401, scurt(x));
+  }
+  return token;
+}
+
+// pasul 2: schimbarea parolei, cu parola temporară drept parolă curentă, răspunde 200 cu { token, expiraLa };
+// tokenul din răspuns merge pe calea refuzată înainte, cel temporar nu mai e primit, iar o autentificare nouă nu
+// mai cere schimbarea parolei. Întoarce tokenul din răspuns, sau null dacă schimbarea parolei a eșuat
+async function schimbaParolaGenerata(cine, email, parolaTemporara, tokenTemporar, cale) {
+  let x = await api('PUT', '/api/cont/parola', { token: tokenTemporar, body: { parolaCurenta: parolaTemporara, parolaNoua: PAROLA_SCHIMBATA } });
+  const proaspat = x.status === 200 ? x.json?.token : null;
+  if (!verifica(`${cine}: schimbarea parolei -> 200 cu { token, expiraLa }`,
+    x.status === 200 && typeof proaspat === 'string' && proaspat.length > 20 && !Number.isNaN(Date.parse(x.json?.expiraLa)),
+    x.status === 200 ? `câmpuri: ${Object.keys(x.json ?? {}).join(',')}` : scurt(x))) return null;
+  x = await api('GET', cale, { token: proaspat });
+  verifica(`${cine}: calea refuzată cu parola temporară răspunde (200) cu tokenul din răspuns`, x.status === 200, scurt(x));
+  x = await api('GET', '/api/cont', { token: tokenTemporar });
+  verifica(`${cine}: tokenul temporar e refuzat după schimbarea parolei (401)`, x.status === 401, scurt(x));
+  const r = await autentifica(email, PAROLA_SCHIMBATA);
+  verifica(`${cine}: cu parola nouă autentificarea reușește și nu mai cere schimbarea parolei`,
+    r.status === 200 && !!r.json?.token && r.json?.trebuieSchimbataParola === false,
+    r.status === 200 ? `trebuieSchimbataParola: ${JSON.stringify(r.json?.trebuieSchimbataParola)}` : scurt(r));
+  return proaspat;
+}
 
 let admin = null;
 const GUID_INEXISTENT = '00000000-0000-0000-0000-000000000001';
@@ -277,6 +333,11 @@ async function main() {
       detalii.includes('"motiv"') && detalii.includes(MOTIV) && !detalii.includes(`  ${MOTIV}`), acopera(detalii));
   }
 
+  // starea contului iese din cache la suspendare, deci prima cerere de după suspendare primește deja 401, fără
+  // nicio așteptare
+  r = await api('GET', '/api/cont', { token: cont.token });
+  verifica('După suspendare token-ul vechi e refuzat din prima cerere (401, fără nicio așteptare)', r.status === 401, scurt(r));
+
   // starea contului se ține în cache 30 de secunde; după suspendare ea trebuie să iasă din cache, deci token-ul
   // e refuzat din prima cerere, iar cel târziu în maximum 30 de secunde
   const inceput = Date.now();
@@ -417,7 +478,10 @@ async function main() {
     r.status === 200 && areFormaParolei(parolaTemporara), `status: ${r.status}, forma așteptată: ${areFormaParolei(parolaTemporara)}`)) return final();
   r = await autentifica(cont.email, PAROLA_NOUA);
   verifica('Parola veche nu mai merge (401)', r.status === 401, scurt(r));
-  const tokenResetat = await login(cont.email, parolaTemporara);
+  // tokenurile de dinainte de resetare (cel din înregistrare și cel de după deblocare): parola resetată a
+  // schimbat ștampa contului, deci sunt refuzate din prima cerere
+  const tokenResetat = await parolaGenerataRefuza('Contul cu parola resetată', cont.email, parolaTemporara,
+    '/api/eu/progres', [cont.token, tokenDeblocat]);
   if (!verifica('Parola temporară merge la autentificare', !!tokenResetat)) return final();
   if (container) {
     const jurnal = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE operatie = 'RESETARE_PAROLA_ADMIN' AND entitate = 'utilizator' AND entitate_id = '${idCont}' AND actor_id = ${ID_ADMIN_SQL}`);
@@ -436,6 +500,9 @@ async function main() {
   verifica('Contul a primit notificarea PAROLA_RESETATA, fără parolă în mesaj și cu drum spre pagina contului',
     !!resetarea && !resetarea.mesaj.includes(parolaTemporara) && resetarea.link === '/cont', acopera(resetarea?.mesaj));
 
+  // cu parola temporară drept parolă curentă: după schimbare tokenul din răspuns merge și pe calea refuzată
+  await schimbaParolaGenerata('Contul cu parola resetată', cont.email, parolaTemporara, tokenResetat, '/api/eu/progres');
+
   // --------------------------------------------------------------- 7. al doilea administrator
   sectiune('7. Al doilea administrator');
   const marca = Date.now();
@@ -449,8 +516,18 @@ async function main() {
   if (!verifica('Crearea unui administrator -> 201, cu id, e-mailul dat și o parolă temporară de forma așteptată (netipărită)',
     r.status === 201 && !!idAdminNou && r.json?.email === adresaNoua('a') && areFormaParolei(parolaAdminului),
     `status: ${r.status}, are id: ${!!idAdminNou}, e-mailul dat: ${r.json?.email === adresaNoua('a')}, forma așteptată: ${areFormaParolei(parolaAdminului)}`)) return final();
-  const tokenAdminNou = await login(adresaNoua('a'), parolaAdminului);
-  verifica('Administratorul nou se autentifică cu parola temporară', !!tokenAdminNou);
+  // parola administratorului nou e generată, deci trebuie schimbată: cu ea se autentifică și își citește
+  // pagina contului, dar nu poate lua nicio decizie până nu își schimbă parola
+  const tokenTemporarAdmin = await parolaGenerataRefuza('Administratorul nou', adresaNoua('a'), parolaAdminului,
+    '/api/admin/utilizatori?pePagina=1', []);
+  if (!verifica('Administratorul nou se autentifică cu parola temporară', !!tokenTemporarAdmin)) return final();
+  r = await decizie(idAdminNou, 'suspendare', { motiv: 'propriul cont' }, tokenTemporarAdmin);
+  verifica('Administratorul nou cu parola temporară nu poate suspenda niciun cont (403, cu marcajul parolei de schimbat)',
+    eRefuzCuParolaDeSchimbat(r), scurt(r));
+
+  const tokenAdminNou = await schimbaParolaGenerata('Administratorul nou', adresaNoua('a'), parolaAdminului,
+    tokenTemporarAdmin, '/api/admin/utilizatori?pePagina=1');
+  if (!verifica('Administratorul nou și-a schimbat parola temporară', !!tokenAdminNou)) return final();
   r = await api('GET', '/api/admin/utilizatori?pePagina=1', { token: tokenAdminNou });
   verifica('Administratorul nou poate lista conturile (200)', r.status === 200 && Array.isArray(r.json?.elemente), scurt(r));
   r = await decizie(idAdminNou, 'suspendare', { motiv: 'propriul cont' }, tokenAdminNou);
