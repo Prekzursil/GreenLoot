@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
+using GreenLoot.Application.Common;
 using GreenLoot.Application.Gamificare;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using GreenLoot.Infrastructure.Identity;
@@ -164,6 +166,10 @@ public static class DateDemoSprint3
                     InscrisLa = acum.AddDays(-2)
                 });
             }
+
+            // și acțiunea D e a coordonatorului care poate publica direct (DateDemo): în jurnal e publicată direct de el
+            db.Jurnalizeaza(andrei.Id, OperatiiAudit.PublicareDirectaActiune, EntitatiAudit.Actiune, d.Id,
+                new { rang = RangCoordonator.PAZITOR.ToString(), demo = true });
             await db.SaveChangesAsync();
 
             // ---------- obiectivele regiunilor, pentru butoaie (procentele din Figura 4b) ----------

@@ -37,4 +37,11 @@ public static class TipuriNotificare
     public const string ContSuspendat = "CONT_SUSPENDAT";     // administratorul a suspendat contul
     public const string ContReactivat = "CONT_REACTIVAT";     // administratorul a ridicat suspendarea
     public const string ParolaResetata = "PAROLA_RESETATA";   // administratorul a resetat parola; parola nu e în mesaj
+
+    // retragerea unei acțiuni publicate, făcută de administrator (CF-A02): o primește coordonatorul și voluntarii înscriși
+    public const string ActiuneRetrasa = "ACTIUNE_RETRASA";
+
+    // permisiunea de a publica fără moderare (le primește coordonatorul)
+    public const string PublicareDirectaAcordata = "PUBLICARE_DIRECTA_ACORDATA";     // administratorul i-a dat-o
+    public const string PublicareDirectaRevocata = "PUBLICARE_DIRECTA_REVOCATA";     // administratorul i-a luat-o, sau i-a retras o acțiune publicată direct
 }

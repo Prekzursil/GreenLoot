@@ -14,6 +14,7 @@ public static class OperatiiAudit
     public const string AnulareActiune = "ANULARE_ACTIUNE";
     public const string InscriereActiune = "INSCRIERE_ACTIUNE";     // autorul e voluntarul
     public const string RetragereActiune = "RETRAGERE_ACTIUNE";     // autorul e voluntarul
+    public const string RetragereActiuneAdmin = "RETRAGERE_ACTIUNE_ADMIN"; // administratorul a retras o acțiune publicată (CF-A02)
     public const string AnuntActiune = "ANUNT_ACTIUNE";             // anunțul coordonatorului către înscriși (CF-C08)
     public const string ValidareActiune = "VALIDARE_ACTIUNE";
     public const string ValidareActiuneAdmin = "VALIDARE_ACTIUNE_ADMIN"; // E11: acțiune NEVALIDATA, autor adminul
@@ -27,6 +28,7 @@ public static class OperatiiAudit
     public const string DeblocheazaUtilizator = "DEBLOCARE_UTILIZATOR";     // administratorul a deblocat contul (parole greșite)
     public const string ResetareParolaAdmin = "RESETARE_PAROLA_ADMIN";      // administratorul a dat contului o parolă temporară
     public const string CreareAdministrator = "CREARE_ADMINISTRATOR";      // administratorul a creat alt administrator
+    public const string SchimbarePermisiunePublicareDirecta = "SCHIMBARE_PERMISIUNE_PUBLICARE_DIRECTA"; // administratorul a dat sau a luat permisiunea de a publica direct (CF-A02)
 }
 
 public static class EntitatiAudit

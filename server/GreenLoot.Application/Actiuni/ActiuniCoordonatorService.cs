@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using GreenLoot.Application.Common;
 using GreenLoot.Application.Notificari;
@@ -351,14 +350,10 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db, INotificariServic
         return erori;
     }
 
-    // rangul coordonatorului e cel din view-ul de scor (v_scor_coordonator), ca în PanouCoordonatorService:
-    // pragurile le aplică view-ul, din parametru_gamificare, cu valorile din raport (80 pentru „Păzitor al pădurii”)
-    // când rândul lipsește; un coordonator fără rând în view e „Nou”
+    // rangul coordonatorului e cel din view-ul de scor (îl citește InterogariCoordonatori, ca și panoul lui):
+    // publicarea directă cere „Păzitor al pădurii”, iar un coordonator fără rând în view e „Nou”
     private async Task<bool> AreRangPazitorAsync(Guid coordonatorId, CancellationToken ct) =>
-        await db.ScoruriCoordonatori.AsNoTracking()
-            .Where(x => x.CoordonatorId == coordonatorId)
-            .Select(x => (RangCoordonator?)x.Rang)
-            .FirstOrDefaultAsync(ct) == RangCoordonator.PAZITOR;
+        await db.RangAsync(coordonatorId, ct) == RangCoordonator.PAZITOR;
 
     private Task<int> NrInscrisiAsync(Guid actiuneId, CancellationToken ct) =>
         db.Inscrieri.CountAsync(i => i.ActiuneId == actiuneId && i.Status == StatusInscriere.INSCRIS, ct);
@@ -376,29 +371,13 @@ public class ActiuniCoordonatorService(IGreenLootDbContext db, INotificariServic
                                                                && alta.Actiune.Inceput < sfarsit
                                                                && inceput < alta.Actiune.Sfarsit), ct);
 
-    // motivul scris de admin la respingere e în jurnalul de audit, în câmpul detalii
+    // motivul scris de admin la respingere sau la retragere e în jurnalul de audit, în câmpul detalii: cel al
+    // deciziei din urmă (InterogariJurnal, la fel ca în panoul coordonatorului)
     private async Task<string?> MotivRespingereAsync(Guid actiuneId, CancellationToken ct)
     {
         var id = actiuneId.ToString();
-        var detalii = await db.JurnalAudit.AsNoTracking()
-            .Where(j => j.Operatie == OperatiiAudit.RespingereActiune
-                        && j.Entitate == EntitatiAudit.Actiune
-                        && j.EntitateId == id)
-            .OrderByDescending(j => j.La)
-            .Select(j => j.Detalii)
-            .FirstOrDefaultAsync(ct);
-
-        if (detalii is null) return null;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(detalii);
-            return doc.RootElement.TryGetProperty("motiv", out var motiv) ? motiv.GetString() : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        var motive = await db.UltimeleMotiveAsync(InterogariJurnal.DeciziiAsupraActiunii, [id], ct);
+        return motive.GetValueOrDefault(id);
     }
 
     private async Task<string> GenereazaSlugAsync(string titlu, string oras, DateTime inceput, CancellationToken ct)

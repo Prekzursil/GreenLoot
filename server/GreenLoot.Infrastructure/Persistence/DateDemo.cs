@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using GreenLoot.Application.Common;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Entities;
 using GreenLoot.Domain.Enums;
 using GreenLoot.Infrastructure.Identity;
@@ -134,6 +136,20 @@ public static class DateDemo
                     instructiuni: null, echipament: null, tinuta: null,
                     materiale: [1, 5], status: StatusActiune.PROPUSA, minuteDuratie: 1)
             );
+            await db.SaveChangesAsync();
+
+            // coordonatorul cu permisiunea de a publica direct (vezi Profilurile) și-a creat acțiunile aprobate fără
+            // moderare: intră în jurnal ca în aplicație, iar lista administratorului cu acțiunile publicate direct
+            // are astfel conținut
+            var actiuniPublicateDirect = await db.Actiuni
+                .Where(a => a.CoordonatorId == coord3.Id && a.Status == StatusActiune.APROBATA)
+                .Select(a => a.Id)
+                .ToListAsync();
+            foreach (var id in actiuniPublicateDirect)
+            {
+                db.Jurnalizeaza(coord3.Id, OperatiiAudit.PublicareDirectaActiune, EntitatiAudit.Actiune, id,
+                    new { rang = RangCoordonator.PAZITOR.ToString(), demo = true });
+            }
             await db.SaveChangesAsync();
 
             await tranzactie.CommitAsync();

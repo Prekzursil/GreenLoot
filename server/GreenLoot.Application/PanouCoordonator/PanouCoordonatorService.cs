@@ -40,7 +40,8 @@ public class PanouCoordonatorService(IGreenLootDbContext db, INotificariService 
             .Where(a => a.Status == StatusActiune.RESPINSA)
             .Select(a => a.Id.ToString())
             .ToList();
-        var motive = await db.UltimeleMotiveAsync(OperatiiAudit.RespingereActiune, respinse, ct);
+        // motivul arătat la o acțiune respinsă e al deciziei din urmă a administratorului: a respingerii sau a retragerii
+        var motive = await db.UltimeleMotiveAsync(InterogariJurnal.DeciziiAsupraActiunii, respinse, ct);
 
         var acum = DateTime.UtcNow;
         return actiuni.Select(a =>

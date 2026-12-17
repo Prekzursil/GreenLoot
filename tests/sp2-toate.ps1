@@ -18,7 +18,8 @@ $teste = $PSScriptRoot
 $grupuri = @(
   @('api-smoke.mjs', 'sp2-progres.mjs', 'sp2-moderare.mjs'),
   @('sp2-panou-coordonator.mjs', 'sp2-flux.mjs'),
-  @('admin-conturi.mjs')
+  @('admin-conturi.mjs'),
+  @('admin-moderare.mjs')
 )
 
 function Get-ContainerDb {
