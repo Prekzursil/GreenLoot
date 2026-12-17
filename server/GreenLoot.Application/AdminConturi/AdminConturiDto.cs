@@ -31,9 +31,10 @@ public class PaginaUtilizatoriDto
     public int PePagina { get; set; }
 }
 
-// cererile administratorului asupra conturilor. Câmpurile sunt text simplu, fără atribute de validare:
-// verificările sunt în ReguliAdminConturi și în serviciu, ca orice valoare care nu se potrivește (și una care
-// trebuie căutată în baza de date) să dea 400 cu eroarea pe câmpul ei
+// cererile administratorului asupra conturilor. Câmpurile sunt text simplu, fără atribute de validare, și pot fi
+// null: verificările sunt în ReguliAdminConturi și în serviciu, ca orice valoare care nu se potrivește (și una care
+// trebuie căutată în baza de date) să dea 400 cu eroarea pe câmpul ei. Un text declarat fără „?” ar face
+// frameworkul să refuze el însuși o valoare null, cu mesajul lui implicit, în engleză, înainte de regula noastră
 public class ListaUtilizatoriRequest
 {
     public string? Cautare { get; set; }
@@ -45,15 +46,15 @@ public class ListaUtilizatoriRequest
 
 public class SuspendareRequest
 {
-    public string Motiv { get; set; } = "";
+    public string? Motiv { get; set; }
 }
 
 // al doilea administrator nu se înregistrează singur: nu dă parola (primește una temporară) nici consimțământ
 public class CreareAdministratorRequest
 {
-    public string Nume { get; set; } = "";
-    public string Prenume { get; set; } = "";
-    public string Email { get; set; } = "";
+    public string? Nume { get; set; }
+    public string? Prenume { get; set; }
+    public string? Email { get; set; }
     public int OrasId { get; set; }
 }
 

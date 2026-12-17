@@ -53,10 +53,11 @@ public class AdminConturiService(
         };
     }
 
-    public Task<RezultatModerare> SuspendaAsync(Guid id, Guid adminId, string motiv, CancellationToken ct = default)
+    public Task<RezultatModerare> SuspendaAsync(Guid id, Guid adminId, string? motiv, CancellationToken ct = default)
     {
         ReguliAdminConturi.ValideazaMotivul(motiv);
-        motiv = motiv.Trim();
+        // regula de mai sus a refuzat o valoare lipsă, deci motivul are aici cel puțin un semn
+        motiv = motiv!.Trim();
 
         return InDecizieAsync(id, async () =>
         {
@@ -166,7 +167,6 @@ public class AdminConturiService(
     public async Task<RezultatCuValoare<AdministratorCreat>> CreazaAdministratorAsync(
         CreareAdministratorRequest cerere, Guid adminId, CancellationToken ct = default)
     {
-        var email = cerere.Email.Trim();
         var erori = ReguliAdminConturi.EroriAdministrator(cerere);
 
         // orașul și unicitatea e-mailului se caută în baza de date, numai dacă restul câmpurilor sunt în regulă
@@ -176,7 +176,7 @@ public class AdminConturiService(
             {
                 erori[nameof(CreareAdministratorRequest.OrasId)] = ["Orașul ales nu există."];
             }
-            else if (await conturi.ExistaEmailAsync(email, ct))
+            else if (await conturi.ExistaEmailAsync(TexteleDinCerere(cerere).Email, ct))
             {
                 erori[nameof(CreareAdministratorRequest.Email)] = ["Există deja un cont cu acest e-mail."];
             }
@@ -187,12 +187,13 @@ public class AdminConturiService(
             throw ReguliAdminConturi.DateInvalide(erori);
         }
 
+        // textele cererii sunt de acum complete (o valoare lipsă a fost refuzată mai sus): luate curățate, o singură dată
+        var (nume, prenume, email) = TexteleDinCerere(cerere);
         var parola = ParolaTemporara.Genereaza();
 
         return await Tranzactii.CuReincercareAsync(db, async token =>
         {
-            var creare = await conturi.CreeazaAdministratorAsync(
-                cerere.Nume.Trim(), cerere.Prenume.Trim(), email, cerere.OrasId, parola);
+            var creare = await conturi.CreeazaAdministratorAsync(nume, prenume, email, cerere.OrasId, parola);
 
             // e-mailul a fost luat între verificare și creare (precondiția operației brute): același răspuns
             if (creare.EmailFolosit)
@@ -270,4 +271,9 @@ public class AdminConturiService(
         _ => throw new InvalidOperationException(
             $"Operația pe cont a fost refuzată de Identity ({modificare.Eroare}): {string.Join("; ", modificare.Mesaje)}")
     };
+
+    // textele unei cereri de administrator nou, fără spațiile de la capete. Se iau numai după ce EroriAdministrator
+    // nu a găsit nicio eroare: o valoare lipsă e refuzată de ea, deci aici niciun text nu e null
+    private static (string Nume, string Prenume, string Email) TexteleDinCerere(CreareAdministratorRequest cerere) =>
+        (cerere.Nume!.Trim(), cerere.Prenume!.Trim(), cerere.Email!.Trim());
 }

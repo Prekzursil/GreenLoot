@@ -274,7 +274,7 @@ async function main() {
     verifica('Jurnalul are exact o intrare SUSPENDARE_UTILIZATOR pentru cont, cu administratorul ca autor', jurnal === '1', `găsite: ${jurnal}`);
     const detalii = sql(`SELECT detalii FROM jurnal_audit WHERE operatie = 'SUSPENDARE_UTILIZATOR' AND entitate_id = '${idCont}' ORDER BY id DESC LIMIT 1`);
     verifica('Motivul suspendării, curățat de spațiile de la capete, e în intrarea din jurnal',
-      detalii.includes('"motiv"') && detalii.includes(MOTIV) && !detalii.includes(`  ${MOTIV}`), detalii);
+      detalii.includes('"motiv"') && detalii.includes(MOTIV) && !detalii.includes(`  ${MOTIV}`), acopera(detalii));
   }
 
   // starea contului se ține în cache 30 de secunde; după suspendare ea trebuie să iasă din cache, deci token-ul
@@ -353,7 +353,7 @@ async function main() {
   verifica('Contul a primit notificările CONT_SUSPENDAT și CONT_REACTIVAT',
     tipurile.includes('CONT_SUSPENDAT') && tipurile.includes('CONT_REACTIVAT'), JSON.stringify(tipurile));
   verifica('Notificarea de suspendare are motivul și duce la pagina contului',
-    !!notificareSuspendare && notificareSuspendare.mesaj.includes(MOTIV) && notificareSuspendare.link === '/cont', notificareSuspendare?.mesaj);
+    !!notificareSuspendare && notificareSuspendare.mesaj.includes(MOTIV) && notificareSuspendare.link === '/cont', acopera(notificareSuspendare?.mesaj));
   verifica('Notificarea de reactivare duce la pagina contului', !!notificareReactivare && notificareReactivare.link === '/cont',
     notificareReactivare ? `${notificareReactivare.tip} ${notificareReactivare.link}` : 'lipsește');
 
@@ -400,7 +400,7 @@ async function main() {
     const jurnal = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE operatie = 'DEBLOCARE_UTILIZATOR' AND entitate = 'utilizator' AND entitate_id = '${idCont}' AND actor_id = ${ID_ADMIN_SQL}`);
     verifica('Jurnalul are exact o intrare DEBLOCARE_UTILIZATOR, cu administratorul ca autor', jurnal === '1', `găsite: ${jurnal}`);
     const detalii = sql(`SELECT detalii FROM jurnal_audit WHERE operatie = 'DEBLOCARE_UTILIZATOR' AND entitate_id = '${idCont}' ORDER BY id DESC LIMIT 1`);
-    verifica('Intrarea DEBLOCARE_UTILIZATOR ține minte până când fusese blocat contul', /"blocatPanaLa"\s*:\s*"\d{4}-\d{2}-\d{2}T/.test(detalii), detalii);
+    verifica('Intrarea DEBLOCARE_UTILIZATOR ține minte până când fusese blocat contul', /"blocatPanaLa"\s*:\s*"\d{4}-\d{2}-\d{2}T/.test(detalii), acopera(detalii));
     const coloane = sql(`SELECT CONCAT(access_failed_count, '/', lockout_end IS NULL) FROM utilizator WHERE id = '${idCont}'`);
     verifica('Numărătoarea parolelor greșite a fost ștersă (0) și termenul de blocare e null', coloane === '0/1', coloane);
   }
@@ -434,7 +434,7 @@ async function main() {
   }
   const resetarea = (await notificari(tokenResetat))?.elemente?.find(x => x.tip === 'PAROLA_RESETATA');
   verifica('Contul a primit notificarea PAROLA_RESETATA, fără parolă în mesaj și cu drum spre pagina contului',
-    !!resetarea && !resetarea.mesaj.includes(parolaTemporara) && resetarea.link === '/cont', resetarea?.mesaj);
+    !!resetarea && !resetarea.mesaj.includes(parolaTemporara) && resetarea.link === '/cont', acopera(resetarea?.mesaj));
 
   // --------------------------------------------------------------- 7. al doilea administrator
   sectiune('7. Al doilea administrator');

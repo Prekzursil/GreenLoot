@@ -32,7 +32,8 @@ public sealed class StareContActualaService(UserManager<ApplicationUser> useri, 
         return valoare?.Stare;
     }
 
-    // se șterge, nu se înlocuiește cu starea nouă: o citire pornită înainte de commit ar putea pune înapoi
-    // starea veche, pe când după ștergere fiecare cerere o citește din baza de date
+    // se șterge, nu se înlocuiește cu starea nouă, iar fiecare cerere de după ștergere citește starea din
+    // baza de date. Un singur caz scapă: o citire pornită înainte de commit și terminată după ștergere
+    // poate pune înapoi starea veche, pentru cel mult încă valabilitatea unei intrări (30 de secunde)
     public void Invalidateaza(Guid id) => cache.Remove($"stare-cont:{id}");
 }
