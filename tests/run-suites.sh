@@ -253,8 +253,8 @@ count() {  # $1 = an extended regular expression, $2 = a file: how many lines ma
     n="$(LC_ALL=C grep -a -c -E -- "$1" "$2")" || true
     printf '%s' "$n"
 }
-fail_lines() {  # the lines with the word FAIL, except the last line of a suite ("14 OK, 0 FAIL, 2 SKIP")
-    LC_ALL=C grep -a -E '\bFAIL\b' "$1" | LC_ALL=C grep -a -v -E '[0-9]+[[:space:]]+FAIL' || true
+fail_lines() {  # the lines with the word FAIL, except a closing line that counts zero ("14 OK, 0 FAIL, 2 SKIP")
+    LC_ALL=C grep -a -E '\bFAIL\b' "$1" | LC_ALL=C grep -a -v -E '\b0[[:space:]]+FAIL\b' || true
 }
 with_timeout() {  # a suite that hangs must not keep the containers for ever
     if command -v timeout > /dev/null 2>&1; then
