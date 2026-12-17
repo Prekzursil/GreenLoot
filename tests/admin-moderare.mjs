@@ -2,7 +2,9 @@
 //
 // Rulează contra unei instanțe în Development cu datele demo, pe o bază de date PROASPĂTĂ (grupul ei din
 // sp2-toate.ps1): administratorul retrage o acțiune publicată direct de coordonatorul demo, apoi îi dă și îi ia
-// permisiunea de a publica fără moderare. Suita se termină cu permisiunea dată, ca în datele demo.
+// permisiunea de a publica fără moderare; o acțiune aprobată apoi prin moderare nu mai e „publicată direct”, iar
+// permisiunea i se poate lua și coordonatorului cu contul suspendat. Suita se termină cu permisiunea dată, ca în
+// datele demo.
 //
 //   $env:PAROLA_DEMO="<parola conturilor demo>"; $env:PAROLA_BD="<parola utilizatorului greenloot din MySQL>"
 //   node admin-moderare.mjs
@@ -253,8 +255,8 @@ async function main() {
   verifica('Lista e ordonată după început, crescător',
     lista.lista.every((a, i) => i === 0 || Date.parse(lista.lista[i - 1].inceput) <= Date.parse(a.inceput)));
   if (container) {
-    const dinBaza = sql(`SELECT COUNT(*) FROM actiune a WHERE a.status = 'APROBATA' AND a.inceput > UTC_TIMESTAMP() AND EXISTS (SELECT 1 FROM jurnal_audit j WHERE j.operatie = 'PUBLICARE_DIRECTA_ACTIUNE' AND j.entitate = 'actiune' AND j.entitate_id = a.id)`);
-    verifica('În listă sunt exact acțiunile aprobate, neîncepute, cu o intrare de publicare directă în jurnal',
+    const dinBaza = sql(`SELECT COUNT(*) FROM actiune a WHERE a.status = 'APROBATA' AND a.inceput > UTC_TIMESTAMP() AND (SELECT j.operatie FROM jurnal_audit j WHERE j.entitate = 'actiune' AND j.entitate_id = a.id AND j.operatie IN ('PUBLICARE_DIRECTA_ACTIUNE','APROBARE_ACTIUNE') ORDER BY j.la DESC, j.id DESC LIMIT 1) = 'PUBLICARE_DIRECTA_ACTIUNE'`);
+    verifica('În listă sunt exact acțiunile aprobate, neîncepute, la care cea mai nouă dintre publicarea directă și aprobarea prin moderare e publicarea directă',
       dinBaza === String(lista.lista.length), `în baza de date: ${dinBaza}, în listă: ${lista.lista.length}`);
     const dinDemo = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE operatie = 'PUBLICARE_DIRECTA_ACTIUNE' AND detalii->>'$.demo' = 'true'`);
     verifica('Datele demo au trei intrări de publicare directă, cu mențiunea „demo”', dinDemo === '3', `găsite: ${dinDemo}`);
@@ -439,6 +441,67 @@ async function main() {
   verifica('Administratorul dă iar permisiunea -> 200', r.status === 200, scurt(r));
   r = await api('GET', '/api/admin/coordonatori', { token: admin });
   verifica('Lista coordonatorilor arată poatePublicaDirect true', coordonatorulDemo(listaDin(r))?.poatePublicaDirect === true);
+
+  // --------------------------------------------------------------- 8. aprobată prin moderare
+  sectiune('8. Aprobată prin moderare după o retragere: nu mai e „publicată direct”');
+  r = await api('POST', `/api/admin/actiuni/${A.id}/aprobare`, { token: admin });
+  verifica('Administratorul aprobă prin moderare acțiunea retrasă și corectată -> 200', r.status === 200, scurt(r));
+  r = await api('GET', `/api/actiuni/${A.slug}`);
+  verifica('Acțiunea e iar aprobată și în lista publică', r.status === 200 && r.json?.status === APROBATA, scurt(r));
+  lista = await publicateDirect();
+  verifica('Nu e în lista celor publicate direct: aprobarea prin moderare e mai nouă decât publicarea',
+    lista.status === 200 && !lista.lista.some(a => a.id === A.id), iduruListate(lista.lista));
+  if (container) {
+    const publicarea = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE operatie = 'PUBLICARE_DIRECTA_ACTIUNE' AND entitate = 'actiune' AND entitate_id = '${A.id}'`);
+    const ceaMaiNoua = sql(`SELECT operatie FROM jurnal_audit WHERE entitate = 'actiune' AND entitate_id = '${A.id}' AND operatie IN ('PUBLICARE_DIRECTA_ACTIUNE','APROBARE_ACTIUNE') ORDER BY la DESC, id DESC LIMIT 1`);
+    verifica('În jurnal i-a rămas intrarea de publicare directă, dar cea mai nouă dintre ea și aprobare e aprobarea',
+      publicarea === '1' && ceaMaiNoua === 'APROBARE_ACTIUNE', `publicări: ${publicarea}, cea mai nouă: ${ceaMaiNoua}`);
+  }
+  r = await retrage(A.id, `Retrasă din nou, după aprobarea prin moderare ${marcat}`);
+  verifica('A doua retragere reușește, dar fără a lua permisiunea (mesajul scurt)', r.status === 200 && r.json?.mesaj === 'Acțiunea a fost retrasă.', scurt(r));
+  r = await api('GET', '/api/admin/coordonatori', { token: admin });
+  verifica('Lista coordonatorilor arată în continuare poatePublicaDirect true', coordonatorulDemo(listaDin(r))?.poatePublicaDirect === true);
+  r = await api('GET', `/api/actiuni/${A.slug}`);
+  verifica('Acțiunea a ieșit iar din lista publică (404)', r.status === 404, scurt(r));
+  if (container) {
+    const retrageri = sql(`SELECT GROUP_CONCAT(detalii->>'$.publicareDirecta' ORDER BY id) FROM jurnal_audit WHERE operatie = 'RETRAGERE_ACTIUNE_ADMIN' AND entitate = 'actiune' AND entitate_id = '${A.id}'`);
+    verifica('Jurnalul ține ambele retrageri ale acțiunii: prima a unei acțiuni publicate direct, a doua nu (true, false)',
+      retrageri === 'true,false', retrageri);
+    const schimbari = sql(`SELECT GROUP_CONCAT(detalii->>'$.permite' ORDER BY id) FROM jurnal_audit WHERE operatie = 'SCHIMBARE_PERMISIUNE_PUBLICARE_DIRECTA' AND entitate = 'profil_coordonator' AND entitate_id = '${idCoord}'`);
+    verifica('A doua retragere nu a atins permisiunea: jurnalul ei are, în ordine, false, true, false, true', schimbari === 'false,true,false,true', schimbari);
+  }
+
+  // --------------------------------------------------------------- 9. coordonatorul suspendat
+  sectiune('9. Coordonatorul cu contul suspendat: permisiunea i se ia, dar nu i se dă');
+  r = await api('POST', `/api/admin/utilizatori/${idCoord}/suspendare`, { token: admin, body: { motiv: `Verificarea suitei admin-moderare ${marcat}` } });
+  verifica('Administratorul suspendă contul coordonatorului demo, cu un motiv -> 200',
+    r.status === 200 && r.json?.mesaj === 'Contul a fost suspendat.', scurt(r));
+  r = await api('GET', '/api/coordonator/actiuni', { token: coordonator });
+  verifica('Tokenul coordonatorului, de dinaintea suspendării, e refuzat din prima cerere (401)', r.status === 401, scurt(r));
+  r = await permisiunea(idCoord, false);
+  verifica('Cu contul suspendat permisiunea i se ia totuși -> 200', r.status === 200, scurt(r));
+  r = await api('GET', '/api/admin/coordonatori', { token: admin });
+  verifica('Rămâne în lista coordonatorilor, cu poatePublicaDirect false', coordonatorulDemo(listaDin(r))?.poatePublicaDirect === false);
+  r = await permisiunea(idCoord, true);
+  verifica('Cu contul suspendat permisiunea nu i se dă -> 409', r.status === 409 && /suspendat/i.test(r.json?.detail ?? ''), scurt(r));
+  r = await api('POST', `/api/admin/utilizatori/${idCoord}/reactivare`, { token: admin });
+  verifica('Administratorul reactivează contul -> 200', r.status === 200 && r.json?.mesaj === 'Contul a fost reactivat.', scurt(r));
+  // după o suspendare tokenul de dinainte nu mai e de încredere: coordonatorul se autentifică din nou
+  coordonator = await login('coordonator3@greenloot.test');
+  verifica('După reactivare coordonatorul se autentifică din nou', !!coordonator);
+  r = await permisiunea(idCoord, true);
+  verifica('Cu contul reactivat permisiunea i se dă -> 200', r.status === 200, scurt(r));
+  r = await api('GET', '/api/admin/coordonatori', { token: admin });
+  verifica('La final lista arată poatePublicaDirect true, ca în datele demo', coordonatorulDemo(listaDin(r))?.poatePublicaDirect === true);
+  const creatE = await creeazaActiune(`Din nou direct, după reactivare ${marcat}`);
+  verifica('Coordonatorul reactivat, autentificat din nou și cu permisiunea dată, publicează direct (201, APROBATA)',
+    creatE.r.status === 201 && creatE.actiune?.status === APROBATA, scurt(creatE.r));
+  if (container) {
+    const schimbari = sql(`SELECT GROUP_CONCAT(detalii->>'$.permite' ORDER BY id) FROM jurnal_audit WHERE operatie = 'SCHIMBARE_PERMISIUNE_PUBLICARE_DIRECTA' AND entitate = 'profil_coordonator' AND entitate_id = '${idCoord}'`);
+    verifica('Jurnalul permisiunii la final: false, true, false, true, false, true', schimbari === 'false,true,false,true,false,true', schimbari);
+    const contul = sql(`SELECT status FROM utilizator WHERE id = '${idCoord}'`);
+    verifica('Contul coordonatorului a rămas activ', contul === 'ACTIV', contul);
+  }
 
   final();
 }

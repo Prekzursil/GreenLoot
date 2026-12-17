@@ -52,7 +52,8 @@ public class ActiuneNevalidataDto
 }
 
 // un coordonator cu cererea aprobată, din lista administratorului (GET api/admin/coordonatori). Un cont șters sau
-// suspendat rămâne în listă: administratorul trebuie să vadă și să poată lua permisiunea de a publica direct
+// suspendat rămâne în listă: administratorul trebuie să vadă și să poată lua permisiunea de a publica direct, ceea
+// ce se poate la orice stare a contului. A o da cere în plus un cont de coordonator, activ (ReguliModerare)
 public class CoordonatorAdminDto
 {
     public Guid UtilizatorId { get; set; }

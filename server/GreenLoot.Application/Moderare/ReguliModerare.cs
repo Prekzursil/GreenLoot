@@ -64,8 +64,11 @@ public static class ReguliModerare
     }
 
     // null când decizia e cu putință, altfel motivul refuzului: coordonator negăsit (404) sau o stare din care
-    // permisiunea nu se mai poate schimba (409). Valoarea pe care profilul o are deja nu se mai scrie: jurnalul nu
-    // ține o schimbare care nu a avut loc
+    // permisiunea nu se poate schimba (409). Luarea permisiunii se poate oricând profilului cu cererea aprobată,
+    // oricare ar fi starea contului (suspendat sau șters inclusiv): un coordonator care se întoarce nu trebuie să
+    // publice direct mai departe. Darea cere în plus un cont care există, e de coordonator și nu e nici suspendat,
+    // nici șters. Valoarea pe care profilul o are deja nu se mai scrie: jurnalul nu ține o schimbare care nu a
+    // avut loc
     public static RezultatModerare? VerificaPermisiunea(ProfilCoordonator? profil, ProfilCont? cont, bool permite)
     {
         if (profil is null)
@@ -79,19 +82,23 @@ public static class ReguliModerare
                 "Doar unui coordonator cu cererea aprobată i se poate da sau lua permisiunea de a publica direct.");
         }
 
-        if (cont is null || cont.Rol != RolUtilizator.COORDONATOR)
+        // contul se cere numai la darea permisiunii: la luare nu contează starea lui
+        if (permite)
         {
-            return RezultatModerare.Conflict("Contul nu mai este de coordonator.");
-        }
+            if (cont is null || cont.Rol != RolUtilizator.COORDONATOR)
+            {
+                return RezultatModerare.Conflict("Contul nu mai este de coordonator.");
+            }
 
-        if (cont.Status == StatusUtilizator.SUSPENDAT)
-        {
-            return RezultatModerare.Conflict("Contul coordonatorului este suspendat.");
-        }
+            if (cont.Status == StatusUtilizator.SUSPENDAT)
+            {
+                return RezultatModerare.Conflict("Contul coordonatorului este suspendat.");
+            }
 
-        if (cont.Status == StatusUtilizator.STERS)
-        {
-            return RezultatModerare.Conflict("Contul coordonatorului este șters.");
+            if (cont.Status == StatusUtilizator.STERS)
+            {
+                return RezultatModerare.Conflict("Contul coordonatorului este șters.");
+            }
         }
 
         return profil.PoatePublicaDirect == permite

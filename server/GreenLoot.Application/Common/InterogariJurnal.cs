@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GreenLoot.Application.Common;
 
 // o intrare din jurnalul de audit, cu datele de care au nevoie funcțiile din InterogariJurnal
-public readonly record struct IntrareJurnal(long Id, string EntitateId, string Detalii, DateTime La);
+public readonly record struct IntrareJurnal(long Id, string EntitateId, string Operatie, string Detalii, DateTime La);
 
 public static class InterogariJurnal
 {
@@ -16,6 +16,13 @@ public static class InterogariJurnal
     public static readonly IReadOnlyList<string> DeciziiAsupraActiunii =
     [
         OperatiiAudit.RespingereActiune, OperatiiAudit.RetragereActiuneAdmin
+    ];
+
+    // operațiile prin care o acțiune ajunge aprobată: publicarea directă a coordonatorului și aprobarea ei prin
+    // moderare. Din ele se vede dacă acțiunea e „publicată direct” (PublicarileDirecte)
+    public static readonly IReadOnlyList<string> AprobariAleActiunii =
+    [
+        OperatiiAudit.PublicareDirectaActiune, OperatiiAudit.AprobareActiune
     ];
 
     // motivul din ultima intrare a fiecărei entități pentru operația dată (ex. motivul respingerii)
@@ -29,17 +36,18 @@ public static class InterogariJurnal
         IReadOnlyCollection<string> operatii, IReadOnlyCollection<string> entitateIds, CancellationToken ct = default) =>
         MotiveleCeleMaiNoi(await IntrariAsync(db, operatii, entitateIds, ct));
 
-    // data ultimei intrări a fiecărei entități pentru operația dată (ex. data retrimiterii unei cereri, a publicării directe)
+    // data ultimei intrări a fiecărei entități pentru operația dată (ex. data retrimiterii unei cereri)
     public static async Task<IReadOnlyDictionary<string, DateTime>> UltimeleDateAsync(this IGreenLootDbContext db,
         string operatie, IReadOnlyCollection<string> entitateIds, CancellationToken ct = default) =>
         CeleMaiNoi(await IntrariAsync(db, [operatie], entitateIds, ct))
             .ToDictionary(i => i.EntitateId, i => i.La.LaUtc());
 
-    // există vreo intrare a entității pentru operația dată? (ex. acțiunea a fost publicată direct de coordonator)
-    public static Task<bool> AreIntrareAsync(this IGreenLootDbContext db, string operatie, string entitate,
-        string entitateId, CancellationToken ct = default) =>
-        db.JurnalAudit.AsNoTracking().AnyAsync(
-            j => j.Operatie == operatie && j.Entitate == entitate && j.EntitateId == entitateId, ct);
+    // pentru acțiunile date (prin id), data publicării directe a celor publicate direct. Publicarea directă nu are o
+    // coloană, iar intrarea ei rămâne în jurnal și după ce acțiunea a fost retrasă și aprobată apoi prin moderare,
+    // de aceea hotărăște regula din PublicarileDirecte, nu dacă intrarea există
+    public static async Task<IReadOnlyDictionary<string, DateTime>> PublicarileDirecteAsync(this IGreenLootDbContext db,
+        IReadOnlyCollection<string> actiuneIds, CancellationToken ct = default) =>
+        PublicarileDirecte(await IntrariAsync(db, AprobariAleActiunii, actiuneIds, ct));
 
     // ---------- alegerile pure, fără bază de date ----------
 
@@ -63,6 +71,15 @@ public static class InterogariJurnal
     public static IEnumerable<IntrareJurnal> CeleMaiNoi(IEnumerable<IntrareJurnal> intrari) =>
         intrari.GroupBy(i => i.EntitateId)
             .Select(g => g.OrderByDescending(i => i.La).ThenByDescending(i => i.Id).First());
+
+    // pentru fiecare acțiune, data publicării directe, dar numai dacă acțiunea e publicată direct: adică dacă cea
+    // mai nouă dintre intrările ei de publicare directă și de aprobare prin moderare e publicarea directă. Una
+    // publicată direct, retrasă, corectată și apoi aprobată de administrator nu mai e publicată direct, deși
+    // intrarea de publicare i-a rămas în jurnal. Intrările cu alte operații nu se iau în seamă
+    public static IReadOnlyDictionary<string, DateTime> PublicarileDirecte(IEnumerable<IntrareJurnal> intrari) =>
+        CeleMaiNoi(intrari.Where(i => AprobariAleActiunii.Contains(i.Operatie)))
+            .Where(i => i.Operatie == OperatiiAudit.PublicareDirectaActiune)
+            .ToDictionary(i => i.EntitateId, i => i.La.LaUtc());
 
     // ---------- citirile ----------
 
@@ -88,9 +105,9 @@ public static class InterogariJurnal
         }
 
         return (await Intrarile(db, operatii, entitateIds)
-                .Select(j => new { j.Id, j.EntitateId, j.Detalii, j.La })
+                .Select(j => new { j.Id, j.EntitateId, j.Operatie, j.Detalii, j.La })
                 .ToListAsync(ct))
-            .Select(j => new IntrareJurnal(j.Id, j.EntitateId, j.Detalii, j.La))
+            .Select(j => new IntrareJurnal(j.Id, j.EntitateId, j.Operatie, j.Detalii, j.La))
             .ToList();
     }
 

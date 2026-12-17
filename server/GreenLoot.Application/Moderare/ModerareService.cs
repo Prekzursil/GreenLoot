@@ -236,8 +236,9 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi, IN
         return actiuni;
     }
 
-    // acțiunile publicate direct (raport, CF-A02): cele aprobate care nu au început și care au în jurnal o intrare
-    // de publicare directă. Lista administratorului, care le poate retrage
+    // acțiunile publicate direct (raport, CF-A02): cele aprobate care nu au început la care cea mai nouă dintre
+    // intrările de publicare directă și de aprobare prin moderare din jurnal e publicarea directă. Lista
+    // administratorului, care le poate retrage
     public async Task<IReadOnlyList<ActiunePublicataDirectDto>> ActiuniPublicateDirectAsync(CancellationToken ct = default)
     {
         var acum = DateTime.UtcNow;
@@ -259,9 +260,9 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi, IN
             })
             .ToListAsync(ct);
 
-        // publicarea directă nu are o coloană: o arată intrarea din jurnal, iar data ei e data publicării
-        var publicateLa = await db.UltimeleDateAsync(OperatiiAudit.PublicareDirectaActiune,
-            actiuni.Select(a => a.Id.ToString()).ToList(), ct);
+        // publicarea directă nu are o coloană: o arată jurnalul, unde hotărăște cea mai nouă dintre publicarea
+        // directă și aprobarea prin moderare; data ei e data publicării
+        var publicateLa = await db.PublicarileDirecteAsync(actiuni.Select(a => a.Id.ToString()).ToList(), ct);
 
         var listate = actiuni.Where(a => publicateLa.ContainsKey(a.Id.ToString())).ToList();
         var coordonatori = await conturi.DateConturiAsync(listate.Select(a => a.CoordonatorId).ToList(), ct);
@@ -295,7 +296,8 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi, IN
             .Select(p => new { p.UtilizatorId, Institutie = p.Institutie.Denumire, p.PoatePublicaDirect })
             .ToListAsync(ct);
 
-        // numele sunt în conturi; un cont șters sau suspendat rămâne în listă, ca să i se poată lua permisiunea
+        // numele sunt în conturi; un cont șters sau suspendat rămâne în listă, ca să i se poată lua permisiunea: a
+        // lua se poate la orice stare a contului, a da numai la un cont de coordonator activ (ReguliModerare)
         var iduri = profiluri.Select(p => p.UtilizatorId).ToList();
         var conturiCoordonatori = await conturi.DateConturiAsync(iduri, ct);
         var ranguri = await db.RanguriAsync(iduri, ct);
@@ -366,16 +368,19 @@ public class ModerareService(IGreenLootDbContext db, IConturiService conturi, IN
                 return refuz;
             }
 
-            // publicarea directă nu are o coloană: o arată intrarea din jurnal, ca și în lista de mai sus
-            var publicataDirect = await db.AreIntrareAsync(OperatiiAudit.PublicareDirectaActiune, EntitatiAudit.Actiune,
-                actiuneId.ToString(), ct);
+            // publicarea directă nu are o coloană: o arată jurnalul, cu aceeași regulă ca în lista de mai sus. O
+            // acțiune publicată direct, retrasă, corectată și aprobată apoi prin moderare nu mai e publicată direct
+            var publicataDirect = (await db.PublicarileDirecteAsync([actiuneId.ToString()], ct))
+                .ContainsKey(actiuneId.ToString());
 
             // ca la o respingere: acțiunea iese din lista publică, iar coordonatorul o poate corecta și trimite din nou
             actiune!.Status = StatusActiune.RESPINSA;
 
             // înscrierile active se anulează și fiecare voluntar află din notificare. Rândurile se citesc și rămân
-            // blocate până la commit, ca la validare: o retragere a voluntarului aflată atunci în curs se termină
-            // înainte de citire, deci înscrierea lui se vede cum a rămas. Punctele și fiabilitatea nu se scriu
+            // blocate până la commit, ca la validare, dar blocajul nu le apără de retragerea voluntarului: azi
+            // InscrieriService.RetrageAsync nu are nici tranzacție, nici blocaj, deci una aflată atunci în curs poate
+            // scrie după commitul retragerii și poate lăsa înscrierea RETRAS în loc de ANULAT (inactivă în ambele
+            // cazuri). Blocajul ei se adaugă în sarcina de întărire. Punctele și fiabilitatea nu se scriu
             var inscris = StatusInscriere.INSCRIS.ToString();
             var inscrieri = await db.Inscrieri
                 .FromSql($"SELECT * FROM inscriere WHERE actiune_id = {actiuneId} AND status = {inscris} FOR UPDATE")
