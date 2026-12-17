@@ -4,9 +4,14 @@
 #   client   installs, builds and unit-tests the Angular client
 #   docker   builds the all-in-one image and runs the black-box smoke test
 #            against a started container (deploy/scripts/smoke-test.sh)
+#   suites   builds the API image (the target `api` of deploy/Dockerfile) and
+#            runs the scenario suites of tests/ against it on a throw-away
+#            database (tests/run-suites.sh)
 #
-# The API scenario suites in tests/*.mjs need a seeded running instance and are
-# run by hand (see tests/sp2-toate.ps1); the docker job covers the packaging.
+# The scenario suites in tests/*.mjs need a seeded instance with the demo data:
+# the suites job gives them one (MySQL and the API in Development, published on
+# the loopback address only); tests/sp2-toate.ps1 runs the same groups by hand
+# against the Visual Studio set-up.
 name: CI
 
 on:
@@ -74,7 +79,7 @@ jobs:
       - name: Build the all-in-one image
         run: docker build -f deploy/Dockerfile -t greenloot:ci .
       - name: Start a container
-        run: docker run -d --name greenloot-ci -p 8080:8080 greenloot:ci
+        run: docker run -d --name greenloot-ci -p 127.0.0.1:8080:8080 greenloot:ci
       # The image generates a random password for the demo accounts at first start and keeps
       # it next to the database; the smoke test reads it from there through the container
       # name (it is never logged and never enters the workflow's environment).
@@ -83,3 +88,21 @@ jobs:
       - name: Container log
         if: always()
         run: docker logs greenloot-ci 2>&1 | tail -n 200
+
+  suites:
+    name: Scenario suites (API image + tests/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # The suites are plain Node scripts without dependencies (no package.json in tests/).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the API image
+        run: docker build -f deploy/Dockerfile --target api -t greenloot-api:ci .
+      # The script starts its own MySQL and API containers on the loopback address, draws the
+      # passwords and the key it needs from /dev/urandom (never printed) and removes its
+      # containers when it ends, also after a failure. It needs no secret.
+      - name: Run the scenario suites
+        run: bash tests/run-suites.sh greenloot-api:ci
