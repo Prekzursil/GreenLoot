@@ -10,9 +10,11 @@ namespace GreenLoot.Application.Tests.Identity;
 // or neither; a value that is empty or made of blanks counts as not given (an environment variable passed
 // without a value); the address loses the blanks at its ends as at registration and the password is kept
 // exactly as it was given; one without the other throws at start-up with a message that names both settings.
+// The password is refused when it is longer than at a registration (ContInitial.EroareLungimeParola).
 // The creation also leaves one entry in the audit journal. The entry is staged on a context that is never
-// connected to a database, so what it holds is checked here. The creation of the account itself, and the
-// writing of the account and of the entry together in one transaction, need the database.
+// connected to a database, so what it holds is checked here. The creation of the account itself, the writing
+// of the account and of the entry together in one transaction, and the yielding of an instance that lost the
+// race against another one started at the same time, need the database.
 public class ContInitialTests
 {
     private const string Adresa = "administrator@greenloot.test";
@@ -69,6 +71,30 @@ public class ContInitialTests
 
         Assert.Contains(ContInitial.CheieEmail, eroare.Message, StringComparison.Ordinal);
         Assert.Contains(ContInitial.CheieParola, eroare.Message, StringComparison.Ordinal);
+    }
+
+    // ---------- the length of the password, as at a registration ----------
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(127)]
+    [InlineData(128)]
+    public void ParolaPanaLaLungimeaMaxima_EstePrimita(int lungime)
+    {
+        Assert.Null(ContInitial.EroareLungimeParola(new string('a', lungime)));
+    }
+
+    [Fact]
+    public void ParolaMaiLungaDecatLaInregistrare_EsteRefuzataPrinUnMesajCareNumesteSetareaSiNuSpuneParola()
+    {
+        // the cap of a registration (InregistrareRequest) and of a change of the password
+        Assert.Equal(128, ContInitial.LungimeMaximaParola);
+        var parola = new string('a', ContInitial.LungimeMaximaParola + 1);
+
+        var eroare = ContInitial.EroareLungimeParola(parola);
+
+        Assert.Equal($"{ContInitial.CheieParola} poate avea cel mult {ContInitial.LungimeMaximaParola} de caractere.", eroare);
+        Assert.DoesNotContain(parola, eroare, StringComparison.Ordinal);
     }
 
     // ---------- the entry the creation leaves in the audit journal ----------

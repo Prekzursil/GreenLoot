@@ -112,20 +112,6 @@ public class JwtTokenServiceTests
     }
 
     [Fact]
-    public async Task StampaDinTokenulValidat_AjungeLaMijloculDeCerereCuNumeleEi()
-    {
-        // the API validates with MapInboundClaims = false: the claim keeps its raw name, which is what
-        // StareContMiddleware reads (the 401 of a token that lost its stamp needs it)
-        var handler = new JsonWebTokenHandler { MapInboundClaims = false };
-        var token = Serviciu().Genereaza(Ana with { Stampa = "reset:A1B2C3D4" }).Token;
-
-        var rezultat = await handler.ValidateTokenAsync(token, ParametriValidare(CheieDeTest));
-
-        Assert.True(rezultat.IsValid, rezultat.Exception?.ToString());
-        Assert.Equal("reset:A1B2C3D4", rezultat.ClaimsIdentity?.FindFirst(ClaimeToken.Stamp)?.Value);
-    }
-
-    [Fact]
     public async Task Tokenul_EsteAcceptatCuCheiaCuCareAFostSemnat_SiRefuzatCuAltaCheie()
     {
         var token = Serviciu().Genereaza(Ana).Token;

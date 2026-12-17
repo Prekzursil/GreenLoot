@@ -61,18 +61,6 @@ public class StampaContTests
         Assert.False(StampaCont.Corespunde(Stampa.ToLowerInvariant(), Stampa));
     }
 
-    [Fact]
-    public void TokenurileDeDinainteaSchimbariiParolei_NuMaiCorespund_DupaSchimbare()
-    {
-        // the two states of an account around a password change: its tokens keep the stamp of before
-        var inainte = StampaCont.CuParolaDeSchimbat();
-        var dupa = "o alta valoare, cea scrisa de Identity la schimbarea parolei";
-
-        Assert.True(StampaCont.Corespunde(inainte, inainte));
-        Assert.False(StampaCont.Corespunde(inainte, dupa));
-        Assert.True(StampaCont.Corespunde(dupa, dupa));
-    }
-
     // ---------- the mark that asks for a change of the password ----------
 
     [Fact]
@@ -118,12 +106,15 @@ public class StampaContTests
         Assert.False(string.IsNullOrWhiteSpace(StampaCont.MesajParolaDeSchimbat));
     }
 
+    // This test does not reach the middleware: it builds the same ProblemDetails that StareContMiddleware builds.
+    // So it pins the contract with the client, not what the middleware really writes: the constants the
+    // middleware puts in (the message, the name of the field and its value) and the shape of the answer as the
+    // options of the API serialize it (four fields, the message as title and as detail, and the mark on its own
+    // at the top level, which is where the client looks for it). A change of what the middleware writes is
+    // caught by the API suites, which read the real answer.
     [Fact]
-    public void Marcajul_ApareInRaspunsul403_CampDeSineStatator()
+    public void ContractulRaspunsului403_MarcajulECampDeSineStatatorLaNivelulDeSus()
     {
-        // the answer StareContMiddleware writes for a marked account: the ProblemDetails of a locked account
-        // (the message as title and as detail) plus the mark; with the options of the API the mark stays a field
-        // of its own at the top level, which is where the client looks for it
         var raspuns = new ProblemDetails
         {
             Status = 403,

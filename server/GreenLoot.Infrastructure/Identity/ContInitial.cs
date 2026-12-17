@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MySqlConnector;
 
 namespace GreenLoot.Infrastructure.Identity;
 
@@ -27,6 +28,9 @@ public static class ContInitial
     private const string Nume = "GreenLoot";
     private const string Prenume = "Administrator";
 
+    // parola are și o lungime maximă, ca la înregistrare (InregistrareRequest) și la schimbarea parolei
+    public const int LungimeMaximaParola = 128;
+
     // cele două setări curățate: amândouă sau niciunul. Adresa pierde spațiile de la capete, ca la înregistrare;
     // parola rămâne exact cum a fost dată; o valoare goală (de exemplu o variabilă de mediu dată fără valoare)
     // înseamnă „nesetat”. Când e dată numai una, pornirea eșuează cu un mesaj care le numește pe amândouă
@@ -43,6 +47,13 @@ public static class ContInitial
 
         return (email, parola);
     }
+
+    // o parolă mai lungă decât se primește la înregistrare se refuză înainte de validatorii Identity-ului, cu un
+    // mesaj care numește setarea și nu spune parola; null când lungimea e în regulă
+    public static string? EroareLungimeParola(string? parola) =>
+        parola is { Length: > LungimeMaximaParola }
+            ? $"{CheieParola} poate avea cel mult {LungimeMaximaParola} de caractere."
+            : null;
 
     // creează administratorul configurat dacă mai lipsește; fără amândouă setările nu face nimic, doar
     // avertizează când baza de date nu are niciun administrator
@@ -83,11 +94,17 @@ public static class ContInitial
             return;
         }
 
-        // adresa trebuie să fie bine formatată, ca la un cont nou, iar parola nu poate fi cea publicată cândva
-        // în README, chiar dacă cineva o setează aici (la fel refuză și datele demo)
+        // adresa trebuie să fie bine formatată, ca la un cont nou; parola nu poate fi mai lungă decât la
+        // înregistrare și nici cea publicată cândva în README, chiar dacă cineva o setează aici (la fel refuză și
+        // datele demo)
         if (ReguliAdminConturi.EroareEmail(email) is { } eroareAdresa)
         {
             throw new InvalidOperationException($"{CheieEmail}: {eroareAdresa}");
+        }
+
+        if (EroareLungimeParola(parola) is { } eroareLungime)
+        {
+            throw new InvalidOperationException(eroareLungime);
         }
 
         if (DateDemo.EsteAmprentaParoleiPublicata(parola))
@@ -98,17 +115,53 @@ public static class ContInitial
 
         // contul și intrarea din jurnal ajung în baza de date împreună sau deloc: aceeași tranzacție. Autorul
         // din jurnal e contul tehnic SISTEM, ca la orice operație pe care nu a făcut-o un om din aplicație. La a
-        // doua încercare contextul e curățat (Tranzactii), de aceea contul se construiește abia aici, nu înainte
-        await Tranzactii.CuReincercareAsync(db, async token =>
+        // doua încercare contextul e curățat (Tranzactii), de aceea contul se construiește abia aici, nu înainte.
+        // Două instanțe pornite împreună pe o bază de date goală văd amândouă că adresa lipsește, iar cea care
+        // inserează a doua află că numele de utilizator sau e-mailul e deja luat: de la Identity, dacă celălalt
+        // cont se vedea deja, altfel de la baza de date. Atunci se hotărăște după tranzacție, printr-o citire
+        // nouă: înăuntrul ei baza de date arată cum la începutul ei, deci celălalt administrator s-ar putea să
+        // nu se vadă. Dacă adresa aparține unui administrator, nu mai e nimic de făcut (fără jurnal și fără log);
+        // orice alt dublu eșuează pornirea ca înainte
+        (ApplicationUser? Cont, string? MesajDublu) creare;
+        try
         {
-            var idSistem = await ContTehnic.AsiguraAsync(servicii, token);
-            var cont = await CreeazaAdministratorAsync(useri, email, parola);
+            creare = await Tranzactii.CuReincercareAsync(db, async token =>
+            {
+                var idSistem = await ContTehnic.AsiguraAsync(servicii, token);
+                var (cont, mesajDublu) = await CreeazaAdministratorAsync(useri, email, parola);
 
-            // în jurnal e adresa contului, nu parola: metoda nu primește nicio parolă
-            JurnalizeazaCrearea(db, idSistem, cont.Id, email);
-            await db.SaveChangesAsync(token);
-            return 0;
-        }, ct);
+                if (cont is null)
+                {
+                    return (cont, mesajDublu);
+                }
+
+                // în jurnal e adresa contului, nu parola: metoda nu primește nicio parolă
+                JurnalizeazaCrearea(db, idSistem, cont.Id, email);
+                await db.SaveChangesAsync(token);
+                return (cont, (string?)null);
+            }, ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is MySqlException { Number: 1062 })
+        {
+            // inserarea refuzată de baza de date pentru o valoare care trebuie să fie unică (MySQL 1062):
+            // aceeași hotărâre, tot după ce tranzacția s-a încheiat
+            if (await ExistaAdministratorAsync(useri, email))
+            {
+                return;
+            }
+
+            throw;
+        }
+
+        if (creare.Cont is null)
+        {
+            if (await ExistaAdministratorAsync(useri, email))
+            {
+                return;
+            }
+
+            throw new InvalidOperationException(creare.MesajDublu!);
+        }
 
         // nici adresa și nici parola nu apar în log: doar că administratorul s-a creat și din ce setări
         log.LogInformation("Primul administrator a fost creat din {CheieEmail} și {CheieParola}.", CheieEmail, CheieParola);
@@ -125,8 +178,10 @@ public static class ContInitial
     }
 
     // creează contul administratorului prin Identity, cu parola aleasă de operator; aruncă, fără să spună parola,
-    // dacă Identity îl refuză
-    private static async Task<ApplicationUser> CreeazaAdministratorAsync(
+    // dacă Identity îl refuză. Un singur refuz nu aruncă: numele de utilizator sau e-mailul e deja al altui cont
+    // (întâmplat între verificarea din AsiguraAsync și inserare, de obicei prin cealaltă instanță pornită); atunci
+    // îl dă mai departe, cu mesajul cu care ar eșua pornirea
+    private static async Task<(ApplicationUser? Cont, string? MesajDublu)> CreeazaAdministratorAsync(
         UserManager<ApplicationUser> useri, string email, string parola)
     {
         // ca un cont creat de administrator (ConturiService.CreeazaAdministratorAsync), dar cu parola aleasă de
@@ -150,15 +205,25 @@ public static class ContInitial
         // ca rândul contului să fie scris
         var rezultat = await useri.CreateAsync(cont, parola);
 
-        if (!rezultat.Succeeded)
+        if (rezultat.Succeeded)
         {
-            // descrierile erorilor Identity nu conțin parola
-            var erori = string.Join("; ", rezultat.Errors.Select(e => e.Description));
-            throw new InvalidOperationException(
-                $"Primul administrator nu a putut fi creat: {erori} (verifică {CheieParola}: cel puțin 8 caractere, " +
-                "cu majusculă, minusculă, cifră și simbol).");
+            return (cont, null);
         }
 
-        return cont;
+        // descrierile erorilor Identity nu conțin parola
+        var erori = string.Join("; ", rezultat.Errors.Select(e => e.Description));
+        var mesaj = $"Primul administrator nu a putut fi creat: {erori} (verifică {CheieParola}: cel puțin 8 caractere, " +
+            "cu majusculă, minusculă, cifră și simbol).";
+
+        // UserName e adresa, deci o adresă luată poate apărea ca oricare dintre cele două erori
+        // (ca în ConturiService.CreeazaAsync)
+        return rezultat.Errors.Any(e =>
+            e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName))
+            ? (null, mesaj)
+            : throw new InvalidOperationException(mesaj);
     }
+
+    // adresa dată aparține acum unui administrator (de obicei celui făcut de cealaltă instanță pornită)
+    private static async Task<bool> ExistaAdministratorAsync(UserManager<ApplicationUser> useri, string email) =>
+        await useri.FindByEmailAsync(email) is { Rol: RolUtilizator.ADMIN };
 }

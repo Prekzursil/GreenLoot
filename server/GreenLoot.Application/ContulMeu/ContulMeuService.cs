@@ -119,10 +119,13 @@ public class ContulMeuService(
             return DinEroare(refuz);
         }
 
-        // parola nouă a adus o ștampă nouă: starea contului iese din cache, deci tokenul de dinainte de schimbare
-        // e refuzat din prima cerere de după (celelalte sesiuni ale contului se încheie aici), iar dispozitivul
-        // pe care s-a schimbat parola primește un token nou, cu ștampa de acum, și rămâne autentificat
-        stareCont.Invalidateaza(utilizatorId);
+        // parola nouă a adus o ștampă nouă. Starea contului de după schimbare se scrie în cache, nu doar se
+        // șterge cea veche: o citire pornită înainte de commit și terminată după ștergere ar putea-o pune pe
+        // cea veche înapoi, iar atunci tokenul proaspăt din răspuns ar primi 401. Așa, din răspuns înainte,
+        // tokenul de dinainte de schimbare e refuzat din prima cerere de după (celelalte sesiuni ale contului
+        // se încheie aici), iar dispozitivul pe care s-a schimbat parola primește un token nou, cu ștampa de
+        // acum, și rămâne autentificat
+        stareCont.Scrie(utilizatorId, StareCont.Din(schimbare.Cont!));
 
         return RezultatContulMeu.ParolaSchimbata(tokenuri.Genereaza(schimbare.Cont!));
     }
