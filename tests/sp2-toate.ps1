@@ -17,7 +17,8 @@ $teste = $PSScriptRoot
 # fiecare grup ruleaza pe o baza de date proaspata
 $grupuri = @(
   @('api-smoke.mjs', 'sp2-progres.mjs', 'sp2-moderare.mjs'),
-  @('sp2-panou-coordonator.mjs', 'sp2-flux.mjs')
+  @('sp2-panou-coordonator.mjs', 'sp2-flux.mjs'),
+  @('admin-conturi.mjs')
 )
 
 function Get-ContainerDb {

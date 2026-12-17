@@ -22,6 +22,11 @@ public static class OperatiiAudit
     public const string ReamintireActiune = "REAMINTIRE_ACTIUNE";  // jobul: reamintirea cu 24 h înainte de început, autor SISTEM
     public const string ModificareOras = "MODIFICARE_ORAS";        // autorul e titularul contului
     public const string SchimbareParola = "SCHIMBARE_PAROLA";
+    public const string SuspendareUtilizator = "SUSPENDARE_UTILIZATOR";     // administratorul a suspendat contul
+    public const string ReactivareUtilizator = "REACTIVARE_UTILIZATOR";     // administratorul a ridicat suspendarea
+    public const string DeblocheazaUtilizator = "DEBLOCARE_UTILIZATOR";     // administratorul a deblocat contul (parole greșite)
+    public const string ResetareParolaAdmin = "RESETARE_PAROLA_ADMIN";      // administratorul a dat contului o parolă temporară
+    public const string CreareAdministrator = "CREARE_ADMINISTRATOR";      // administratorul a creat alt administrator
 }
 
 public static class EntitatiAudit

@@ -1,4 +1,5 @@
 ﻿using GreenLoot.Application.Actiuni;
+using GreenLoot.Application.AdminConturi;
 using GreenLoot.Application.Anunturi;
 using GreenLoot.Application.Auth;
 using GreenLoot.Application.ContulMeu;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<ICoordonatoriApreciatiService, CoordonatoriApreciatiService>();
         services.AddScoped<INotificariService, NotificariService>();
         services.AddScoped<IAnunturiService, AnunturiService>();
+        services.AddScoped<IAdminConturiService, AdminConturiService>();
         return services;
     }
 }

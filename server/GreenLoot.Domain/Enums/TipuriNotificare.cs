@@ -32,4 +32,9 @@ public static class TipuriNotificare
 
     // anunțul coordonatorului către voluntarii înscriși (CF-C08)
     public const string Anunt = "ANUNT";
+
+    // propriul cont (le primește contul asupra căruia a hotărât administratorul)
+    public const string ContSuspendat = "CONT_SUSPENDAT";     // administratorul a suspendat contul
+    public const string ContReactivat = "CONT_REACTIVAT";     // administratorul a ridicat suspendarea
+    public const string ParolaResetata = "PAROLA_RESETATA";   // administratorul a resetat parola; parola nu e în mesaj
 }

@@ -1,5 +1,6 @@
 ﻿using GreenLoot.Application.Auth;
 using GreenLoot.Domain.Enums;
+using GreenLoot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,9 @@ namespace GreenLoot.Infrastructure.Identity;
 public class ConturiService : IConturiService
 {
     private readonly UserManager<ApplicationUser> _useri;
+
+    // tot contextul cererii, cel al UserManager-ului: de pe el se blochează rândul unui cont pentru administrare
+    private readonly GreenLootDbContext _db;
     private readonly IncercariAutentificare _incercari;
     private readonly ILogger<ConturiService> _log;
 
@@ -24,10 +28,11 @@ public class ConturiService : IConturiService
     // cu PasswordHasher-ul aplicației, ca la parolele reale (aceleași setări, deci același cost)
     private static string? _hashFictiv;
 
-    public ConturiService(UserManager<ApplicationUser> useri, IncercariAutentificare incercari,
+    public ConturiService(UserManager<ApplicationUser> useri, GreenLootDbContext db, IncercariAutentificare incercari,
         ILogger<ConturiService> log)
     {
         _useri = useri;
+        _db = db;
         _incercari = incercari;
         _log = log;
     }
@@ -101,6 +106,34 @@ public class ConturiService : IConturiService
             ConsimtamantLa = date.ConsimtamantLa
         };
 
+        return await CreeazaAsync(user, parola);
+    }
+
+    // administratorul creează alt administrator (raport, W15): contul nu s-a înregistrat singur, deci nu are
+    // consimțământ, iar e-mailul i se consideră confirmat. Unicitatea e-mailului e precondiția operației și o
+    // verifică Identity la creare (EmailFolosit)
+    public async Task<RezultatCreareCont> CreeazaAdministratorAsync(
+        string nume, string prenume, string email, int orasId, string parola)
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            Nume = nume,
+            Prenume = prenume,
+            Rol = RolUtilizator.ADMIN,
+            OrasId = orasId,
+            ConsimtamantLa = null
+        };
+
+        return await CreeazaAsync(user, parola);
+    }
+
+    // creează contul cu parola lui prin Identity (o singură scriere) și desparte erorile Identity
+    private async Task<RezultatCreareCont> CreeazaAsync(ApplicationUser user, string parola)
+    {
         var rezultat = await _useri.CreateAsync(user, parola);
 
         if (rezultat.Succeeded)
@@ -187,6 +220,116 @@ public class ConturiService : IConturiService
         return CaRezultat(await _useri.ChangePasswordAsync(user, parolaCurenta, parolaNoua));
     }
 
+    // lista administratorului: fără contul SISTEM, ordonată după e-mail, cu căutarea și filtrele din cerere
+    // (InterogareConturi)
+    public async Task<PaginaConturi> CautaAsync(FiltruConturi filtru, CancellationToken ct = default)
+    {
+        var conturi = _useri.Users.AsNoTracking().FiltratePrin(filtru);
+
+        var total = await conturi.CountAsync(ct);
+        var elemente = await conturi.PaginaDeListat(filtru).ToListAsync(ct);
+
+        return new PaginaConturi(elemente, total);
+    }
+
+    // rândul contului rămâne blocat până la commit, ca două decizii simultane asupra lui să nu treacă amândouă;
+    // entitatea rămâne în context, deci scrierea de după o găsește fără un drum în plus până la baza de date
+    public async Task<ContAdmin?> BlocheazaContAsync(Guid id, CancellationToken ct = default) =>
+        (await _db.Users
+            .FromSql($"SELECT * FROM utilizator WHERE id = {id} FOR UPDATE")
+            .ToListAsync(ct))
+        .Select(CaContAdmin)
+        .SingleOrDefault();
+
+    public async Task<bool> ExistaEmailAsync(string email, CancellationToken ct = default) =>
+        await _useri.FindByEmailAsync(email) is not null;
+
+    public async Task<RezultatModificareCont> SuspendaAsync(Guid id)
+    {
+        var (user, refuz) = await ContPentruOperatieAsync(id,
+            u => u.Rol != RolUtilizator.SISTEM && u.Status == StatusUtilizator.ACTIV);
+        if (refuz is not null)
+        {
+            return refuz;
+        }
+
+        user!.Status = StatusUtilizator.SUSPENDAT;
+        return CaRezultat(await _useri.UpdateAsync(user));
+    }
+
+    public async Task<RezultatModificareCont> ReactivazaAsync(Guid id)
+    {
+        var (user, refuz) = await ContPentruOperatieAsync(id, u => u.Status == StatusUtilizator.SUSPENDAT);
+        if (refuz is not null)
+        {
+            return refuz;
+        }
+
+        user!.Status = StatusUtilizator.ACTIV;
+        return CaRezultat(await _useri.UpdateAsync(user));
+    }
+
+    public async Task<RezultatModificareCont> DeblocheazaAsync(Guid id)
+    {
+        var (user, refuz) = await ContPentruOperatieAsync(id, BlocareCont.EsteBlocat);
+        if (refuz is not null)
+        {
+            return refuz;
+        }
+
+        user!.AccessFailedCount = 0;
+        user.LockoutEnd = null;
+        return CaRezultat(await _useri.UpdateAsync(user));
+    }
+
+    public async Task<RezultatModificareCont> SeteazaParolaAsync(Guid id, string parola)
+    {
+        // SISTEM nu are parolă și nu trebuie să capete una
+        var (user, refuz) = await ContPentruOperatieAsync(id, u => u.Rol != RolUtilizator.SISTEM);
+        if (refuz is not null)
+        {
+            return refuz;
+        }
+
+        // parola trece întâi prin validatorii de parolă ai Identity-ului, ca orice parolă nouă (descrierile
+        // erorilor nu o conțin); acesta e și drumul lui UserManager.UpdatePasswordHash, fără pașii lui în plus
+        var eroriParola = new List<IdentityError>();
+        foreach (var validator in _useri.PasswordValidators)
+        {
+            eroriParola.AddRange((await validator.ValidateAsync(_useri, user!, parola)).Errors);
+        }
+
+        if (eroriParola.Count > 0)
+        {
+            return new RezultatModificareCont(EroareModificareCont.ParolaInvalida,
+                eroriParola.Select(e => e.Description).ToList());
+        }
+
+        user!.PasswordHash = _useri.PasswordHasher.HashPassword(user, parola);
+
+        // parola dată de administrator scoate și blocarea contului: parolele greșite de dinainte nu mai contează
+        user.AccessFailedCount = 0;
+        user.LockoutEnd = null;
+        return CaRezultat(await _useri.UpdateAsync(user));
+    }
+
+    // contul unei operații de administrator, cu precondiția ei verificată pe rândul din context: lipsește
+    // (ContInexistent), precondiția nu mai e îndeplinită (Conflict: altă cerere a schimbat starea între
+    // verificarea din serviciu și scriere) sau se poate scrie în el
+    private async Task<(ApplicationUser? Cont, RezultatModificareCont? Refuz)> ContPentruOperatieAsync(
+        Guid id, Func<ApplicationUser, bool> preconditie)
+    {
+        var user = await _useri.FindByIdAsync(id.ToString());
+        if (user is null)
+        {
+            return (null, new RezultatModificareCont(EroareModificareCont.ContInexistent, []));
+        }
+
+        return preconditie(user) ? (user, null) : (null, Conflict());
+    }
+
+    private static RezultatModificareCont Conflict() => new(EroareModificareCont.Conflict, []);
+
     private static RezultatModificareCont CaRezultat(IdentityResult rezultat)
     {
         if (rezultat.Succeeded)
@@ -214,4 +357,8 @@ public class ConturiService : IConturiService
 
     private static ContUtilizator CaCont(ApplicationUser user) =>
         new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status);
+
+    private static ContAdmin CaContAdmin(ApplicationUser user) =>
+        new(user.Id, user.Email ?? "", user.Nume, user.Prenume, user.Rol, user.Status, user.CreatLa,
+            user.LockoutEnd, user.PasswordHash != null);
 }

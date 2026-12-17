@@ -21,6 +21,27 @@ public interface IConturiService
     Task<RezultatModificareCont> ModificaDateleAsync(Guid id, string nume, string prenume, int orasId);
 
     Task<RezultatModificareCont> SchimbaParolaAsync(Guid id, string parolaCurenta, string parolaNoua);
+
+    // administrarea conturilor de către administrator (AdminConturiService). Scrierile trec prin Identity, pe
+    // același DbContext ca al cererii, deci intră în tranzacția deschisă de serviciu, împreună cu jurnalul
+    Task<PaginaConturi> CautaAsync(FiltruConturi filtru, CancellationToken ct = default);
+
+    // contul cu rândul lui blocat până la commit (SELECT ... FOR UPDATE), pentru verificarea precondițiilor
+    Task<ContAdmin?> BlocheazaContAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> ExistaEmailAsync(string email, CancellationToken ct = default);
+
+    // fiecare scriere își verifică iar precondiția pe rândul blocat și răspunde cu conflict (vezi EroareModificareCont)
+    // dacă starea contului s-a schimbat între verificarea din serviciu și scriere
+    Task<RezultatModificareCont> SuspendaAsync(Guid id);
+    Task<RezultatModificareCont> ReactivazaAsync(Guid id);
+    Task<RezultatModificareCont> DeblocheazaAsync(Guid id);
+
+    // parolă dată de administrator, fără cea curentă; șterge și blocarea contului
+    Task<RezultatModificareCont> SeteazaParolaAsync(Guid id, string parola);
+
+    Task<RezultatCreareCont> CreeazaAdministratorAsync(
+        string nume, string prenume, string email, int orasId, string parola);
 }
 
 
@@ -80,3 +101,26 @@ public record RezultatModificareCont(EroareModificareCont? Eroare, IReadOnlyList
 {
     public bool Reusit => Eroare is null;
 }
+
+// un cont așa cum îl vede administratorul. BlocatPanaLa e termenul din coloană, chiar dacă a și trecut
+// (null doar când contul nu a fost niciodată blocat): dacă mai e în vigoare hotărăște ReguliAdminConturi
+public record ContAdmin(
+    Guid Id,
+    string Email,
+    string Nume,
+    string Prenume,
+    RolUtilizator Rol,
+    StatusUtilizator Status,
+    DateTime CreatLa,
+    DateTimeOffset? BlocatPanaLa,
+    bool AreParola);
+
+// ce anume cere administratorul de la lista de conturi: textul de căutat (curățat), pagina și filtrele
+public record FiltruConturi(
+    string? Cautare,
+    int Pag,
+    int PePagina,
+    RolUtilizator? Rol,
+    StatusUtilizator? Status);
+
+public record PaginaConturi(IReadOnlyList<ContAdmin> Elemente, int Total);

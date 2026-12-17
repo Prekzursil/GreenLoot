@@ -1,20 +1,9 @@
-using GreenLoot.Domain.Enums;
+using GreenLoot.Application.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace GreenLoot.Infrastructure.Identity;
-
-// Rolul și starea curentă ale unui cont.
-// Token-ul JWT reține rolul de la autentificare, deci după suspendarea unui cont sau după
-// schimbarea rolului lui token-ul vechi nu mai trebuie acceptat (vezi StareContMiddleware).
-public record StareCont(RolUtilizator Rol, StatusUtilizator Status);
-
-public interface IStareContActuala
-{
-    // null când contul nu mai există; valoarea se ține în cache 30 de secunde pe utilizator
-    Task<StareCont?> ActualaAsync(Guid id, CancellationToken ct = default);
-}
 
 public sealed class StareContActualaService(UserManager<ApplicationUser> useri, IMemoryCache cache) : IStareContActuala
 {
@@ -42,4 +31,8 @@ public sealed class StareContActualaService(UserManager<ApplicationUser> useri, 
 
         return valoare?.Stare;
     }
+
+    // se șterge, nu se înlocuiește cu starea nouă: o citire pornită înainte de commit ar putea pune înapoi
+    // starea veche, pe când după ștergere fiecare cerere o citește din baza de date
+    public void Invalidateaza(Guid id) => cache.Remove($"stare-cont:{id}");
 }

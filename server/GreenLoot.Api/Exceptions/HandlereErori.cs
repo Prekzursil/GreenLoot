@@ -13,7 +13,8 @@ namespace GreenLoot.Api.Exceptions;
 
 // scrie un răspuns ProblemDetails cu statusul și mesajul date. Când titlul lipsește, el rămâne
 // cel standard al statusului („Conflict”, „Internal Server Error”); la erorile cu mesaj propriu
-// mesajul apare și în title (contractul erorilor), și în detail (ce citesc controllerele și clientul)
+// mesajul apare și în title (contractul erorilor), și în detail (ce citesc controllerele și clientul).
+// Când regula ține și erori pe câmpuri, răspunsul le are în „errors”, ca la validarea unui formular
 internal static class ProblemaApi
 {
     public static async ValueTask<bool> ScrieAsync(
@@ -22,25 +23,27 @@ internal static class ProblemaApi
         Exception exception,
         int status,
         string? titlu,
-        string mesaj)
+        string mesaj,
+        IDictionary<string, string[]>? erori = null)
     {
         httpContext.Response.StatusCode = status;
+
+        ProblemDetails detalii = erori is null
+            ? new ProblemDetails { Status = status, Title = titlu, Detail = mesaj }
+            : new ValidationProblemDetails(erori) { Status = status, Title = titlu, Detail = mesaj };
+
         return await probleme.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = status,
-                Title = titlu,
-                Detail = mesaj
-            }
+            ProblemDetails = detalii
         });
     }
 }
 
 // o regulă de afaceri încălcată: răspunde cu statusul regulii și cu mesajul ei. La 429 regulile care știu
-// cât trebuie așteptat spun asta și prin Retry-After, ca limita pe adresă de proveniență
+// cât trebuie așteptat spun asta și prin Retry-After, ca limita pe adresă de proveniență; la 400 cu erori
+// pe câmpuri (EroareRegulaAfaceri.Erori) răspunsul le are în „errors”
 public sealed class HandlerEroareReguliAfaceri(IProblemDetailsService probleme) : IExceptionHandler
 {
     public ValueTask<bool> TryHandleAsync(
@@ -56,7 +59,8 @@ public sealed class HandlerEroareReguliAfaceri(IProblemDetailsService probleme) 
             httpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(asteptare.TotalSeconds)).ToString();
         }
 
-        return ProblemaApi.ScrieAsync(probleme, httpContext, exception, eroare.StatusCode, eroare.Message, eroare.Message);
+        return ProblemaApi.ScrieAsync(probleme, httpContext, exception, eroare.StatusCode, eroare.Message, eroare.Message,
+            eroare.Erori);
     }
 }
 

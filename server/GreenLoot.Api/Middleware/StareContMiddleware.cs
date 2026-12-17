@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using GreenLoot.Application.Auth;
 using GreenLoot.Domain.Enums;
-using GreenLoot.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
