@@ -1,4 +1,7 @@
+using System.Text.Json;
 using GreenLoot.Infrastructure.Identity;
+using GreenLoot.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace GreenLoot.Application.Tests.Identity;
 
@@ -7,7 +10,9 @@ namespace GreenLoot.Application.Tests.Identity;
 // or neither; a value that is empty or made of blanks counts as not given (an environment variable passed
 // without a value); the address loses the blanks at its ends as at registration and the password is kept
 // exactly as it was given; one without the other throws at start-up with a message that names both settings.
-// The creation of the account itself needs the database.
+// The creation also leaves one entry in the audit journal. The entry is staged on a context that is never
+// connected to a database, so what it holds is checked here. The creation of the account itself, and the
+// writing of the account and of the entry together in one transaction, need the database.
 public class ContInitialTests
 {
     private const string Adresa = "administrator@greenloot.test";
@@ -64,5 +69,53 @@ public class ContInitialTests
 
         Assert.Contains(ContInitial.CheieEmail, eroare.Message, StringComparison.Ordinal);
         Assert.Contains(ContInitial.CheieParola, eroare.Message, StringComparison.Ordinal);
+    }
+
+    // ---------- the entry the creation leaves in the audit journal ----------
+
+    [Fact]
+    public void Crearea_LasaOIntrareInJurnal_DespreNoulCont_CuOperatiaCreariiSiAutorulSistem()
+    {
+        var idSistem = Guid.NewGuid();
+        var idCont = Guid.NewGuid();
+        using var db = ContextFaraConexiune();
+
+        ContInitial.JurnalizeazaCrearea(db, idSistem, idCont, Adresa);
+
+        // one entry, not saved yet, on the point of being inserted
+        var intrare = Assert.Single(db.JurnalAudit.Local);
+        Assert.Equal(EntityState.Added, db.Entry(intrare).State);
+        Assert.Equal(idSistem, intrare.ActorId);
+        Assert.Equal("CREARE_ADMINISTRATOR", intrare.Operatie);
+        Assert.Equal("utilizator", intrare.Entitate);
+        Assert.Equal(idCont.ToString(), intrare.EntitateId);
+    }
+
+    [Fact]
+    public void Detaliile_TinNumaiAdresaSiMarcajulPornirii()
+    {
+        using var db = ContextFaraConexiune();
+
+        ContInitial.JurnalizeazaCrearea(db, Guid.NewGuid(), Guid.NewGuid(), Adresa);
+
+        var detalii = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(Assert.Single(db.JurnalAudit.Local).Detalii)!;
+
+        // the address and the start-up marker are all there is. The method is given no password: none can reach
+        // the journal through it
+        Assert.Equal(new[] { "email", "laPornire" }, detalii.Keys.Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(Adresa, detalii["email"].GetString());
+        Assert.True(detalii["laPornire"].GetBoolean());
+    }
+
+    // a context that is never connected to a database (nothing listens on port 1 and no account is named): it
+    // only holds the entry that the journal is staged as
+    private static GreenLootDbContext ContextFaraConexiune()
+    {
+        var optiuni = new DbContextOptionsBuilder<GreenLootDbContext>()
+            .UseMySql("Server=127.0.0.1;Port=1;Database=greenloot_nu_se_conecteaza", new MySqlServerVersion(new Version(8, 4, 0)))
+            .UseSnakeCaseNamingConvention()
+            .Options;
+
+        return new GreenLootDbContext(optiuni);
     }
 }

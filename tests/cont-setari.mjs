@@ -196,11 +196,26 @@ async function main() {
   verifica('Parola nouă slabă: 400 pe ParolaNoua', eroarePe(await parola({ parolaCurenta: PAROLA_TEST, parolaNoua: 'abc' }), 'ParolaNoua'));
   verifica('Parola veche merge încă (refuzurile nu au schimbat nimic)', (await autentifica(email, PAROLA_TEST)).status === 200);
 
+  // schimbarea reușită răspunde 200 cu { token, expiraLa }, nu 204 (R-67): parola nouă aduce o ștampă nouă a
+  // contului, pe care o poartă numai tokenul din răspuns. Tokenul deținut înainte de schimbare e refuzat din
+  // prima cerere de după, fără așteptare, la fel și cel al unei alte sesiuni a contului, iar sesiunea care a
+  // schimbat parola rămâne deschisă cu tokenul din răspuns. Corpul răspunsului nu se afișează: are tokenul
+  const altaSesiune = (await autentifica(email, PAROLA_TEST)).json?.token;
   const schimbata = await parola({ parolaCurenta: PAROLA_TEST, parolaNoua: PAROLA_NOUA });
-  verifica('Parola corectă: 204', schimbata.status === 204, detalii(schimbata));
+  const tNou = schimbata.status === 200 ? schimbata.json?.token : null;
+  verifica('Parola corectă: 200 cu { token, expiraLa }, nu 204',
+    schimbata.status === 200 && typeof tNou === 'string' && tNou.length > 20 && !Number.isNaN(Date.parse(schimbata.json?.expiraLa)),
+    schimbata.status === 200 ? `câmpuri: ${Object.keys(schimbata.json ?? {}).join(',')}` : `status ${schimbata.status}`);
   verifica('Autentificarea cu parola veche nu mai merge', (await autentifica(email, PAROLA_TEST)).status === 401);
   verifica('Autentificarea cu parola nouă merge', (await autentifica(email, PAROLA_NOUA)).status === 200);
-  verifica('Sesiunea curentă rămâne deschisă', (await cerere('GET', '/api/cont', { token: t })).status === 200);
+  const cuCelVechi = await cerere('GET', '/api/cont', { token: t });
+  verifica('Tokenul deținut înainte de schimbare e refuzat din prima cerere (401, fără așteptare)', cuCelVechi.status === 401,
+    `status ${cuCelVechi.status}`);
+  const cuAltaSesiune = await cerere('GET', '/api/cont', { token: altaSesiune });
+  verifica('Și tokenul celeilalte sesiuni a contului, deschisă înainte de schimbare, e refuzat (401)',
+    !!altaSesiune && altaSesiune !== t && cuAltaSesiune.status === 401, `status ${cuAltaSesiune.status}`);
+  const cuCelNou = await cerere('GET', '/api/cont', { token: tNou });
+  verifica('Sesiunea curentă rămâne deschisă, cu tokenul din răspuns', cuCelNou.status === 200, `status ${cuCelNou.status}`);
 }
 
 main()

@@ -106,13 +106,16 @@ function gasesteContainer() {
   return linie ? linie.split('\t')[0] : null;
 }
 function sql(interogare) {
-  // parola nu apare pe linia de comandă: docker o ia din mediul procesului și o dă mai departe
-  // containerului ca MYSQL_PWD, de unde o citește mysql; o interogare greșită picește verificarea
-  // care o folosește, nu tot suite-ul
+  // nicio valoare secretă nu merge ca argument al docker-ului, unde ar sta scrisă în linia de comandă a
+  // procesului, la îndemâna oricărui proces al mașinii: parola bazei de date vine prin mediul acelei comenzi
+  // (docker o dă mai departe containerului ca MYSQL_PWD, de unde o citește mysql), iar textul interogării, care
+  // poate ține o parolă temporară, vine prin intrarea standard a lui mysql. O interogare greșită picește
+  // verificarea care o folosește, nu tot suite-ul
   try {
     return execFileSync('docker',
-      ['exec', '-i', '-e', 'MYSQL_PWD', container, 'mysql', '-ugreenloot', 'greenloot', '-N', '-B', '-e', interogare],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, MYSQL_PWD: PAROLA_BD } }).trim();
+      ['exec', '-i', '-e', 'MYSQL_PWD', container, 'mysql', '-ugreenloot', 'greenloot', '-N', '-B'],
+      { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, MYSQL_PWD: PAROLA_BD },
+        input: `${interogare.replace(/;\s*$/, '')};\n` }).trim();
   } catch (e) {
     return `EROARE: ${String(e.stderr ?? e.message).trim().slice(0, 200)}`;
   }
@@ -492,9 +495,9 @@ async function main() {
       detalii.includes('"email"') && detalii.includes(cont.email) && !detalii.includes(parolaTemporara) && !/parola|password/i.test(detalii),
       `lungime: ${detalii.length}`);
     const cuParola = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE CAST(detalii AS CHAR) LIKE '%${parolaTemporara}%'`);
-    verifica('Nicio intrare din jurnal nu conține parola temporară', cuParola === '0', `intrări: ${cuParola}`);
+    verifica('Nicio intrare din jurnal nu conține parola temporară', cuParola === '0', acopera(`intrări: ${cuParola}`));
     const notificariCuParola = sql(`SELECT COUNT(*) FROM notificare WHERE mesaj LIKE '%${parolaTemporara}%'`);
-    verifica('Nicio notificare nu conține parola temporară', notificariCuParola === '0', `notificări: ${notificariCuParola}`);
+    verifica('Nicio notificare nu conține parola temporară', notificariCuParola === '0', acopera(`notificări: ${notificariCuParola}`));
   }
   const resetarea = (await notificari(tokenResetat))?.elemente?.find(x => x.tip === 'PAROLA_RESETATA');
   verifica('Contul a primit notificarea PAROLA_RESETATA, fără parolă în mesaj și cu drum spre pagina contului',
@@ -565,10 +568,12 @@ async function main() {
       `lungime: ${detalii.length}`);
     const contulNou = sql(`SELECT CONCAT(rol, '/', email_confirmed, '/', consimtamant_la IS NULL, '/', status) FROM utilizator WHERE id = '${idAdminNou}'`);
     verifica('Contul creat are rolul ADMIN, e-mailul confirmat, fără consimțământ și e activ', contulNou === 'ADMIN/1/1/ACTIV', contulNou);
-    const create = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE operatie = 'CREARE_ADMINISTRATOR'`);
+    // administratorul creat la pornirea API-ului (ContInitial) lasă și el o intrare CREARE_ADMINISTRATOR, cu
+    // „laPornire” în detalii: aceea nu vine din vreo cerere, deci nu se numără aici
+    const create = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE operatie = 'CREARE_ADMINISTRATOR' AND CAST(detalii AS CHAR) NOT LIKE '%"laPornire"%'`);
     verifica('Cererile refuzate de validare nu lasă nicio intrare în jurnal', create === '1', `intrări: ${create}`);
     const cuParola = sql(`SELECT COUNT(*) FROM jurnal_audit WHERE CAST(detalii AS CHAR) LIKE '%${parolaAdminului}%'`);
-    verifica('Nicio intrare din jurnal nu conține parola temporară a administratorului nou', cuParola === '0', `intrări: ${cuParola}`);
+    verifica('Nicio intrare din jurnal nu conține parola temporară a administratorului nou', cuParola === '0', acopera(`intrări: ${cuParola}`));
   }
 
   final();

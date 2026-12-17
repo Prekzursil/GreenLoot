@@ -1,4 +1,6 @@
 using GreenLoot.Application.AdminConturi;
+using GreenLoot.Application.Common;
+using GreenLoot.Domain.Audit;
 using GreenLoot.Domain.Enums;
 using GreenLoot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -14,6 +16,8 @@ namespace GreenLoot.Infrastructure.Identity;
 // creează. Datele demo își fac propriul administrator; cu amândouă setările, cel configurat se adaugă lângă el.
 // Îl cheamă pornirea API-ului, după migrări și după datele demo (Program.cs).
 // Parola nu se scrie niciodată în loguri și nici în jurnal.
+// Crearea lasă o intrare în jurnalul de audit, cu autorul contul tehnic SISTEM, scrisă în aceeași tranzacție
+// cu contul: ajung împreună în baza de date sau deloc.
 public static class ContInitial
 {
     public const string CheieEmail = "Admin:Email";
@@ -47,6 +51,7 @@ public static class ContInitial
     {
         var useri = servicii.GetRequiredService<UserManager<ApplicationUser>>();
         var log = servicii.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(ContInitial));
+        var db = servicii.GetRequiredService<IGreenLootDbContext>();
         var (email, parola) = Setarile(setari.Email, setari.Parola);
 
         // fără amândouă setările: un administrator configurat nu se poate face. Dacă baza de date nu are
@@ -91,6 +96,39 @@ public static class ContInitial
                 $"{CheieParola} este parola demo care a fost publicată în README: alege alta, care respectă politica.");
         }
 
+        // contul și intrarea din jurnal ajung în baza de date împreună sau deloc: aceeași tranzacție. Autorul
+        // din jurnal e contul tehnic SISTEM, ca la orice operație pe care nu a făcut-o un om din aplicație. La a
+        // doua încercare contextul e curățat (Tranzactii), de aceea contul se construiește abia aici, nu înainte
+        await Tranzactii.CuReincercareAsync(db, async token =>
+        {
+            var idSistem = await ContTehnic.AsiguraAsync(servicii, token);
+            var cont = await CreeazaAdministratorAsync(useri, email, parola);
+
+            // în jurnal e adresa contului, nu parola: metoda nu primește nicio parolă
+            JurnalizeazaCrearea(db, idSistem, cont.Id, email);
+            await db.SaveChangesAsync(token);
+            return 0;
+        }, ct);
+
+        // nici adresa și nici parola nu apar în log: doar că administratorul s-a creat și din ce setări
+        log.LogInformation("Primul administrator a fost creat din {CheieEmail} și {CheieParola}.", CheieEmail, CheieParola);
+    }
+
+    // intrarea din jurnal a administratorului creat la pornire: operația prin care trece orice administrator nou
+    // (cea a creării făcute de un administrator din aplicație), entitatea utilizator cu id-ul contului nou, iar în
+    // detalii adresa contului și faptul că l-a creat pornirea. Nu primește nicio parolă, deci niciuna nu poate
+    // ajunge în jurnal prin ea
+    public static void JurnalizeazaCrearea(IGreenLootDbContext db, Guid idSistem, Guid idCont, string email)
+    {
+        db.Jurnalizeaza(idSistem, OperatiiAudit.CreareAdministrator, EntitatiAudit.Utilizator, idCont,
+            new { email, laPornire = true });
+    }
+
+    // creează contul administratorului prin Identity, cu parola aleasă de operator; aruncă, fără să spună parola,
+    // dacă Identity îl refuză
+    private static async Task<ApplicationUser> CreeazaAdministratorAsync(
+        UserManager<ApplicationUser> useri, string email, string parola)
+    {
         // ca un cont creat de administrator (ConturiService.CreeazaAdministratorAsync), dar cu parola aleasă de
         // operator: e-mailul confirmat, fără consimțământ și cu ștampa nemarcată pe care Identity o scrie la
         // creare (parola a fost aleasă de operator, deci nu trebuie schimbată). Orașul 1 (București) există în
@@ -121,7 +159,6 @@ public static class ContInitial
                 "cu majusculă, minusculă, cifră și simbol).");
         }
 
-        // nici adresa și nici parola nu apar în log: doar că administratorul s-a creat și din ce setări
-        log.LogInformation("Primul administrator a fost creat din {CheieEmail} și {CheieParola}.", CheieEmail, CheieParola);
+        return cont;
     }
 }
